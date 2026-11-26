@@ -1,0 +1,73 @@
+import { Mic, Drum, Guitar, Music, type LucideIcon } from 'lucide-react';
+import { STEM_TYPES } from '@/utils/theme';
+import { cn } from '@/utils/cn';
+
+const ICONS: Record<string, LucideIcon> = {
+  vocals: Mic,
+  drums: Drum,
+  bass: Guitar,
+  melody: Music,
+};
+
+const STEM_STYLES: Record<string, { active: string; inactive: string; icon: string }> = {
+  vocals: {
+    active: 'bg-cyan-500/20 text-cyan-400 border-cyan-400/40 shadow-[0_0_15px_rgba(0,243,255,0.2)]',
+    inactive: 'text-white/50 hover:text-white/80',
+    icon: 'text-cyan-400',
+  },
+  drums: {
+    active: 'bg-purple-500/20 text-purple-400 border-purple-400/40 shadow-[0_0_15px_rgba(188,19,254,0.2)]',
+    inactive: 'text-white/50 hover:text-white/80',
+    icon: 'text-purple-400',
+  },
+  bass: {
+    active: 'bg-emerald-500/20 text-emerald-400 border-emerald-400/40 shadow-[0_0_15px_rgba(16,185,129,0.2)]',
+    inactive: 'text-white/50 hover:text-white/80',
+    icon: 'text-emerald-400',
+  },
+  melody: {
+    active: 'bg-rose-500/20 text-rose-400 border-rose-400/40 shadow-[0_0_15px_rgba(244,63,94,0.2)]',
+    inactive: 'text-white/50 hover:text-white/80',
+    icon: 'text-rose-400',
+  },
+};
+
+interface AIStemsButtonsProps {
+  deckId: 'A' | 'B';
+  onStemToggle: (deckId: 'A' | 'B', stemId: string) => void;
+  activeStems: Record<string, boolean>;
+  className?: string;
+}
+
+export default function AIStemsButtons({
+  deckId,
+  onStemToggle,
+  activeStems,
+  className,
+}: AIStemsButtonsProps) {
+  return (
+    <div className={cn('grid grid-cols-2 gap-2 pt-2', className)}>
+      {STEM_TYPES.map((stem) => {
+        const Icon = ICONS[stem.id] || Music;
+        const isActive = activeStems[stem.id] || false;
+        const styles = STEM_STYLES[stem.id] || STEM_STYLES.melody;
+        return (
+          <button
+            key={stem.id}
+            onClick={() => onStemToggle(deckId, stem.id)}
+            className={cn(
+              'btn-spatial h-10 flex items-center justify-center gap-2 text-xs font-bold',
+              isActive
+                ? styles.active
+                : styles.inactive,
+            )}
+            title={`AI Stem: ${stem.label} (Deck ${deckId})`}
+          >
+            <Icon size={16} className={isActive ? styles.icon : undefined} />
+            <span>{stem.label}</span>
+          </button>
+        );
+      })}
+    </div>
+  );
+}
