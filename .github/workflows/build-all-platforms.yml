@@ -21,8 +21,10 @@ jobs:
             path: release/*.dmg
           - os: ubuntu-latest
             platform: linux
-            artifact: linux-appimage
-            path: release/*.AppImage
+            artifact: linux-installers
+            path: |
+              release/*.AppImage
+              release/*.deb
 
     runs-on: ${{ matrix.os }}
     permissions:
