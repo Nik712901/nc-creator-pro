@@ -1,32 +1,46 @@
-import type { ReactNode } from 'react';
-import { useBreakpoint } from '@/hooks/useMediaQuery';
-import { type ViewMode } from '@/utils/theme';
+import { useEffect, useState, type ReactNode } from 'react';
+import { type LayoutId } from '@/utils/theme';
+import { useViewportZoom } from '@/context/ViewportZoomContext';
+import { useInterfaceMode } from '@/context/InterfaceModeContext';
 import TopBar from './TopBar';
+import { cn } from '@/utils/cn';
 
 interface ShellProps {
-  activeMode: ViewMode;
-  onModeChange: (mode: ViewMode) => void;
+  layout: LayoutId;
+  onLayoutChange: (layout: LayoutId) => void;
   children: ReactNode;
 }
 
-export default function Shell({
-  activeMode,
-  onModeChange,
-  children,
-}: ShellProps) {
-  const { isMobile } = useBreakpoint();
+export default function Shell({ layout, onLayoutChange, children }: ShellProps) {
+  const { zoom } = useViewportZoom();
+  const { resolved } = useInterfaceMode();
+  // Nei primi 250ms disattiva ogni transizione CSS: la consolle Desktop
+  // deve comparire già nella posizione e scala definitive, senza sfarfallio.
+  const [bootLocked, setBootLocked] = useState(true);
+
+  useEffect(() => {
+    const id = window.setTimeout(() => setBootLocked(false), 250);
+    return () => window.clearTimeout(id);
+  }, []);
 
   return (
-    <div className="flex flex-col h-screen max-w-full overflow-hidden">
-      <TopBar activeMode={activeMode} onModeChange={onModeChange} />
-      <div className="flex-1 overflow-hidden relative">{children}</div>
-      {isMobile && activeMode !== 'dj-stems' && (
-        <div className="absolute bottom-4 left-1/2 -translate-x-1/2 glass-panel px-4 py-2 rounded-full z-50">
-          <p className="text-xs text-spatial-cyan/70 font-medium uppercase tracking-wider">
-            Passa a DJ &amp; Stems per i controlli audio
-          </p>
-        </div>
+    <div
+      className={cn(
+        'app-shell flex flex-col max-w-full overflow-hidden',
+        `interface-${resolved}`,
+        bootLocked && 'boot-lock transition-none',
       )}
+    >
+      <TopBar layout={layout} onLayoutChange={onLayoutChange} />
+      <div className="zoom-scroll-container safe-x safe-bottom flex-1 min-h-0 relative">
+        {/* Solo la console viene scalata: la barra resta fissa e sempre toccabile. */}
+        <div
+          className="w-full h-full origin-top-left will-change-transform"
+          style={{ transform: `scale(${zoom})`, touchAction: 'manipulation' }}
+        >
+          {children}
+        </div>
+      </div>
     </div>
   );
 }

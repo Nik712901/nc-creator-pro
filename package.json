@@ -1,29 +1,50 @@
 {
-  "name": "spatialdj-studio",
+  "name": "nc-creator-pro",
   "private": true,
   "version": "1.0.0",
+  "description": "NC CREATOR PRO - DJ & Music Production Studio",
+  "author": "NC CREATOR PRO",
   "type": "module",
   "scripts": {
     "dev": "vite --host",
     "build": "tsc -b && vite build",
     "lint": "eslint .",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "electron:dev": "electron .",
+    "electron:build": "npm run build && electron-builder",
+    "build:win": "npm run build && electron-builder --win",
+    "build:mac": "npm run build && electron-builder --mac",
+    "build:linux": "npm run build && electron-builder --linux",
+    "cap:sync": "npx cap sync",
+    "cap:add:android": "npx cap add android",
+    "cap:add:ios": "npx cap add ios",
+    "cap:android": "npx cap run android",
+    "cap:ios": "npx cap run ios",
+    "mobile:android": "npx cap run android",
+    "mobile:ios": "npx cap run ios"
   },
   "dependencies": {
     "clsx": "^2.1.1",
     "framer-motion": "^11.11.17",
+    "kokoro-js": "^1.2.1",
     "lucide-react": "^0.468.0",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
     "tailwind-merge": "^2.5.5"
   },
   "devDependencies": {
+    "@capacitor/android": "^6.0.0",
+    "@capacitor/cli": "^6.0.0",
+    "@capacitor/core": "^6.0.0",
+    "@capacitor/ios": "^6.0.0",
     "@eslint/js": "^9.15.0",
     "@types/node": "^26.6.11",
     "@types/react": "^18.3.12",
     "@types/react-dom": "^18.3.1",
     "@vitejs/plugin-react": "^6.3.0",
     "autoprefixer": "^10.4.20",
+    "electron": "34.0.0",
+    "electron-builder": "24.13.3",
     "eslint": "^9.15.0",
     "eslint-plugin-react-hooks": "^5.0.0",
     "eslint-plugin-react-refresh": "^0.4.14",
@@ -33,5 +54,53 @@
     "tailwindcss": "^3.4.17",
     "typescript": "~5.6.3",
     "vite": "^8.4.0"
+  },
+  "main": "electron/main.js",
+  "build": {
+    "appId": "com.nccreator.pro",
+    "productName": "NC CREATOR PRO",
+    "electronVersion": "34.0.0",
+    "directories": {
+      "output": "release",
+      "buildResources": "build"
+    },
+    "files": [
+      "dist/**/*",
+      "electron/**/*",
+      "package.json"
+    ],
+    "win": {
+      "icon": "build/icons/icon.ico",
+      "signAndEditExecutable": false,
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ]
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "installerIcon": "build/icons/icon.ico",
+      "uninstallerIcon": "build/icons/icon.ico",
+      "artifactName": "NC-CREATOR-PRO-Setup-${version}.${ext}"
+    },
+    "mac": {
+      "icon": "build/icons/icon.icns",
+      "target": [
+        "dmg"
+      ],
+      "category": "public.app-category.music"
+    },
+    "linux": {
+      "icon": "build/icons",
+      "target": [
+        "AppImage"
+      ],
+      "category": "AudioVideo"
+    }
   }
 }

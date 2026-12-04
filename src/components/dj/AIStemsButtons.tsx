@@ -46,7 +46,7 @@ export default function AIStemsButtons({
   className,
 }: AIStemsButtonsProps) {
   return (
-    <div className={cn('grid grid-cols-2 gap-2 pt-2', className)}>
+    <div className={cn('grid grid-cols-2 gap-2 pt-1', className)}>
       {STEM_TYPES.map((stem) => {
         const Icon = ICONS[stem.id] || Music;
         const isActive = activeStems[stem.id] || false;
@@ -56,13 +56,17 @@ export default function AIStemsButtons({
             key={stem.id}
             onClick={() => onStemToggle(deckId, stem.id)}
             className={cn(
-              'btn-spatial h-10 flex items-center justify-center gap-2 text-xs font-bold',
+              'btn-spatial relative h-11 rounded-xl flex items-center justify-center gap-2 text-xs font-bold transition-all duration-200',
+              'active:scale-90',
               isActive
                 ? styles.active
                 : styles.inactive,
             )}
             title={`AI Stem: ${stem.label} (Deck ${deckId})`}
           >
+            {isActive && (
+              <span className="absolute inset-0 rounded-xl pointer-events-none animate-pulse-neon" />
+            )}
             <Icon size={16} className={isActive ? styles.icon : undefined} />
             <span>{stem.label}</span>
           </button>

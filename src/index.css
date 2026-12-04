@@ -10,26 +10,273 @@
     --spatial-glass: rgba(255, 255, 255, 0.06);
     --spatial-cyan: #00f3ff;
     --spatial-purple: #bc13fe;
+    --text-scale: 1.15;
   }
 
   * {
     box-sizing: border-box;
   }
 
+  html {
+    font-size: 16px;
+  }
+
   html,
   body,
   #root {
     @apply bg-slate-900 text-white font-sans selection:bg-cyan-500 selection:text-slate-900;
-    min-height: 100vh;
-    width: 100vw;
-    overflow-x: hidden;
+    height: 100%;
+    min-height: 100dvh;
+    width: 100%;
     -webkit-tap-highlight-color: transparent;
+    /* Nessun overflow forzato su html/body: pan e pinch-to-zoom restano nativi.
+       touch-action: none vive solo su jog-wheel, FX X/Y pad e fader singoli. */
     touch-action: manipulation;
+  }
+
+  @supports (zoom: 1) {
+    svg.lucide {
+      zoom: var(--text-scale, 1);
+    }
+  }
+
+  @supports not (zoom: 1) {
+    svg.lucide {
+      transform: scale(var(--text-scale, 1));
+      transform-origin: center;
+    }
   }
 
   body {
     background: radial-gradient(circle at 50% 0%, #1a1a2e 0%, #050508 100%);
     background-attachment: fixed;
+    overscroll-behavior: auto;
+  }
+}
+
+/* TESTO zoom: scala SOLO le dimensioni del testo tramite --text-scale, senza
+   toccare i box (altezza, larghezza, padding, gap restano in px/rem base).
+   Le regole usano :where() per non sovrascrivere l'esclusione dell'header. */
+.text-scale-mode :where(.text-\[6px\]) { font-size: calc(6px * var(--text-scale, 1)); line-height: normal; }
+.text-scale-mode :where(.text-\[7px\]) { font-size: calc(7px * var(--text-scale, 1)); line-height: normal; }
+.text-scale-mode :where(.text-\[8px\]) { font-size: calc(8px * var(--text-scale, 1)); line-height: normal; }
+.text-scale-mode :where(.text-\[9px\]) { font-size: calc(9px * var(--text-scale, 1)); line-height: normal; }
+.text-scale-mode :where(.text-\[10px\]) { font-size: calc(10px * var(--text-scale, 1)); line-height: normal; }
+.text-scale-mode :where(.text-\[11px\]) { font-size: calc(11px * var(--text-scale, 1)); line-height: normal; }
+.text-scale-mode :where(.text-\[12px\]) { font-size: calc(12px * var(--text-scale, 1)); line-height: normal; }
+.text-scale-mode :where(.text-xs) { font-size: calc(0.75rem * var(--text-scale, 1)); line-height: normal; }
+.text-scale-mode :where(.text-sm) { font-size: calc(0.875rem * var(--text-scale, 1)); line-height: normal; }
+.text-scale-mode :where(.text-base) { font-size: calc(1rem * var(--text-scale, 1)); line-height: normal; }
+.text-scale-mode :where(.text-lg) { font-size: calc(1.125rem * var(--text-scale, 1)); line-height: normal; }
+.text-scale-mode :where(.text-xl) { font-size: calc(1.25rem * var(--text-scale, 1)); line-height: normal; }
+
+/* Header superiore: immutabile rispetto allo zoom testo, sempre contenuto. */
+.text-scale-mode header,
+.text-scale-mode header * {
+  font-size: revert;
+}
+
+/* Marquee orizzontale per testi che superano la larghezza del box. */
+.marquee-track {
+  display: inline-flex;
+  max-width: 100%;
+  white-space: nowrap;
+  will-change: transform;
+  animation-name: marquee-scroll;
+  animation-timing-function: linear;
+  animation-iteration-count: infinite;
+}
+
+.marquee-track > span {
+  display: inline-block;
+  padding-right: 2rem;
+}
+
+@keyframes marquee-scroll {
+  from {
+    transform: translateX(0);
+  }
+  to {
+    transform: translateX(calc(-1 * var(--marquee-dist, 100%)));
+  }
+}
+
+/* Barra superiore: una sola riga scorrevole, senza scrollbar visibile. */
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+  width: 0;
+  height: 0;
+}
+
+/* ==========================================================================
+   Universal Auto-Fit Responsive Engine - safe areas, fluid shell, density
+   ========================================================================== */
+.app-shell {
+  height: 100vh;
+  height: 100dvh;
+  width: 100%;
+  touch-action: manipulation;
+}
+
+/* Boot anti-sfarfallio: per i primi 250ms blocca ogni transizione, anche
+   sugli elementi figli, così la consolle appare già ferma e dimensionata. */
+.boot-lock,
+.boot-lock *,
+.boot-lock *::before,
+.boot-lock *::after {
+  transition: none !important;
+}
+
+/* Modalità Touch-First: nessun pannello fisso in basso, tutta la consolle
+   scorre liberamente con pan nativo a una o due dita. */
+.interface-touch .zoom-scroll-container {
+  overflow-y: auto;
+  overflow-x: hidden;
+  touch-action: manipulation;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior: auto;
+}
+
+.interface-touch .touch-console {
+  overflow-y: auto;
+  overflow-x: hidden;
+  touch-action: manipulation;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior: auto;
+}
+
+/* Il pinch-to-zoom nativo resta attivo anche dentro la consolle touch. */
+.touch-console,
+.touch-console * {
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+.touch-console input,
+.touch-console textarea {
+  -webkit-user-select: text;
+  user-select: text;
+}
+
+/* Jog-Wheel 3D grande, pronto per due mani. */
+.touch-console .hw-jog {
+  box-shadow:
+    0 22px 8px rgba(0, 0, 0, 0.28),
+    0 34px 60px rgba(0, 0, 0, 0.75),
+    0 0 0 3px rgba(255, 255, 255, 0.06),
+    inset 0 5px 14px rgba(255, 255, 255, 0.22),
+    inset 0 -14px 30px rgba(0, 0, 0, 0.8);
+}
+
+.safe-top {
+  padding-top: max(0.5rem, env(safe-area-inset-top));
+}
+
+.safe-x {
+  padding-left: max(0.35rem, env(safe-area-inset-left));
+  padding-right: max(0.35rem, env(safe-area-inset-right));
+}
+
+.safe-bottom {
+  padding-bottom: max(0.2rem, env(safe-area-inset-bottom));
+}
+
+/* Area console: pan a una dita + pinch a due dita, con scorrimento quando
+   lo zoom rapido ingrandisce la vista oltre il 100%. */
+.zoom-scroll-container {
+  overflow: auto;
+  touch-action: pan-x pan-y pinch-zoom;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+}
+
+.topbar-safe {
+  padding-top: max(0.4rem, env(safe-area-inset-top));
+  padding-bottom: 0.4rem;
+  padding-left: max(0.65rem, env(safe-area-inset-left));
+  padding-right: max(0.65rem, env(safe-area-inset-right));
+}
+
+.console-fit {
+  height: 100%;
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: clamp(3px, 0.7vh, 6px);
+  padding: clamp(3px, 0.6vh, 6px);
+  overflow: hidden;
+}
+
+/* Landscape telefoni/tablet bassi: massima densita' senza impilare nulla */
+@media (orientation: landscape) and (max-height: 560px) {
+  .topbar-safe {
+    padding-top: max(0.2rem, env(safe-area-inset-top));
+    padding-bottom: 0.2rem;
+  }
+
+  .topbar-subtitle {
+    display: none;
+  }
+
+  .topbar-logo {
+    width: 1.5rem;
+    height: 1.5rem;
+    border-radius: 0.4rem;
+  }
+
+  .topbar-safe h1 {
+    font-size: 0.8rem;
+  }
+
+  .console-fit {
+    gap: 3px;
+    padding: 3px;
+  }
+}
+
+@media (orientation: portrait) and (max-width: 599px) {
+  .portrait-console {
+    padding: clamp(4px, 1.2vw, 8px);
+    gap: clamp(4px, 1.2vw, 8px);
+  }
+}
+
+/* Pannelli stretti: evita sovrapposizioni nell'header del sampler */
+.sampler-panel {
+  container-type: inline-size;
+}
+
+@container (max-width: 300px) {
+  .sampler-panel .sampler-title,
+  .sampler-panel .sampler-meta {
+    display: none;
+  }
+
+  .sampler-panel .sampler-tabs {
+    margin-left: auto;
+  }
+}
+
+@container (max-width: 240px) {
+  .sampler-panel .sampler-pad-edit {
+    display: none;
+  }
+}
+
+/* Forme d'onda in landscape basso: i contatori restano in orizzontale */
+@media (orientation: landscape) and (max-height: 640px) {
+  .wf-poi {
+    display: none !important;
+  }
+
+  .wf-digital {
+    gap: 0.5rem;
   }
 }
 
@@ -88,7 +335,7 @@
   }
 
   .deck-slot {
-    @apply bg-slate-900/80 border border-white/10 rounded-2xl backdrop-blur-sm shadow-2xl p-4 md:p-6 relative overflow-hidden;
+    @apply bg-slate-900/80 border border-white/10 rounded-2xl backdrop-blur-sm shadow-2xl p-3 md:p-4 relative overflow-hidden;
   }
 
   .deck-slot::before {
@@ -121,4 +368,1052 @@
   .text-balance {
     text-wrap: balance;
   }
+}
+
+/* ==========================================================================
+   DJ Hardware Themes - Skin Switcher (FASE 3)
+   ========================================================================== */
+[data-theme="pro"] {
+  --surface-hi: #2c2c36;
+  --surface-lo: #0c0c12;
+  --border-hi: rgba(255, 255, 255, 0.14);
+  --led-white: #f5f5f7;
+  --led-amber: #ffb000;
+  --led-red: #ff2a2a;
+  --led-dim: rgba(255, 255, 255, 0.35);
+}
+
+[data-theme="cyber"] {
+  --surface-hi: #180a2e;
+  --surface-lo: #07030f;
+  --border-hi: rgba(188, 19, 254, 0.45);
+  --led-white: #00f3ff;
+  --led-amber: #ff2df0;
+  --led-red: #8b5cff;
+  --led-dim: rgba(0, 243, 255, 0.35);
+}
+
+[data-theme="stealth"] {
+  --surface-hi: #17171d;
+  --surface-lo: #0a0a0e;
+  --border-hi: rgba(255, 255, 255, 0.08);
+  --led-white: #e8e8ef;
+  --led-amber: #ffb000;
+  --led-red: #ff3b30;
+  --led-dim: rgba(255, 255, 255, 0.22);
+}
+
+/* STEP 5 - Skin Gold & Walnut Vintage */
+[data-theme="gold"] {
+  --surface-hi: #4a3220;
+  --surface-lo: #1e130b;
+  --border-hi: rgba(212, 175, 55, 0.45);
+  --led-white: #f5d9a8;
+  --led-amber: #ffb000;
+  --led-red: #ff2a2a;
+  --led-dim: rgba(255, 214, 150, 0.3);
+}
+
+/* STEP 5 - Skin White Platinum Edition */
+[data-theme="platinum"] {
+  --surface-hi: #e8ebf1;
+  --surface-lo: #a7aebc;
+  --border-hi: rgba(255, 255, 255, 0.75);
+  --led-white: #bfe9ff;
+  --led-amber: #ffb000;
+  --led-red: #ff2a2a;
+  --led-dim: rgba(255, 255, 255, 0.55);
+}
+
+/* STEP 5 - Skin Industrial Acid / Techno */
+[data-theme="acid"] {
+  --surface-hi: #2e2e2e;
+  --surface-lo: #101010;
+  --border-hi: rgba(200, 242, 62, 0.4);
+  --led-white: #c8f542;
+  --led-amber: #ffb000;
+  --led-red: #ff2a2a;
+  --led-dim: rgba(200, 242, 62, 0.25);
+}
+
+[data-theme="neon-nightclub"] {
+  --surface-hi: #181828;
+  --surface-lo: #080810;
+  --border-hi: rgba(0, 245, 255, 0.45);
+  --led-white: #00f5ff;
+  --led-amber: #ff00aa;
+  --led-red: #ff2a6a;
+  --led-dim: rgba(0, 245, 255, 0.28);
+  --neon-cyan: #00f5ff;
+  --neon-purple: #ff00aa;
+}
+
+[data-theme="acid-rave"] {
+  --surface-hi: #0f0f0f;
+  --surface-lo: #050505;
+  --border-hi: rgba(57, 255, 20, 0.55);
+  --led-white: #39ff14;
+  --led-amber: #eaff00;
+  --led-red: #ff2a2a;
+  --led-dim: rgba(57, 255, 20, 0.28);
+  --acid-green: #39ff14;
+  --acid-yellow: #eaff00;
+}
+
+/* STEP 5 - Profondita' 3D fisica (Skeuomorfismo hardware avanzato) */
+.hw-chassis {
+  background: linear-gradient(155deg, var(--hw-chassis-hi, #2c2c36), var(--hw-chassis, #14141a) 55%, var(--hw-chassis-lo, #0c0c12));
+  border: 1px solid var(--hw-edge-lo, rgba(0, 0, 0, 0.6));
+  border-radius: 20px;
+  box-shadow:
+    0 28px 56px rgba(0, 0, 0, 0.62),
+    inset 0 2px 0 var(--hw-edge-hi, rgba(255, 255, 255, 0.08)),
+    inset 0 -14px 28px rgba(0, 0, 0, 0.5);
+}
+
+.hw-chassis-inset {
+  box-shadow: inset 0 3px 10px rgba(0, 0, 0, 0.65), inset 0 -2px 4px rgba(255, 255, 255, 0.05);
+}
+
+.hw-knob {
+  background:
+    radial-gradient(circle at 34% 28%, rgba(255, 255, 255, 0.55) 0%, rgba(255, 255, 255, 0.08) 34%, transparent 42%),
+    repeating-radial-gradient(circle, #45454f 0px, #45454f 2px, #2b2b33 2px, #2b2b33 4px);
+  border: 1px solid rgba(0, 0, 0, 0.65);
+  box-shadow:
+    0 12px 24px rgba(0, 0, 0, 0.6),
+    inset 0 2px 3px rgba(255, 255, 255, 0.3),
+    inset 0 -5px 10px rgba(0, 0, 0, 0.6);
+}
+
+.hw-knob-top {
+  background: linear-gradient(160deg, rgba(255, 255, 255, 0.5), rgba(150, 150, 170, 0.25) 45%, rgba(40, 40, 52, 0.6));
+  box-shadow:
+    inset 0 2px 2px rgba(255, 255, 255, 0.7),
+    inset 0 -3px 6px rgba(0, 0, 0, 0.5);
+}
+
+.hw-fader {
+  background: linear-gradient(180deg, #040406, #0f0f14 50%, #040406);
+  border: 1px solid rgba(0, 0, 0, 0.85);
+  border-radius: 6px;
+  box-shadow:
+    inset 0 8px 18px rgba(0, 0, 0, 0.9),
+    inset 0 -2px 4px rgba(255, 255, 255, 0.05),
+    0 2px 0 rgba(255, 255, 255, 0.04);
+}
+
+.hw-fader-cap {
+  background: linear-gradient(180deg, #f0f0f5 0%, #b8b8c8 18%, #7a7a90 50%, #b0b0c0 82%, #e0e0ea 100%);
+  box-shadow:
+    0 8px 16px rgba(0, 0, 0, 0.65),
+    0 2px 3px rgba(0, 0, 0, 0.5),
+    inset 0 1px 1px rgba(255, 255, 255, 0.9),
+    inset 0 -2px 4px rgba(0, 0, 0, 0.45);
+}
+
+.hw-glass {
+  background: linear-gradient(160deg, rgba(255, 255, 255, 0.28), rgba(255, 255, 255, 0.04) 40%, rgba(0, 0, 0, 0.55));
+  box-shadow:
+    inset 0 2px 3px rgba(255, 255, 255, 0.55),
+    inset 0 -3px 8px rgba(0, 0, 0, 0.6);
+}
+
+.hw-jog {
+  background:
+    repeating-radial-gradient(circle at 50% 50%, rgba(255, 255, 255, 0.18) 0px, rgba(255, 255, 255, 0.18) 1.5px, rgba(18, 18, 24, 0.95) 1.5px, rgba(18, 18, 24, 0.95) 7px),
+    radial-gradient(circle at 50% 38%, #4a4a58, #1a1a22 58%, #09090d);
+  border: 4px solid #14141a;
+  box-shadow:
+    0 18px 4px rgba(0, 0, 0, 0.25),
+    0 28px 50px rgba(0, 0, 0, 0.7),
+    0 0 0 2px rgba(255, 255, 255, 0.06),
+    inset 0 4px 10px rgba(255, 255, 255, 0.2),
+    inset 0 -10px 22px rgba(0, 0, 0, 0.75);
+}
+
+.hw-press {
+  transition: transform 130ms ease, box-shadow 130ms ease;
+}
+
+.hw-press:active {
+  transform: translateY(2px) scale(0.97);
+  box-shadow: 0 3px 8px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.12), inset 0 -3px 6px rgba(0, 0, 0, 0.3);
+}
+
+/* STEP SEQUENCER - Tasti hardware 3D (MPC / TR-808) con LED lampeggiante */
+.seq-pad {
+  background: linear-gradient(180deg, #3b3b48 0%, #23232c 55%, #101015 100%);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 8px;
+  box-shadow:
+    0 5px 0 #05050a,
+    0 9px 16px rgba(0, 0, 0, 0.7),
+    inset 0 2px 0 rgba(255, 255, 255, 0.16),
+    inset 0 -4px 8px rgba(0, 0, 0, 0.55);
+  transition: transform 80ms ease, box-shadow 120ms ease, filter 120ms ease;
+}
+
+.seq-pad:active {
+  transform: translateY(4px);
+  box-shadow:
+    0 1px 0 #05050a,
+    0 3px 8px rgba(0, 0, 0, 0.6),
+    inset 0 2px 0 rgba(255, 255, 255, 0.1);
+}
+
+.seq-pad[data-on='true'] {
+  background: linear-gradient(180deg, #9ffcff 0%, #00e5ff 35%, #7a2bff 100%);
+  border-color: rgba(255, 255, 255, 0.6);
+  box-shadow:
+    0 5px 0 #04222a,
+    0 0 18px rgba(0, 243, 255, 0.9),
+    0 0 42px rgba(188, 19, 254, 0.6),
+    inset 0 2px 0 rgba(255, 255, 255, 0.7),
+    inset 0 -4px 10px rgba(0, 0, 0, 0.35);
+  animation: seq-pad-pulse 0.85s ease-in-out infinite;
+}
+
+.seq-pad[data-cursor='true'] {
+  border-color: rgba(255, 255, 255, 0.9);
+  box-shadow:
+    0 5px 0 #05050a,
+    0 0 0 2px rgba(255, 255, 255, 0.8),
+    0 0 22px rgba(0, 243, 255, 0.95),
+    0 0 48px rgba(0, 243, 255, 0.5),
+    inset 0 2px 0 rgba(255, 255, 255, 0.35);
+  animation: seq-pad-pulse 0.35s ease-in-out infinite;
+}
+
+@keyframes seq-pad-pulse {
+  0%,
+  100% {
+    filter: brightness(1);
+  }
+  50% {
+    filter: brightness(1.4);
+  }
+}
+
+
+[data-theme="pro"] .deck-slot {
+  background: linear-gradient(155deg, var(--surface-hi), var(--surface-lo));
+  border: 1px solid rgba(0, 245, 255, 0.72);
+  border-radius: 22px;
+  box-shadow:
+    0 30px 60px rgba(0, 0, 0, 0.72),
+    0 0 0 1px rgba(0, 245, 255, 0.35),
+    0 0 18px rgba(0, 245, 255, 0.45),
+    0 0 34px rgba(0, 245, 255, 0.28),
+    0 0 46px rgba(255, 0, 170, 0.18),
+    inset 0 0 12px rgba(0, 245, 255, 0.2),
+    inset 0 2px 0 rgba(255, 255, 255, 0.10),
+    inset 0 -12px 26px rgba(0, 0, 0, 0.55);
+}
+
+/* Pro Club 3D: neon fluorescenti notturni ad alta luminosità (deck/piatti/fader/manopole/pulsanti attivi) */
+[data-theme="pro"] .hw-jog {
+  box-shadow:
+    0 18px 4px rgba(0, 0, 0, 0.25),
+    0 28px 50px rgba(0, 0, 0, 0.7),
+    0 0 0 2px rgba(0, 245, 255, 0.72),
+    0 0 18px rgba(0, 245, 255, 0.45),
+    0 0 34px rgba(0, 245, 255, 0.30),
+    0 0 44px rgba(255, 0, 170, 0.28),
+    inset 0 0 12px rgba(0, 245, 255, 0.2),
+    inset 0 4px 10px rgba(255, 255, 255, 0.2),
+    inset 0 -10px 22px rgba(0, 0, 0, 0.75);
+}
+[data-theme="pro"] .hw-knob,
+[data-theme="pro"] .hw-touch-level {
+  box-shadow:
+    0 12px 24px rgba(0, 0, 0, 0.6),
+    0 0 0 1px rgba(0, 245, 255, 0.45),
+    0 0 18px rgba(0, 245, 255, 0.45),
+    0 0 28px rgba(255, 0, 170, 0.22),
+    inset 0 0 12px rgba(0, 245, 255, 0.2),
+    inset 0 2px 3px rgba(255, 255, 255, 0.28),
+    inset 0 -5px 10px rgba(0, 0, 0, 0.6);
+  border-color: rgba(0, 245, 255, 0.55);
+}
+[data-theme="pro"] .hw-fader {
+  box-shadow:
+    inset 0 8px 18px rgba(0, 0, 0, 0.9),
+    inset 0 -2px 4px rgba(255, 255, 255, 0.05),
+    0 0 0 1px rgba(0, 245, 255, 0.35),
+    0 0 18px rgba(0, 245, 255, 0.45),
+    0 0 30px rgba(255, 0, 170, 0.18),
+    0 0 38px rgba(0, 245, 255, 0.22),
+    inset 0 0 12px rgba(0, 245, 255, 0.2);
+}
+[data-theme="pro"] .hw-fader-cap {
+  box-shadow:
+    0 8px 16px rgba(0, 0, 0, 0.65),
+    0 2px 3px rgba(0, 0, 0, 0.5),
+    0 0 12px rgba(255, 0, 170, 0.55),
+    0 0 24px rgba(0, 245, 255, 0.30),
+    0 0 18px rgba(0, 245, 255, 0.45),
+    inset 0 0 12px rgba(0, 245, 255, 0.2),
+    inset 0 1px 1px rgba(255, 255, 255, 0.9),
+    inset 0 -2px 4px rgba(0, 0, 0, 0.45);
+}
+[data-theme="pro"] .btn-spatial.is-active,
+[data-theme="pro"] .btn-spatial[class*="active"],
+[data-theme="pro"] .deck-slot button:active,
+[data-theme="pro"] .deck-slot button[aria-pressed="true"],
+[data-theme="pro"] .deck-slot button[data-active="true"] {
+  box-shadow: 0 0 18px rgba(0, 245, 255, 0.55), 0 0 28px rgba(255, 0, 170, 0.24), 0 0 40px rgba(0, 245, 255, 0.18);
+  border-color: rgba(0, 245, 255, 0.75);
+}
+[data-theme="pro"] .deck-slot input[type='range']::-webkit-slider-thumb {
+  box-shadow: 0 0 12px rgba(255, 0, 170, 0.70), 0 0 22px rgba(0, 245, 255, 0.35);
+  border-color: rgba(0, 245, 255, 0.85);
+}
+[data-theme="pro"] .deck-slot input[type='range']::-webkit-slider-runnable-track {
+  box-shadow: 0 0 10px rgba(0, 245, 255, 0.30), 0 0 18px rgba(255, 0, 170, 0.14);
+}
+[data-theme="pro"] .deck-slot input[type='range']::-moz-range-thumb {
+  box-shadow: 0 0 12px rgba(255, 0, 170, 0.70), 0 0 22px rgba(0, 245, 255, 0.35);
+  border-color: rgba(0, 245, 255, 0.85);
+}
+[data-theme="pro"] .deck-slot input[type='range']::-moz-range-track {
+  box-shadow: 0 0 10px rgba(0, 245, 255, 0.30), 0 0 18px rgba(255, 0, 170, 0.14);
+}
+
+[data-theme="pro"] .deck-slot,
+[data-theme="stealth"] .deck-slot {
+  background-image:
+    repeating-linear-gradient(90deg, rgba(255, 255, 255, 0.014) 0px, rgba(255, 255, 255, 0.014) 1px, transparent 1px, transparent 3px),
+    linear-gradient(155deg, var(--surface-hi), var(--surface-lo));
+}
+
+/* Viti metalliche a croce agli angoli + griglia aerazione incassata */
+.deck-slot::before {
+  content: '';
+  position: absolute;
+  right: 14px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 10px;
+  height: 42px;
+  border-radius: 4px;
+  pointer-events: none;
+  opacity: 0.35;
+  background: repeating-linear-gradient(
+    to bottom,
+    rgba(0, 0, 0, 0.85) 0px,
+    rgba(0, 0, 0, 0.85) 2px,
+    rgba(255, 255, 255, 0.12) 2px,
+    rgba(255, 255, 255, 0.12) 4px
+  );
+  box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.9), 0 1px 0 rgba(255, 255, 255, 0.08);
+}
+
+.deck-slot::after {
+  content: '';
+  position: absolute;
+  inset: 7px;
+  border-radius: 12px;
+  pointer-events: none;
+  opacity: 0.7;
+  background-repeat: no-repeat;
+  background-image:
+    radial-gradient(circle, #8a8a96 0 3px, #3a3a44 3.5px 4px, rgba(0,0,0,0.5) 4.5px, transparent 5px),
+    radial-gradient(circle, #8a8a96 0 3px, #3a3a44 3.5px 4px, rgba(0,0,0,0.5) 4.5px, transparent 5px),
+    radial-gradient(circle, #8a8a96 0 3px, #3a3a44 3.5px 4px, rgba(0,0,0,0.5) 4.5px, transparent 5px),
+    radial-gradient(circle, #8a8a96 0 3px, #3a3a44 3.5px 4px, rgba(0,0,0,0.5) 4.5px, transparent 5px),
+    linear-gradient(to right, transparent 42%, rgba(255,255,255,0.7) 42%, rgba(255,255,255,0.7) 58%, transparent 58%),
+    linear-gradient(to bottom, transparent 42%, rgba(255,255,255,0.7) 42%, rgba(255,255,255,0.7) 58%, transparent 58%),
+    linear-gradient(to right, transparent 42%, rgba(255,255,255,0.7) 42%, rgba(255,255,255,0.7) 58%, transparent 58%),
+    linear-gradient(to bottom, transparent 42%, rgba(255,255,255,0.7) 42%, rgba(255,255,255,0.7) 58%, transparent 58%),
+    linear-gradient(to right, transparent 42%, rgba(255,255,255,0.7) 42%, rgba(255,255,255,0.7) 58%, transparent 58%),
+    linear-gradient(to bottom, transparent 42%, rgba(255,255,255,0.7) 42%, rgba(255,255,255,0.7) 58%, transparent 58%),
+    linear-gradient(to right, transparent 42%, rgba(255,255,255,0.7) 42%, rgba(255,255,255,0.7) 58%, transparent 58%),
+    linear-gradient(to bottom, transparent 42%, rgba(255,255,255,0.7) 42%, rgba(255,255,255,0.7) 58%, transparent 58%);
+  background-size:
+    10px 10px, 10px 10px, 10px 10px, 10px 10px,
+    6px 1.5px, 1.5px 6px, 6px 1.5px, 1.5px 6px,
+    6px 1.5px, 1.5px 6px, 6px 1.5px, 1.5px 6px;
+  background-position:
+    left top, right top, left bottom, right bottom,
+    left 2px top 4.25px, left 4.25px top 2px,
+    right 2px top 4.25px, right 4.25px top 2px,
+    left 2px bottom 4.25px, left 4.25px bottom 2px,
+    right 2px bottom 4.25px, right 4.25px bottom 2px;
+}
+
+/* Skin deck-slot base */
+
+[data-theme="gold"] .deck-slot::after { filter: sepia(0.6) saturate(1.4) brightness(1.05); }
+[data-theme="platinum"] .deck-slot::after { filter: brightness(1.2) contrast(0.9); opacity: 0.5; }
+[data-theme="acid"] .deck-slot::after { filter: hue-rotate(55deg) saturate(1.2); }
+
+[data-theme="cyber"] .deck-slot::after {
+  opacity: 0.35;
+  background-image:
+    radial-gradient(circle at 3px 3px, rgba(0, 243, 255, 0.8) 0 1px, transparent 2.5px),
+    radial-gradient(circle at calc(100% - 3px) 3px, rgba(188, 19, 254, 0.8) 0 1px, transparent 2.5px),
+    radial-gradient(circle at 3px calc(100% - 3px), rgba(188, 19, 254, 0.8) 0 1px, transparent 2.5px),
+    radial-gradient(circle at calc(100% - 3px) calc(100% - 3px), rgba(0, 243, 255, 0.8) 0 1px, transparent 2.5px);
+}
+
+[data-theme="cyber"] .deck-slot {
+  background: linear-gradient(155deg, rgba(24, 10, 46, 0.82), rgba(7, 3, 16, 0.92));
+  border-color: rgba(188, 19, 254, 0.4);
+  box-shadow: 0 0 34px rgba(139, 92, 255, 0.18), inset 0 0 24px rgba(0, 243, 255, 0.05);
+}
+
+[data-theme="stealth"] .deck-slot {
+  background: linear-gradient(155deg, var(--surface-hi), var(--surface-lo));
+  background-image:
+    repeating-linear-gradient(90deg, rgba(255, 255, 255, 0.012) 0px, rgba(255, 255, 255, 0.012) 1px, transparent 1px, transparent 3px),
+    linear-gradient(155deg, var(--surface-hi), var(--surface-lo));
+  border-color: var(--border-hi);
+  box-shadow: 0 18px 36px rgba(0, 0, 0, 0.7);
+}
+
+[data-theme="cyber"] .glass-panel,
+[data-theme="cyber"] .glass-panel-strong {
+  background: rgba(16, 7, 32, 0.66);
+  border-color: rgba(0, 243, 255, 0.22);
+  box-shadow: 0 0 26px rgba(0, 243, 255, 0.08);
+}
+
+[data-theme="cyber"] .btn-spatial {
+  background: linear-gradient(180deg, rgba(139, 92, 255, 0.14), rgba(188, 19, 254, 0.05));
+  border-color: rgba(0, 243, 255, 0.35);
+}
+
+[data-theme="cyber"] .btn-spatial:hover {
+  background: rgba(0, 243, 255, 0.12);
+  border-color: rgba(0, 243, 255, 0.6);
+}
+
+[data-theme="cyber"] .jog-wheel-active {
+  border-color: var(--led-white);
+  box-shadow: 0 0 30px rgba(0, 243, 255, 0.55);
+}
+
+[data-theme="cyber"] input[type='range']::-webkit-slider-thumb {
+  border-color: var(--neon-cyan, #00f3ff);
+}
+
+[data-theme="cyber"] .deck-led {
+  background: var(--led-white);
+  box-shadow: 0 0 10px var(--led-white);
+}
+
+[data-theme="stealth"] .deck-led {
+  background: var(--led-white);
+  box-shadow: 0 0 8px rgba(255, 255, 255, 0.35);
+}
+
+[data-theme="stealth"] .deck-slot {
+  border-radius: 14px;
+  box-shadow: 0 18px 36px rgba(0, 0, 0, 0.8), inset 0 1px 0 rgba(255,255,255,0.05), inset 0 -10px 22px rgba(0,0,0,0.6);
+}
+
+[data-theme="gold"] .deck-slot {
+  background: linear-gradient(155deg, #5a3d26, #2a1a0e 60%, #1a1008);
+  border-color: rgba(212, 175, 55, 0.45);
+  box-shadow: 0 30px 60px rgba(0, 0, 0, 0.7), inset 0 2px 0 rgba(255, 222, 150, 0.35), inset 0 -12px 26px rgba(0, 0, 0, 0.55);
+}
+[data-theme="gold"] .deck-slot::after { filter: sepia(0.7) saturate(1.6) brightness(1.1); }
+[data-theme="gold"] .hw-knob { background: radial-gradient(circle at 34% 28%, rgba(255,235,180,0.6) 0%, rgba(212,175,55,0.15) 34%, transparent 42%), repeating-radial-gradient(circle, #8a6930 0px, #8a6930 2px, #4a3518 2px, #4a3518 4px); border-color: rgba(120,80,20,0.8); }
+[data-theme="gold"] .hw-fader-cap { background: linear-gradient(180deg, #f5dfa0 0%, #d4af37 20%, #8a6520 50%, #c9a030 82%, #f0d890 100%); }
+
+[data-theme="platinum"] .deck-slot {
+  background: linear-gradient(155deg, #f2f4f8, #c8ced8 60%, #a8b0bc);
+  border-color: rgba(255, 255, 255, 0.85);
+  box-shadow: 0 30px 60px rgba(0, 0, 0, 0.25), inset 0 2px 0 rgba(255, 255, 255, 1), inset 0 -12px 26px rgba(0, 0, 0, 0.12);
+}
+[data-theme="platinum"] .deck-slot::after { filter: brightness(0.8) contrast(0.8); opacity: 0.45; }
+[data-theme="platinum"] .hw-knob { background: radial-gradient(circle at 34% 28%, rgba(255,255,255,0.9) 0%, rgba(255,255,255,0.3) 34%, transparent 42%), repeating-radial-gradient(circle, #d0d5de 0px, #d0d5de 2px, #a8b0bc 2px, #a8b0bc 4px); border-color: rgba(140,150,165,0.7); box-shadow: 0 12px 24px rgba(0,0,0,0.2), inset 0 2px 3px rgba(255,255,255,0.9), inset 0 -5px 10px rgba(0,0,0,0.15); }
+[data-theme="platinum"] .hw-fader { background: linear-gradient(180deg, #c0c8d4, #e8ecf2 50%, #c0c8d4); }
+[data-theme="platinum"] .hw-fader-cap { background: linear-gradient(180deg, #ffffff 0%, #dde3ec 20%, #aab4c2 50%, #d0d8e2 82%, #f5f7fa 100%); }
+[data-theme="platinum"] .hw-jog { background: repeating-radial-gradient(circle at 50% 50%, rgba(80,90,110,0.2) 0px, rgba(80,90,110,0.2) 1.5px, rgba(200,208,220,0.9) 1.5px, rgba(200,208,220,0.9) 7px), radial-gradient(circle at 50% 38%, #f0f4f8, #c0c8d4 58%, #98a2b0); border-color: #8892a2; }
+[data-theme="platinum"] .hw-glass { background: linear-gradient(160deg, rgba(255,255,255,0.7), rgba(255,255,255,0.2) 40%, rgba(180,200,220,0.4)); }
+
+/* White Platinum: contrasto alto su pannelli chiari (Deck/Mixer/Libreria/Schede inferiori/Hot Cues) */
+[data-theme="platinum"] .deck-slot,
+[data-theme="platinum"] .glass-panel,
+[data-theme="platinum"] .glass-panel-strong {
+  color: #0f172a;
+}
+
+[data-theme="platinum"] .deck-slot :is([class*="text-white"], .text-slate-100, .text-slate-200, .text-slate-300, .text-gray-100, .text-gray-200, .text-gray-300),
+[data-theme="platinum"] .glass-panel :is([class*="text-white"], .text-slate-100, .text-slate-200, .text-slate-300, .text-gray-100, .text-gray-200, .text-gray-300),
+[data-theme="platinum"] .glass-panel-strong :is([class*="text-white"], .text-slate-100, .text-slate-200, .text-slate-300, .text-gray-100, .text-gray-200, .text-gray-300) {
+  color: #09090b !important;
+}
+
+[data-theme="platinum"] .deck-slot :is([class*="border-white"], [class*="border-slate-2"], [class*="border-gray-2"]),
+[data-theme="platinum"] .glass-panel :is([class*="border-white"], [class*="border-slate-2"], [class*="border-gray-2"]),
+[data-theme="platinum"] .glass-panel-strong :is([class*="border-white"], [class*="border-slate-2"], [class*="border-gray-2"]) {
+  border-color: #cbd5e1 !important;
+}
+
+/* Mantieni scuri/leggibili i display interni dei dischi e delle forme d'onda */
+[data-theme="platinum"] .deck-slot :is([class*="bg-black"], [class*="bg-slate-9"], [class*="bg-zinc-9"], [class*="bg-neutral-9"]) ,
+[data-theme="platinum"] .deck-slot :is([class*="bg-black"], [class*="bg-slate-9"], [class*="bg-zinc-9"], [class*="bg-neutral-9"]) :is([class*="text-white"], .text-slate-100, .text-slate-200, .text-slate-300) {
+  color: #f8fafc !important;
+}
+[data-theme="platinum"] .deck-slot :is([class*="bg-black"], [class*="bg-slate-9"], [class*="bg-zinc-9"], [class*="bg-neutral-9"]) :is([class*="border-white"]) {
+  border-color: rgba(255,255,255,0.2) !important;
+}
+
+/* Jog/disco e waveform: superficie display scura, testi/indicatori chiari */
+[data-theme="platinum"] .deck-slot .hw-jog,
+[data-theme="platinum"] .deck-slot .hw-jog :is([class*="text-white"], [class*="text-slate"], [class*="text-gray"]) {
+  color: #0f172a !important;
+}
+[data-theme="platinum"] .deck-slot canvas {
+  filter: none;
+}
+
+[data-theme="acid"] .deck-slot {
+  background: linear-gradient(155deg, #353535, #181818 60%, #0c0c0c);
+  border-color: rgba(200, 242, 62, 0.4);
+  box-shadow: 0 30px 60px rgba(0, 0, 0, 0.75), inset 0 2px 0 rgba(255, 255, 255, 0.12), inset 0 -12px 26px rgba(0, 0, 0, 0.6);
+  background-image: repeating-linear-gradient(135deg, transparent 0px, transparent 8px, rgba(255,255,255,0.015) 8px, rgba(255,255,255,0.015) 16px), linear-gradient(155deg, #353535, #181818 60%, #0c0c0c);
+}
+[data-theme="acid"] .deck-slot::after { filter: hue-rotate(50deg) saturate(1.4); opacity: 0.6; }
+[data-theme="acid"] .hw-knob { border-color: rgba(200,242,62,0.3); }
+[data-theme="acid"] .hw-fader-cap { background: linear-gradient(180deg, #e8f5a0 0%, #c8f542 20%, #7a9420 50%, #b0d830 82%, #d8ef80 100%); }
+[data-theme="acid"] .hw-jog { border-color: #2a2a2a; box-shadow: 0 18px 4px rgba(0,0,0,0.3), 0 28px 50px rgba(0,0,0,0.7), 0 0 0 2px rgba(200,242,62,0.15), inset 0 4px 10px rgba(255,255,255,0.15), inset 0 -10px 22px rgba(0,0,0,0.75); }
+
+/* Neon Nightclub LED: bagliori LED multistrato ad alta luminosità (no flicker, dimensioni invariate) */
+[data-theme="neon-nightclub"] .deck-slot {
+  background: linear-gradient(155deg, #1a1a2e, #0a0a14 60%, #06060d);
+  border-color: rgba(122, 92, 255, 0.55);
+  box-shadow:
+    0 30px 60px rgba(0, 0, 0, 0.78),
+    0 0 0 1px rgba(122, 92, 255, 0.35),
+    0 0 20px rgba(122, 92, 255, 0.35),
+    0 0 36px rgba(0, 245, 255, 0.18),
+    inset 0 0 14px rgba(122, 92, 255, 0.18),
+    inset 0 2px 0 rgba(255, 255, 255, 0.08),
+    inset 0 -12px 26px rgba(0, 0, 0, 0.6);
+}
+[data-theme="neon-nightclub"] .deck-slot[data-deck="A"],
+[data-theme="neon-nightclub"] .deck-slot[data-deck="C"] {
+  border-color: #00ffff;
+  box-shadow:
+    0 30px 60px rgba(0, 0, 0, 0.78),
+    0 0 0 1px rgba(0, 255, 255, 0.85),
+    0 0 28px rgba(0, 255, 255, 0.75),
+    0 0 52px rgba(0, 255, 255, 0.4),
+    inset 0 0 18px rgba(0, 255, 255, 0.35),
+    inset 0 2px 0 rgba(255, 255, 255, 0.14),
+    inset 0 -12px 26px rgba(0, 0, 0, 0.6);
+}
+[data-theme="neon-nightclub"] .deck-slot[data-deck="B"],
+[data-theme="neon-nightclub"] .deck-slot[data-deck="D"] {
+  border-color: #ff00cc;
+  box-shadow:
+    0 30px 60px rgba(0, 0, 0, 0.78),
+    0 0 0 1px rgba(255, 0, 204, 0.85),
+    0 0 28px rgba(255, 0, 204, 0.75),
+    0 0 52px rgba(255, 0, 204, 0.4),
+    inset 0 0 18px rgba(255, 0, 204, 0.35),
+    inset 0 2px 0 rgba(255, 255, 255, 0.14),
+    inset 0 -12px 26px rgba(0, 0, 0, 0.6);
+}
+/* Mixer / pannelli centrali: alone viola-ciano */
+[data-theme="neon-nightclub"] .deck-slot[data-console-part="mixer"],
+[data-theme="neon-nightclub"] .glass-panel,
+[data-theme="neon-nightclub"] .glass-panel-strong {
+  border-color: rgba(122, 92, 255, 0.6);
+  box-shadow:
+    0 0 22px rgba(122, 92, 255, 0.42),
+    0 0 38px rgba(0, 245, 255, 0.2),
+    0 0 0 1px rgba(122, 92, 255, 0.35),
+    inset 0 0 14px rgba(0, 245, 255, 0.16);
+}
+[data-theme="neon-nightclub"] .hw-jog {
+  border-color: rgba(0, 255, 255, 0.75);
+  box-shadow:
+    0 18px 4px rgba(0, 0, 0, 0.3),
+    0 28px 50px rgba(0, 0, 0, 0.72),
+    0 0 0 2px rgba(0, 255, 255, 0.95),
+    0 0 18px rgba(0, 255, 255, 0.9),
+    0 0 38px rgba(0, 255, 255, 0.65),
+    0 0 60px rgba(168, 85, 247, 0.35),
+    inset 0 0 18px rgba(0, 255, 255, 0.28),
+    inset 0 4px 10px rgba(255, 255, 255, 0.18),
+    inset 0 -10px 22px rgba(0, 0, 0, 0.75);
+}
+[data-theme="neon-nightclub"] .deck-slot[data-deck="B"] .hw-jog,
+[data-theme="neon-nightclub"] .deck-slot[data-deck="D"] .hw-jog {
+  border-color: rgba(255, 0, 204, 0.75);
+  box-shadow:
+    0 18px 4px rgba(0, 0, 0, 0.3),
+    0 28px 50px rgba(0, 0, 0, 0.72),
+    0 0 0 2px rgba(255, 0, 204, 0.95),
+    0 0 18px rgba(255, 0, 204, 0.9),
+    0 0 38px rgba(255, 0, 204, 0.65),
+    0 0 60px rgba(168, 85, 247, 0.35),
+    inset 0 0 18px rgba(255, 0, 204, 0.28),
+    inset 0 4px 10px rgba(255, 255, 255, 0.18),
+    inset 0 -10px 22px rgba(0, 0, 0, 0.75);
+}
+[data-theme="neon-nightclub"] .hw-knob,
+[data-theme="neon-nightclub"] .hw-touch-level {
+  border-color: rgba(122, 92, 255, 0.65);
+  box-shadow:
+    0 12px 24px rgba(0, 0, 0, 0.6),
+    0 0 0 1px rgba(122, 92, 255, 0.5),
+    0 0 18px rgba(122, 92, 255, 0.45),
+    0 0 28px rgba(0, 245, 255, 0.22),
+    inset 0 0 12px rgba(0, 245, 255, 0.18),
+    inset 0 2px 3px rgba(255, 255, 255, 0.28),
+    inset 0 -5px 10px rgba(0, 0, 0, 0.6);
+}
+[data-theme="neon-nightclub"] .hw-fader {
+  box-shadow:
+    inset 0 8px 18px rgba(0, 0, 0, 0.9),
+    0 0 0 1px rgba(122, 92, 255, 0.45),
+    0 0 18px rgba(122, 92, 255, 0.4),
+    0 0 30px rgba(0, 245, 255, 0.2),
+    inset 0 0 12px rgba(122, 92, 255, 0.18);
+}
+[data-theme="neon-nightclub"] .hw-fader-cap {
+  box-shadow:
+    0 8px 16px rgba(0, 0, 0, 0.65),
+    0 0 14px rgba(255, 0, 170, 0.55),
+    0 0 24px rgba(0, 245, 255, 0.3),
+    inset 0 0 10px rgba(122, 92, 255, 0.25),
+    inset 0 1px 1px rgba(255, 255, 255, 0.9),
+    inset 0 -2px 4px rgba(0, 0, 0, 0.45);
+}
+/* Mixer: bagliore viola/oro intenso su manopole e fader */
+[data-theme="neon-nightclub"] .deck-slot[data-console-part="mixer"] .hw-knob,
+[data-theme="neon-nightclub"] .deck-slot[data-console-part="mixer"] .hw-touch-level {
+  border-color: rgba(168, 85, 247, 0.9);
+  box-shadow:
+    0 12px 24px rgba(0, 0, 0, 0.6),
+    0 0 0 1px rgba(168, 85, 247, 0.75),
+    0 0 18px rgba(168, 85, 247, 0.75),
+    0 0 34px rgba(168, 85, 247, 0.45),
+    0 0 46px rgba(255, 200, 80, 0.2),
+    inset 0 0 14px rgba(168, 85, 247, 0.3),
+    inset 0 2px 3px rgba(255, 255, 255, 0.28),
+    inset 0 -5px 10px rgba(0, 0, 0, 0.6);
+}
+[data-theme="neon-nightclub"] .deck-slot[data-console-part="mixer"] .hw-fader {
+  box-shadow:
+    inset 0 8px 18px rgba(0, 0, 0, 0.9),
+    0 0 0 1px rgba(168, 85, 247, 0.7),
+    0 0 18px rgba(168, 85, 247, 0.7),
+    0 0 34px rgba(168, 85, 247, 0.42),
+    0 0 46px rgba(255, 200, 80, 0.16),
+    inset 0 0 14px rgba(168, 85, 247, 0.24);
+}
+[data-theme="neon-nightclub"] .deck-slot[data-console-part="mixer"] .hw-fader-cap {
+  box-shadow:
+    0 8px 16px rgba(0, 0, 0, 0.65),
+    0 0 16px rgba(168, 85, 247, 0.85),
+    0 0 30px rgba(168, 85, 247, 0.5),
+    0 0 42px rgba(255, 200, 80, 0.22),
+    inset 0 0 10px rgba(168, 85, 247, 0.32),
+    inset 0 1px 1px rgba(255, 255, 255, 0.9),
+    inset 0 -2px 4px rgba(0, 0, 0, 0.45);
+}
+[data-theme="neon-nightclub"] .btn-spatial,
+[data-theme="neon-nightclub"] .deck-slot button,
+[data-theme="neon-nightclub"] .glass-panel button,
+[data-theme="neon-nightclub"] .glass-panel-strong button {
+  border-color: rgba(122, 92, 255, 0.4);
+  box-shadow: 0 0 10px rgba(122, 92, 255, 0.22), inset 0 0 8px rgba(0, 245, 255, 0.08);
+}
+[data-theme="neon-nightclub"] .btn-spatial:hover,
+[data-theme="neon-nightclub"] .deck-slot button:hover,
+[data-theme="neon-nightclub"] .glass-panel button:hover,
+[data-theme="neon-nightclub"] .glass-panel-strong button:hover {
+  box-shadow: 0 0 16px rgba(0, 245, 255, 0.4), 0 0 26px rgba(122, 92, 255, 0.28), inset 0 0 10px rgba(0, 245, 255, 0.14);
+  border-color: rgba(0, 245, 255, 0.65);
+}
+[data-theme="neon-nightclub"] .btn-spatial.is-active,
+[data-theme="neon-nightclub"] .btn-spatial[class*="active"],
+[data-theme="neon-nightclub"] .deck-slot button:active,
+[data-theme="neon-nightclub"] .deck-slot button[aria-pressed="true"],
+[data-theme="neon-nightclub"] .deck-slot button[data-active="true"] {
+  box-shadow: 0 0 18px rgba(0, 245, 255, 0.55), 0 0 30px rgba(255, 0, 170, 0.28), 0 0 42px rgba(122, 92, 255, 0.22);
+  border-color: rgba(0, 245, 255, 0.78);
+}
+/* Tasti CUE / PLAY / SYNC: bagliore neon intenso "acceso" */
+[data-theme="neon-nightclub"] .deck-slot button[aria-label="Cue"],
+[data-theme="neon-nightclub"] .deck-slot button[aria-label="Sync"],
+[data-theme="neon-nightclub"] .deck-slot button[aria-label="Play"],
+[data-theme="neon-nightclub"] .deck-slot button[aria-label="Pause"] {
+  border-color: rgba(0, 255, 255, 0.9) !important;
+  box-shadow:
+    0 0 14px rgba(0, 255, 255, 0.72),
+    0 0 28px rgba(168, 85, 247, 0.48),
+    0 0 44px rgba(255, 0, 204, 0.22),
+    inset 0 0 12px rgba(0, 255, 255, 0.24) !important;
+  text-shadow: 0 0 10px rgba(0, 255, 255, 0.9);
+}
+[data-theme="neon-nightclub"] .deck-slot button[aria-label="Cue"]:hover,
+[data-theme="neon-nightclub"] .deck-slot button[aria-label="Sync"]:hover,
+[data-theme="neon-nightclub"] .deck-slot button[aria-label="Play"]:hover,
+[data-theme="neon-nightclub"] .deck-slot button[aria-label="Pause"]:hover,
+[data-theme="neon-nightclub"] .deck-slot button[aria-label="Cue"]:active,
+[data-theme="neon-nightclub"] .deck-slot button[aria-label="Sync"]:active,
+[data-theme="neon-nightclub"] .deck-slot button[aria-label="Play"]:active,
+[data-theme="neon-nightclub"] .deck-slot button[aria-label="Pause"]:active {
+  box-shadow:
+    0 0 20px rgba(0, 255, 255, 0.9),
+    0 0 36px rgba(168, 85, 247, 0.6),
+    0 0 54px rgba(255, 0, 204, 0.3),
+    inset 0 0 16px rgba(0, 255, 255, 0.3) !important;
+  border-color: #00ffff !important;
+}
+[data-theme="neon-nightclub"] .deck-slot input[type='range']::-webkit-slider-thumb {
+  box-shadow: 0 0 14px rgba(255, 0, 170, 0.7), 0 0 24px rgba(0, 245, 255, 0.4);
+  border-color: rgba(0, 245, 255, 0.9);
+}
+[data-theme="neon-nightclub"] .deck-slot input[type='range']::-webkit-slider-runnable-track {
+  box-shadow: 0 0 10px rgba(122, 92, 255, 0.35), 0 0 18px rgba(0, 245, 255, 0.2);
+}
+[data-theme="neon-nightclub"] .deck-slot input[type='range']::-moz-range-thumb {
+  box-shadow: 0 0 14px rgba(255, 0, 170, 0.7), 0 0 24px rgba(0, 245, 255, 0.4);
+  border-color: rgba(0, 245, 255, 0.9);
+}
+[data-theme="neon-nightclub"] .deck-slot input[type='range']::-moz-range-track {
+  box-shadow: 0 0 10px rgba(122, 92, 255, 0.35), 0 0 18px rgba(0, 245, 255, 0.2);
+}
+[data-theme="neon-nightclub"] .piano-synth-bar {
+  border-color: rgba(168, 85, 247, 0.8);
+  box-shadow:
+    0 0 24px rgba(168, 85, 247, 0.55),
+    0 0 44px rgba(0, 245, 255, 0.28),
+    0 0 60px rgba(255, 0, 204, 0.16),
+    inset 0 0 16px rgba(0, 245, 255, 0.16);
+}
+[data-theme="neon-nightclub"] .piano-synth-bar button {
+  box-shadow: 0 0 10px rgba(122, 92, 255, 0.25), inset 0 0 8px rgba(0, 245, 255, 0.08);
+}
+[data-theme="neon-nightclub"] .piano-synth-bar button:hover {
+  box-shadow: 0 0 16px rgba(0, 245, 255, 0.45), 0 0 24px rgba(255, 0, 170, 0.25);
+}
+[data-theme="neon-nightclub"] .piano-keyboard-frame {
+  border-color: rgba(0, 255, 255, 0.9) !important;
+  box-shadow:
+    0 0 12px rgba(0, 255, 255, 0.7),
+    0 0 26px rgba(168, 85, 247, 0.45),
+    0 0 40px rgba(255, 0, 204, 0.22),
+    inset 0 0 12px rgba(0, 255, 255, 0.22);
+}
+
+/* Acid Rave Fluo: bagliori LED fosforescenti multistrato ad alta luminosità (no flicker, dimensioni invariate) */
+[data-theme="acid-rave"] .deck-slot {
+  background-color: #050505;
+  background-image:
+    linear-gradient(140deg, rgba(57, 255, 20, 0.05) 0%, rgba(0, 0, 0, 0) 45%, rgba(234, 255, 0, 0.04) 100%),
+    repeating-linear-gradient(90deg, rgba(255, 255, 255, 0.015) 0px, rgba(255, 255, 255, 0.015) 1px, transparent 1px, transparent 6px),
+    linear-gradient(155deg, #141414 0%, #050505 55%, #000000 100%);
+  border-color: rgba(57, 255, 20, 0.55);
+  box-shadow:
+    0 0 28px rgba(57, 255, 20, 0.75),
+    0 0 48px rgba(57, 255, 20, 0.35),
+    inset 0 0 18px rgba(57, 255, 20, 0.35),
+    inset 0 1px 0 rgba(255, 255, 255, 0.06);
+}
+[data-theme="acid-rave"] .deck-slot[data-deck="A"],
+[data-theme="acid-rave"] .deck-slot[data-deck="C"] {
+  border-color: rgba(57, 255, 20, 0.85);
+  box-shadow:
+    0 0 28px rgba(57, 255, 20, 0.75),
+    0 0 52px rgba(57, 255, 20, 0.4),
+    0 0 72px rgba(57, 255, 20, 0.18),
+    inset 0 0 18px rgba(57, 255, 20, 0.35),
+    inset 0 1px 0 rgba(180, 255, 160, 0.12);
+}
+[data-theme="acid-rave"] .deck-slot[data-deck="B"],
+[data-theme="acid-rave"] .deck-slot[data-deck="D"] {
+  border-color: rgba(234, 255, 0, 0.85);
+  box-shadow:
+    0 0 28px rgba(234, 255, 0, 0.75),
+    0 0 52px rgba(234, 255, 0, 0.4),
+    0 0 72px rgba(234, 255, 0, 0.18),
+    inset 0 0 18px rgba(234, 255, 0, 0.35),
+    inset 0 1px 0 rgba(255, 255, 180, 0.12);
+}
+[data-theme="acid-rave"] .deck-slot[data-console-part="mixer"],
+[data-theme="acid-rave"] .glass-panel,
+[data-theme="acid-rave"] .glass-panel-strong {
+  border-color: rgba(234, 255, 0, 0.75);
+  box-shadow:
+    0 0 28px rgba(234, 255, 0, 0.75),
+    0 0 52px rgba(234, 255, 0, 0.38),
+    inset 0 0 18px rgba(234, 255, 0, 0.35);
+}
+/* Anelli esterni dei piatti (jog wheel) */
+[data-theme="acid-rave"] .hw-jog {
+  border-color: rgba(57, 255, 20, 0.9) !important;
+  box-shadow:
+    0 0 0 2px rgba(57, 255, 20, 0.9),
+    0 0 28px rgba(57, 255, 20, 0.75),
+    0 0 48px rgba(57, 255, 20, 0.4),
+    0 0 68px rgba(57, 255, 20, 0.18),
+    0 18px 4px rgba(0, 0, 0, 0.35),
+    0 28px 50px rgba(0, 0, 0, 0.75),
+    inset 0 0 18px rgba(57, 255, 20, 0.35),
+    inset 0 4px 10px rgba(255, 255, 255, 0.12),
+    inset 0 -10px 22px rgba(0, 0, 0, 0.75) !important;
+}
+[data-theme="acid-rave"] .deck-slot[data-deck="B"] .hw-jog,
+[data-theme="acid-rave"] .deck-slot[data-deck="D"] .hw-jog {
+  border-color: rgba(234, 255, 0, 0.9) !important;
+  box-shadow:
+    0 0 0 2px rgba(234, 255, 0, 0.9),
+    0 0 28px rgba(234, 255, 0, 0.75),
+    0 0 48px rgba(234, 255, 0, 0.4),
+    0 0 68px rgba(234, 255, 0, 0.18),
+    0 18px 4px rgba(0, 0, 0, 0.35),
+    0 28px 50px rgba(0, 0, 0, 0.75),
+    inset 0 0 18px rgba(234, 255, 0, 0.35),
+    inset 0 4px 10px rgba(255, 255, 255, 0.12),
+    inset 0 -10px 22px rgba(0, 0, 0, 0.75) !important;
+}
+/* Manopole */
+[data-theme="acid-rave"] .hw-knob,
+[data-theme="acid-rave"] .hw-touch-level {
+  box-shadow:
+    0 0 0 1px rgba(57, 255, 20, 0.55),
+    0 0 28px rgba(57, 255, 20, 0.75),
+    0 0 44px rgba(57, 255, 20, 0.28),
+    0 10px 20px rgba(0, 0, 0, 0.55),
+    inset 0 0 18px rgba(57, 255, 20, 0.35),
+    inset 0 2px 3px rgba(255, 255, 255, 0.45),
+    inset 0 -5px 10px rgba(0, 0, 0, 0.58) !important;
+  border-color: rgba(57, 255, 20, 0.75) !important;
+}
+/* Slider / fader */
+[data-theme="acid-rave"] .hw-fader {
+  box-shadow:
+    0 0 0 1px rgba(57, 255, 20, 0.5),
+    0 0 24px rgba(57, 255, 20, 0.65),
+    0 0 40px rgba(57, 255, 20, 0.25),
+    inset 0 0 18px rgba(57, 255, 20, 0.35),
+    inset 0 8px 18px rgba(0, 0, 0, 0.85) !important;
+  border-color: rgba(57, 255, 20, 0.65) !important;
+}
+[data-theme="acid-rave"] .hw-fader-cap {
+  box-shadow:
+    0 0 20px rgba(234, 255, 0, 0.7),
+    0 0 36px rgba(57, 255, 20, 0.35),
+    0 6px 10px rgba(0, 0, 0, 0.75),
+    inset 0 2px 2px rgba(255, 255, 255, 0.7),
+    inset 0 -4px 6px rgba(0, 0, 0, 0.55) !important;
+  border-color: rgba(234, 255, 0, 0.85) !important;
+}
+/* Mixer (lato destro/mixer): giallo acido */
+[data-theme="acid-rave"] .deck-slot[data-console-part="mixer"] .hw-knob,
+[data-theme="acid-rave"] .deck-slot[data-console-part="mixer"] .hw-touch-level {
+  box-shadow:
+    0 0 0 1px rgba(234, 255, 0, 0.6),
+    0 0 28px rgba(234, 255, 0, 0.75),
+    0 0 44px rgba(234, 255, 0, 0.3),
+    0 10px 20px rgba(0, 0, 0, 0.55),
+    inset 0 0 18px rgba(234, 255, 0, 0.35),
+    inset 0 2px 3px rgba(255, 255, 255, 0.45),
+    inset 0 -5px 10px rgba(0, 0, 0, 0.58) !important;
+  border-color: rgba(234, 255, 0, 0.8) !important;
+}
+[data-theme="acid-rave"] .deck-slot[data-console-part="mixer"] .hw-fader {
+  box-shadow:
+    0 0 0 1px rgba(234, 255, 0, 0.55),
+    0 0 28px rgba(234, 255, 0, 0.75),
+    0 0 44px rgba(234, 255, 0, 0.28),
+    inset 0 0 18px rgba(234, 255, 0, 0.35),
+    inset 0 8px 18px rgba(0, 0, 0, 0.85) !important;
+  border-color: rgba(234, 255, 0, 0.75) !important;
+}
+[data-theme="acid-rave"] .deck-slot[data-console-part="mixer"] .hw-fader-cap {
+  box-shadow:
+    0 0 24px rgba(234, 255, 0, 0.85),
+    0 0 40px rgba(57, 255, 20, 0.3),
+    0 6px 10px rgba(0, 0, 0, 0.75),
+    inset 0 2px 2px rgba(255, 255, 255, 0.7),
+    inset 0 -4px 6px rgba(0, 0, 0, 0.55) !important;
+  border-color: rgba(234, 255, 0, 0.95) !important;
+}
+/* Pulsanti */
+[data-theme="acid-rave"] .btn-spatial,
+[data-theme="acid-rave"] .deck-slot button,
+[data-theme="acid-rave"] .glass-panel button,
+[data-theme="acid-rave"] .glass-panel-strong button {
+  box-shadow: 0 0 12px rgba(57, 255, 20, 0.35), 0 0 22px rgba(234, 255, 0, 0.15), inset 0 0 8px rgba(57, 255, 20, 0.12);
+  border-color: rgba(57, 255, 20, 0.45);
+}
+[data-theme="acid-rave"] .btn-spatial:hover,
+[data-theme="acid-rave"] .deck-slot button:hover,
+[data-theme="acid-rave"] .glass-panel button:hover,
+[data-theme="acid-rave"] .glass-panel-strong button:hover {
+  box-shadow: 0 0 20px rgba(57, 255, 20, 0.6), 0 0 34px rgba(234, 255, 0, 0.3), inset 0 0 12px rgba(57, 255, 20, 0.2);
+  border-color: rgba(234, 255, 0, 0.75);
+}
+[data-theme="acid-rave"] .btn-spatial.is-active,
+[data-theme="acid-rave"] .btn-spatial[class*="active"],
+[data-theme="acid-rave"] .deck-slot button:active,
+[data-theme="acid-rave"] .deck-slot button[aria-pressed="true"],
+[data-theme="acid-rave"] .deck-slot button[data-active="true"] {
+  box-shadow: 0 0 28px rgba(57, 255, 20, 0.75), 0 0 40px rgba(234, 255, 0, 0.35), inset 0 0 18px rgba(57, 255, 20, 0.35);
+  border-color: rgba(57, 255, 20, 0.9);
+}
+/* Tasti CUE / PLAY / SYNC: bagliore fosforescente intenso */
+[data-theme="acid-rave"] .deck-slot button[aria-label="Cue"],
+[data-theme="acid-rave"] .deck-slot button[aria-label="Sync"],
+[data-theme="acid-rave"] .deck-slot button[aria-label="Play"],
+[data-theme="acid-rave"] .deck-slot button[aria-label="Pause"] {
+  border-color: rgba(57, 255, 20, 0.95) !important;
+  box-shadow:
+    0 0 28px rgba(57, 255, 20, 0.75),
+    0 0 44px rgba(234, 255, 0, 0.35),
+    0 0 60px rgba(57, 255, 20, 0.25),
+    inset 0 0 18px rgba(57, 255, 20, 0.35) !important;
+  text-shadow: 0 0 10px rgba(57, 255, 20, 0.95);
+}
+[data-theme="acid-rave"] .deck-slot button[aria-label="Cue"]:hover,
+[data-theme="acid-rave"] .deck-slot button[aria-label="Sync"]:hover,
+[data-theme="acid-rave"] .deck-slot button[aria-label="Play"]:hover,
+[data-theme="acid-rave"] .deck-slot button[aria-label="Pause"]:hover,
+[data-theme="acid-rave"] .deck-slot button[aria-label="Cue"]:active,
+[data-theme="acid-rave"] .deck-slot button[aria-label="Sync"]:active,
+[data-theme="acid-rave"] .deck-slot button[aria-label="Play"]:active,
+[data-theme="acid-rave"] .deck-slot button[aria-label="Pause"]:active {
+  box-shadow:
+    0 0 28px rgba(234, 255, 0, 0.75),
+    0 0 48px rgba(57, 255, 20, 0.55),
+    0 0 64px rgba(234, 255, 0, 0.3),
+    inset 0 0 18px rgba(234, 255, 0, 0.35) !important;
+  border-color: #eaff00 !important;
+}
+[data-theme="acid-rave"] .deck-slot input[type='range']::-webkit-slider-thumb {
+  box-shadow: 0 0 28px rgba(57, 255, 20, 0.75), 0 0 14px rgba(234, 255, 0, 0.55);
+  border-color: rgba(57, 255, 20, 0.95);
+}
+[data-theme="acid-rave"] .deck-slot input[type='range']::-webkit-slider-runnable-track {
+  box-shadow: 0 0 14px rgba(57, 255, 20, 0.45), 0 0 24px rgba(234, 255, 0, 0.2);
+}
+[data-theme="acid-rave"] .deck-slot input[type='range']::-moz-range-thumb {
+  box-shadow: 0 0 28px rgba(57, 255, 20, 0.75), 0 0 14px rgba(234, 255, 0, 0.55);
+  border-color: rgba(57, 255, 20, 0.95);
+}
+[data-theme="acid-rave"] .deck-slot input[type='range']::-moz-range-track {
+  box-shadow: 0 0 14px rgba(57, 255, 20, 0.45), 0 0 24px rgba(234, 255, 0, 0.2);
+}
+/* Contorno tastiera Pianoforte */
+[data-theme="acid-rave"] .piano-synth-bar {
+  border-color: rgba(57, 255, 20, 0.85);
+  box-shadow:
+    0 0 28px rgba(57, 255, 20, 0.75),
+    0 0 48px rgba(234, 255, 0, 0.35),
+    0 0 64px rgba(57, 255, 20, 0.2),
+    inset 0 0 18px rgba(57, 255, 20, 0.35);
+}
+[data-theme="acid-rave"] .piano-synth-bar button {
+  box-shadow: 0 0 10px rgba(57, 255, 20, 0.3), inset 0 0 8px rgba(234, 255, 0, 0.1);
+}
+[data-theme="acid-rave"] .piano-synth-bar button:hover {
+  box-shadow: 0 0 20px rgba(234, 255, 0, 0.6), 0 0 30px rgba(57, 255, 20, 0.35);
+}
+[data-theme="acid-rave"] .piano-keyboard-frame {
+  border-color: rgba(234, 255, 0, 0.95) !important;
+  box-shadow:
+    0 0 28px rgba(234, 255, 0, 0.75),
+    0 0 44px rgba(57, 255, 20, 0.45),
+    0 0 60px rgba(234, 255, 0, 0.22),
+    inset 0 0 18px rgba(234, 255, 0, 0.35);
+}
+
+/* ==========================================================================
+   Transizioni video per il MASTER VIDEO OUT (STEP 2)
+   ========================================================================== */
+@keyframes spatial-dissolve {
+  0% {
+    opacity: 0;
+  }
+  100% {
+    opacity: 1;
+  }
+}
+
+@keyframes spatial-cube {
+  0% {
+    opacity: 0;
+    transform: scale(0.7) rotateX(24deg);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1) rotateX(0deg);
+  }
+}
+
+@keyframes spatial-zoom {
+  0% {
+    opacity: 0;
+    transform: scale(1.7);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes spatial-strobe {
+  0%,
+  100% {
+    opacity: 0;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
+@keyframes spatial-ai {
+  0% {
+    background: radial-gradient(circle at 30% 20%, rgba(0, 243, 255, 0.35), transparent 55%), radial-gradient(circle at 75% 80%, rgba(188, 19, 254, 0.40), transparent 55%);
+    background-position: 0% 0%;
+  }
+  50% {
+    background-position: 100% 100%;
+  }
+  100% {
+    background-position: 0% 0%;
+  }
+}
+
+
+@keyframes jog-center-play {
+  0%, 100% { filter: brightness(1) saturate(1); }
+  50% { filter: brightness(1.35) saturate(1.25); }
+}
+@keyframes jog-center-pause {
+  0%, 100% { filter: brightness(1); opacity: 1; }
+  50% { filter: brightness(1.45); opacity: 0.82; }
+}
+@keyframes jog-center-stop {
+  0%, 100% { filter: brightness(0.95); opacity: 0.9; }
+  50% { filter: brightness(1.4); opacity: 1; }
+}
+
+/* Memoria visiva lampeggiante universale su funzioni attive */
+@keyframes active-hardware-blink {
+  0%, 100% {
+    box-shadow: 0 0 0 1px rgba(255,255,255,0.25), 0 0 10px var(--blink-color, rgba(0,243,255,0.65)), 0 0 22px var(--blink-color, rgba(0,243,255,0.35));
+    filter: brightness(1);
+  }
+  50% {
+    box-shadow: 0 0 0 2px rgba(255,255,255,0.45), 0 0 18px var(--blink-color, rgba(0,243,255,0.95)), 0 0 34px var(--blink-color, rgba(0,243,255,0.55));
+    filter: brightness(1.18);
+  }
+}
+.active-hardware-blink {
+  animation: active-hardware-blink 1s ease-in-out infinite;
+  border-color: var(--blink-color, rgba(0,243,255,0.9)) !important;
+  position: relative;
+  z-index: 1;
 }

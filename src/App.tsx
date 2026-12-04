@@ -1,28 +1,52 @@
 import { useState } from 'react';
 import Shell from '@/components/layout/Shell';
-import DJStemsView from '@/views/DJStemsView';
+import ProConsoleView from '@/views/ProConsoleView';
 import StudioSequencerView from '@/views/StudioSequencerView';
-import AICopilotView from '@/views/AICopilotView';
-import type { ViewMode } from '@/utils/theme';
+import { DJThemeProvider } from '@/context/DJThemeContext';
+import { DJEngineProvider } from '@/context/DJEngineContext';
+import { ViewportZoomProvider } from '@/context/ViewportZoomContext';
+import { JogZoomProvider } from '@/context/JogZoomContext';
+import { TextScaleProvider } from '@/context/TextScaleContext';
+import { InterfaceModeProvider } from '@/context/InterfaceModeContext';
+import { MasterVolumeProvider } from '@/context/MasterVolumeContext';
+import { ProjectProvider } from '@/context/ProjectContext';
+import { type LayoutId } from '@/utils/theme';
 
 export default function App() {
-  const [activeMode, setActiveMode] = useState<ViewMode>('dj-stems');
+  const [layout, setLayout] = useState<LayoutId>('2-deck');
 
   const renderView = () => {
-    switch (activeMode) {
-      case 'studio-sequencer':
-        return <StudioSequencerView />;
-      case 'ai-copilot':
-        return <AICopilotView />;
-      case 'dj-stems':
-      default:
-        return <DJStemsView />;
+    if (layout === 'studio') {
+      return <StudioSequencerView onBack={() => setLayout('2-deck')} />;
     }
+    return (
+      <ProConsoleView
+        layout={layout === '4-deck' ? '4' : '2'}
+        video={layout === 'video'}
+        automix={layout === 'automix'}
+      />
+    );
   };
 
   return (
-    <Shell activeMode={activeMode} onModeChange={setActiveMode}>
-      {renderView()}
-    </Shell>
+    <DJThemeProvider>
+      <DJEngineProvider>
+        <MasterVolumeProvider>
+          <InterfaceModeProvider>
+            <ProjectProvider>
+              <ViewportZoomProvider>
+                <JogZoomProvider>
+                  <TextScaleProvider>
+                    <Shell layout={layout} onLayoutChange={setLayout}>
+                      {renderView()}
+                    </Shell>
+                  </TextScaleProvider>
+                </JogZoomProvider>
+              </ViewportZoomProvider>
+            </ProjectProvider>
+          </InterfaceModeProvider>
+        </MasterVolumeProvider>
+      </DJEngineProvider>
+    </DJThemeProvider>
   );
 }

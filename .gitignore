@@ -80,3 +80,18 @@ dist-ssr
 # OS
 .DS_Store
 Thumbs.db
+.vercel
+# Electron build output
+release/
+
+# Capacitor / Android build outputs
+android/.gradle/
+android/build/
+android/app/build/
+android/local.properties
+android/capacitor-cordova-android-plugins/build/
+android/capacitor-android/build/
+
+# iOS build outputs
+ios/App/Pods/
+ios/App/App/public/
