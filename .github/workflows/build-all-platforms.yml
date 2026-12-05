@@ -15,7 +15,7 @@ jobs:
             platform: win
             artifact: windows-installer
             path: release/*.exe
-          - os: macos-14
+          - os: macos-15
             platform: mac
             artifact: macos-dmg
             path: release/*.dmg

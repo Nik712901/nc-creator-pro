@@ -1,7 +1,0 @@
-{
-  "alg": "ECDSA",
-  "crv": "P-256",
-  "spkiBase64": "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEc5qNoL+70gWEjw9HrfYsxkcgD8vU62C1TAtjBlMux3NjvljJ8GeWgFRmceTksniKujIySIOJBQvIwwJu6vwupQ==",
-  "tokenPrefix": "NCPRO1",
-  "note": "Questa chiave PUBBLICA è incorporata in src/licensing/publicKey.ts. Non è segreta."
-}

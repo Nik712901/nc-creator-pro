@@ -95,3 +95,6 @@ android/capacitor-android/build/
 # iOS build outputs
 ios/App/Pods/
 ios/App/App/public/
+
+# Local-only admin license generator (keep on local PC, never push)
+admin-license-generator/

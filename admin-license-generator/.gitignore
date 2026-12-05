@@ -1,6 +1,0 @@
-# Segreti locali: non committare mai su git.
-private-key.encrypted.json
-GENERATORE-LICENZE-NC-PRO.html
-private-key.jwk.json
-licenses/
-*.nclic
