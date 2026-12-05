@@ -23,6 +23,7 @@ interface JogZoomContextValue {
   canZoomIn: boolean;
   canZoomOut: boolean;
   isDefault: boolean;
+  setZoom: (value: number) => void;
   zoomIn: () => void;
   zoomOut: () => void;
   resetZoom: () => void;
@@ -31,11 +32,12 @@ interface JogZoomContextValue {
 const JogZoomContext = createContext<JogZoomContextValue | null>(null);
 
 export function JogZoomProvider({ children }: { children: ReactNode }) {
-  const [zoom, setZoom] = useState(1);
+  const [zoom, setZoomState] = useState(1);
 
-  const zoomIn = useCallback(() => setZoom((current) => clampJogZoom(current + JOG_ZOOM_STEP)), []);
-  const zoomOut = useCallback(() => setZoom((current) => clampJogZoom(current - JOG_ZOOM_STEP)), []);
-  const resetZoom = useCallback(() => setZoom(1), []);
+  const setZoom = useCallback((value: number) => setZoomState(clampJogZoom(value)), []);
+  const zoomIn = useCallback(() => setZoomState((current) => clampJogZoom(current + JOG_ZOOM_STEP)), []);
+  const zoomOut = useCallback(() => setZoomState((current) => clampJogZoom(current - JOG_ZOOM_STEP)), []);
+  const resetZoom = useCallback(() => setZoomState(1), []);
 
   const value = useMemo<JogZoomContextValue>(
     () => ({
@@ -44,11 +46,12 @@ export function JogZoomProvider({ children }: { children: ReactNode }) {
       canZoomIn: zoom < JOG_ZOOM_MAX - 0.001,
       canZoomOut: zoom > JOG_ZOOM_MIN + 0.001,
       isDefault: Math.abs(zoom - 1) < 0.001,
+      setZoom,
       zoomIn,
       zoomOut,
       resetZoom,
     }),
-    [zoom, zoomIn, zoomOut, resetZoom],
+    [zoom, setZoom, zoomIn, zoomOut, resetZoom],
   );
 
   return <JogZoomContext.Provider value={value}>{children}</JogZoomContext.Provider>;

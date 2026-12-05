@@ -13,7 +13,7 @@ interface ShellProps {
 
 export default function Shell({ layout, onLayoutChange, children }: ShellProps) {
   const { zoom } = useViewportZoom();
-  const { resolved } = useInterfaceMode();
+  const { resolved, deviceClass } = useInterfaceMode();
   // Nei primi 250ms disattiva ogni transizione CSS: la consolle Desktop
   // deve comparire già nella posizione e scala definitive, senza sfarfallio.
   const [bootLocked, setBootLocked] = useState(true);
@@ -28,6 +28,8 @@ export default function Shell({ layout, onLayoutChange, children }: ShellProps) 
       className={cn(
         'app-shell flex flex-col max-w-full overflow-hidden',
         `interface-${resolved}`,
+        deviceClass === 'smartphone' && 'interface-smartphone',
+        deviceClass === 'tablet' && 'interface-tablet',
         bootLocked && 'boot-lock transition-none',
       )}
     >

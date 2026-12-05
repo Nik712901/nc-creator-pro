@@ -56,9 +56,11 @@ interface TextScaleContextValue {
   canIncrease: boolean;
   canDecrease: boolean;
   isDefault: boolean;
+  setScale: (percent: TextScalePercent) => void;
   increase: () => void;
   decrease: () => void;
   reset: () => void;
+  resetTo100: () => void;
 }
 
 const TextScaleContext = createContext<TextScaleContextValue | null>(null);
@@ -94,6 +96,8 @@ export function TextScaleProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const reset = useCallback(() => setPercent(DEFAULT_SCALE), []);
+  const resetTo100 = useCallback(() => setPercent(100), []);
+  const setScale = useCallback((value: TextScalePercent) => setPercent(value), []);
 
   const value = useMemo<TextScaleContextValue>(
     () => ({
@@ -102,11 +106,13 @@ export function TextScaleProvider({ children }: { children: ReactNode }) {
       canIncrease: percent < TEXT_SCALE_LEVELS[TEXT_SCALE_LEVELS.length - 1],
       canDecrease: percent > TEXT_SCALE_LEVELS[0],
       isDefault: percent === DEFAULT_SCALE,
+      setScale,
       increase,
       decrease,
       reset,
+      resetTo100,
     }),
-    [percent, increase, decrease, reset],
+    [percent, setScale, increase, decrease, reset, resetTo100],
   );
 
   return <TextScaleContext.Provider value={value}>{children}</TextScaleContext.Provider>;

@@ -1,9 +1,13 @@
-import { Album, Sparkles } from 'lucide-react';
+import { Album, Sparkles, LockKeyhole } from 'lucide-react';
+import { useEffect } from 'react';
 import TrackBrowser from './TrackBrowser';
 import VocalDirectPanel from './VocalDirectPanel';
 import EQ10Panel from './EQ10Panel';
 import AIDJPanel from './AIDJPanel';
 import ClubTranceFxPanel from './ClubTranceFxPanel';
+import { useLanguage } from '@/context/LanguageContext';
+import { useLicense } from '@/licensing/LicenseContext';
+import type { Feature } from '@/licensing/config';
 import { cn } from '@/utils/cn';
 import type { DJEngine } from '@/engine/DJEngine';
 import type {
@@ -30,6 +34,13 @@ const TABS: DockTabOption[] = [
   { id: 'eq', label: 'STEMS & EQ 10', emoji: '🎛️', accent: '#bc13fe' },
   { id: 'ai', label: 'AI AUTO-MIX', emoji: '✨', accent: '#10b981' },
 ];
+
+/** Schede disponibili solo con piano PRO (o TRIAL). */
+const TAB_FEATURE: Partial<Record<DockTab, Feature>> = {
+  vocal: 'vocals.oneTouch',
+  fx: 'fx.clubTrance20',
+  eq: 'stems.eq10',
+};
 
 const STEMS: Array<{ id: 'vocal' | 'instr' | 'bass' | 'kick' | 'hihat'; label: string; color: string }> = [
   { id: 'vocal', label: 'VOCAL', color: '#00f3ff' },
@@ -153,9 +164,20 @@ export default function ConsoleDock({
   ai,
   className,
 }: ConsoleDockProps) {
+  const { t } = useLanguage();
+  const { hasFeature, openUpgrade, plan } = useLicense();
   const activeState = states[activeDeck];
   const fromDeck = deckKeys[0] ?? 'A';
   const toDeck = deckKeys[1] ?? 'B';
+  const isTabAllowed = (tab: DockTab) => {
+    const feature = TAB_FEATURE[tab];
+    return !feature || hasFeature(feature);
+  };
+
+  useEffect(() => {
+    if (!isTabAllowed(activeTab)) onTabChange('library');
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [activeTab, plan]);
 
   const toggleStem = (stemId: 'vocal' | 'instr' | 'bass' | 'kick' | 'hihat') => {
     if (stemId === 'vocal') {
@@ -173,28 +195,42 @@ export default function ConsoleDock({
       <div className="grid grid-cols-5 gap-1 shrink-0" role="tablist" aria-label="Dock console">
         {TABS.map((tab) => {
           const active = activeTab === tab.id;
+          const label = t(`dock.${tab.id}`);
+          const feature = TAB_FEATURE[tab.id];
+          const allowed = !feature || hasFeature(feature);
           return (
             <button
               key={tab.id}
               type="button"
               role="tab"
               aria-selected={active}
-              onClick={() => onTabChange(tab.id)}
+              aria-disabled={!allowed}
+              onClick={() => {
+                if (!allowed) {
+                  openUpgrade(feature, label);
+                  return;
+                }
+                onTabChange(tab.id);
+              }}
               className={cn(
                 'min-h-8 px-1 py-0.5 rounded-lg border flex items-center justify-center gap-1 text-[9px] font-black uppercase tracking-wide leading-[1.05] transition-all active:scale-[0.98]',
                 active
                   ? 'text-black border-transparent shadow-[0_0_16px_rgba(0,243,255,0.18)]'
-                  : 'text-white/55 border-white/10 bg-black/35 hover:text-white hover:bg-white/5',
+                  : allowed
+                    ? 'text-white/55 border-white/10 bg-black/35 hover:text-white hover:bg-white/5'
+                    : 'text-amber-100/40 border-amber-400/20 bg-amber-500/[0.04] hover:border-amber-300/40 hover:text-amber-100/75',
               )}
               style={
                 active
                   ? { background: `linear-gradient(160deg, ${tab.accent}, ${tab.accent}bb)` }
                   : undefined
               }
-              title={tab.label}
+              title={allowed ? label : `${label} · disponibile con licenza PRO`}
             >
-              <span aria-hidden="true" className="text-[12px] leading-none shrink-0">{tab.emoji}</span>
-              <span className="min-w-0 text-center">{tab.label}</span>
+              <span aria-hidden="true" className="text-[12px] leading-none shrink-0">
+                {allowed ? tab.emoji : <LockKeyhole size={11} className="text-amber-300" />}
+              </span>
+              <span className="min-w-0 truncate text-center">{label}</span>
             </button>
           );
         })}
@@ -217,15 +253,15 @@ export default function ConsoleDock({
           </div>
         )}
 
-        {activeTab === 'vocal' && (
+        {activeTab === 'vocal' && isTabAllowed('vocal') && (
           <VocalDirectPanel musicalKey={musicalKey} bpm={bpm} className="h-full" />
         )}
 
-        {activeTab === 'fx' && (
+        {activeTab === 'fx' && isTabAllowed('fx') && (
           <ClubTranceFxPanel engine={engine} className="h-full" />
         )}
 
-        {activeTab === 'eq' && (
+        {activeTab === 'eq' && isTabAllowed('eq') && (
           <div className="h-full min-h-0 flex flex-col gap-1 min-h-0">
             {/* Stems: 5 pulsanti orizzontali sopra l'EQ 10 band, niente tagli. */}
             <div className="flex items-center gap-1 shrink-0 overflow-x-auto pr-0.5">

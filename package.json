@@ -28,6 +28,7 @@
     "framer-motion": "^11.11.17",
     "kokoro-js": "^1.2.1",
     "lucide-react": "^0.468.0",
+    "qrcode": "^1.5.4",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
     "tailwind-merge": "^2.5.5"
@@ -39,6 +40,7 @@
     "@capacitor/ios": "^6.0.0",
     "@eslint/js": "^9.15.0",
     "@types/node": "^26.6.11",
+    "@types/qrcode": "^1.5.6",
     "@types/react": "^18.3.12",
     "@types/react-dom": "^18.3.1",
     "@vitejs/plugin-react": "^6.3.0",
@@ -55,7 +57,7 @@
     "typescript": "~5.6.3",
     "vite": "^8.4.0"
   },
-  "main": "electron/main.js",
+  "main": "electron/main.cjs",
   "build": {
     "appId": "com.nccreator.pro",
     "productName": "NC CREATOR PRO",

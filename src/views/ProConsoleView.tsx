@@ -308,6 +308,14 @@ export default function ProConsoleView({ layout, video = false, automix = false 
     setVideoOutOpen(true);
   }, []);
 
+  // Il pannello Impostazioni & Connettività può aprire lo schermo esterno
+  // Karaoke/Video senza conoscere lo stato locale di questa vista.
+  useEffect(() => {
+    const openVideoOut = () => setVideoOutOpen(true);
+    window.addEventListener('nc:open-video-out', openVideoOut);
+    return () => window.removeEventListener('nc:open-video-out', openVideoOut);
+  }, []);
+
   useEffect(() => {
     if (!video || is4Deck) return;
     const id = window.setInterval(() => {
@@ -813,7 +821,7 @@ export default function ProConsoleView({ layout, video = false, automix = false 
   });
   const waveformKeys: DeckKey[] = is4Deck ? ['A', 'B'] : activeKeys;
   const waveformStrip = (
-    <div className="flex flex-col gap-[clamp(2px,0.4vh,4px)] shrink-0">
+    <div data-guide="waveforms" className="flex flex-col gap-[clamp(2px,0.4vh,4px)] shrink-0">
       {waveformKeys.map((deckKey) => (
         <WaveformRow
           key={deckKey}
@@ -1137,7 +1145,9 @@ export default function ProConsoleView({ layout, video = false, automix = false 
       <AutoFitStage enabled>
         <div className="console-fit">
           {/* BANDA 1 — Pianoforte & synth: 62px, tastiera reale centrata. */}
-          <PianoSynthBar className="shrink-0" />
+          <div data-guide="piano" className="shrink-0">
+            <PianoSynthBar className="shrink-0" />
+          </div>
 
           {/* BANDA 2 - Due waveform parallele ad alta risoluzione con marcatori. Nascoste nella vista VIDEO per guadagnare spazio. */}
           {!video && waveformStrip}
@@ -1200,7 +1210,7 @@ export default function ProConsoleView({ layout, video = false, automix = false 
                 />
               </div>
             ) : video ? (
-              <div className="flex-1 min-w-0 min-h-0 flex gap-[clamp(3px,0.5vw,6px)]">
+              <div className="flex-1 min-w-0 min-h-0 flex gap-[clamp(3px,0.5vw,6px)]" data-guide="video">
                 <VideoDeckScreen
                   deckKey="A"
                   accent={DECK_ACCENTS.A}
@@ -1280,45 +1290,47 @@ export default function ProConsoleView({ layout, video = false, automix = false 
           ) : null}
 
           {/* BANDA 4 - Dock inferiore a schede grandi. */}
-          <ConsoleDock
-            activeTab={dockTab}
-            onTabChange={setDockTab}
-            engine={engine}
-            deckKeys={activeKeys}
-            activeDeck={eqDeck}
-            onActiveDeckChange={setEqDeck}
-            states={deckStates}
-            onEQChange={handleEQChange}
-            onDeckChange={handleDeckChange}
-            library={library}
-            targetDeck={targetDeck}
-            onTargetDeckChange={setTargetDeck}
-            onAddFiles={(files) => {
-              void handleAddFiles(files);
-            }}
-            onLoadTrack={(deckKey, track) => {
-              void loadTrack(deckKey, track);
-            }}
-            favorites={favorites}
-            onToggleFavorite={handleToggleFavorite}
-            musicalKey={performanceKey}
-            bpm={performanceBpm}
-            ai={{
-              enabled: aiDjEnabled,
-              onToggle: handleAiDjToggle,
-              vibe,
-              onVibeChange: setVibe,
-              transitionMode,
-              onTransitionModeChange: setTransitionMode,
-              transitionBeats,
-              onTransitionBeatsChange: setTransitionBeats,
-              progress: transitionProgress,
-              onMixNow: handleAutoMix,
-              onTakeOver: handleTakeOver,
-              advice: aiAdvice,
-            }}
-            className="shrink-0 h-[clamp(168px,22vh,232px)]"
-          />
+          <div data-guide="dock" className="shrink-0 h-[clamp(168px,22vh,232px)]">
+            <ConsoleDock
+              activeTab={dockTab}
+              onTabChange={setDockTab}
+              engine={engine}
+              deckKeys={activeKeys}
+              activeDeck={eqDeck}
+              onActiveDeckChange={setEqDeck}
+              states={deckStates}
+              onEQChange={handleEQChange}
+              onDeckChange={handleDeckChange}
+              library={library}
+              targetDeck={targetDeck}
+              onTargetDeckChange={setTargetDeck}
+              onAddFiles={(files) => {
+                void handleAddFiles(files);
+              }}
+              onLoadTrack={(deckKey, track) => {
+                void loadTrack(deckKey, track);
+              }}
+              favorites={favorites}
+              onToggleFavorite={handleToggleFavorite}
+              musicalKey={performanceKey}
+              bpm={performanceBpm}
+              ai={{
+                enabled: aiDjEnabled,
+                onToggle: handleAiDjToggle,
+                vibe,
+                onVibeChange: setVibe,
+                transitionMode,
+                onTransitionModeChange: setTransitionMode,
+                transitionBeats,
+                onTransitionBeatsChange: setTransitionBeats,
+                progress: transitionProgress,
+                onMixNow: handleAutoMix,
+                onTakeOver: handleTakeOver,
+                advice: aiAdvice,
+              }}
+              className="h-full w-full"
+            />
+          </div>
 
           {/* AI CO-PILOT: barra compatta in flusso, mai absolute/fixed, sempre in fondo. */}
           <AiCopilotBar

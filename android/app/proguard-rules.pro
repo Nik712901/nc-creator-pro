@@ -1,21 +1,42 @@
-# Add project specific ProGuard rules here.
-# You can control the set of applied configuration files using the
-# proguardFiles setting in build.gradle.
-#
-# For more details, see
-#   http://developer.android.com/guide/developing/tools/proguard.html
+# NC CREATOR PRO — regole R8/ProGuard per la build release Android.
+# Mantiene i bridge Capacitor/WebView e offusca il resto.
 
-# If your project uses WebView with JS, uncomment the following
-# and specify the fully qualified class name to the JavaScript interface
-# class:
-#-keepclassmembers class fqcn.of.javascript.interface.for.webview {
-#   public *;
-#}
+# Capacitor core e plugin
+-keep class com.getcapacitor.** { *; }
+-keep @com.getcapacitor.annotation.CapacitorPlugin class * { *; }
+-keep @com.getcapacitor.annotation.ActivityCallback class * { *; }
+-keep @com.getcapacitor.annotation.Permission class * { *; }
+-keep @com.getcapacitor.annotation.PermissionCallback class * { *; }
+-keepclassmembers class * {
+    @com.getcapacitor.PluginMethod public *;
+    @com.getcapacitor.annotation.CapacitorPlugin <methods>;
+}
 
-# Uncomment this to preserve the line number information for
-# debugging stack traces.
-#-keepattributes SourceFile,LineNumberTable
+# Bridge JavaScript della WebView
+-keepclassmembers class * {
+    @android.webkit.JavascriptInterface <methods>;
+}
+-keepclassmembers class * extends android.webkit.WebViewClient {
+    public *;
+}
+-keepclassmembers class * extends android.webkit.WebChromeClient {
+    public *;
+}
 
-# If you keep the line number information, uncomment this to
-# hide the original source file name.
-#-renamesourcefileattribute SourceFile
+# AndroidX / Cordova
+-keep class org.apache.cordova.** { *; }
+-keep public class * extends android.app.Activity
+-keep public class * extends android.app.Service
+-keep public class * extends android.content.BroadcastReceiver
+
+# App
+-keep class com.nccreator.pro.** { *; }
+
+# Conserva le informazioni minime per stack trace leggibili in crash report.
+-keepattributes SourceFile,LineNumberTable
+-renamesourcefileattribute SourceFile
+
+# Riflessione e serializzazione usate da plugin Capacitor
+-keepattributes Signature,InnerClasses,EnclosingMethod,*Annotation*
+-dontwarn org.apache.cordova.**
+-dontwarn com.getcapacitor.**

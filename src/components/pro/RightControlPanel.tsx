@@ -1,13 +1,16 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
   AudioLines,
   FolderSearch,
+  LockKeyhole,
   Maximize2,
   SlidersHorizontal,
 } from 'lucide-react';
 import FxXYPad from '@/components/touch/FxXYPad';
 import EQ10Panel from './EQ10Panel';
 import TrackBrowser from './TrackBrowser';
+import { useLicense } from '@/licensing/LicenseContext';
+import type { Feature } from '@/licensing/config';
 import { cn } from '@/utils/cn';
 import type { DJEngine } from '@/engine/DJEngine';
 import type { DeckKey, LibraryTrack, ProDeckState } from '@/types';
@@ -19,6 +22,10 @@ const TABS: Array<{ id: RightTab; label: string; icon: typeof SlidersHorizontal;
   { id: 'eq', label: 'EQ 10', icon: AudioLines, accent: '#bc13fe' },
   { id: 'browser', label: 'BROWSER', icon: FolderSearch, accent: '#38bdf8' },
 ];
+
+const TAB_FEATURE: Partial<Record<RightTab, Feature>> = {
+  eq: 'stems.eq10',
+};
 
 interface RightControlPanelProps {
   engine: DJEngine;
@@ -62,6 +69,16 @@ export default function RightControlPanel({
   className,
 }: RightControlPanelProps) {
   const [tab, setTab] = useState<RightTab>('fx');
+  const { hasFeature, openUpgrade, plan } = useLicense();
+  const isTabAllowed = (item: RightTab) => {
+    const feature = TAB_FEATURE[item];
+    return !feature || hasFeature(feature);
+  };
+
+  useEffect(() => {
+    if (!isTabAllowed(tab)) setTab('fx');
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [tab, plan]);
 
   return (
     <div className={cn('flex flex-col gap-1.5 h-full min-h-0', className)}>
@@ -69,21 +86,35 @@ export default function RightControlPanel({
         {TABS.map((item) => {
           const Icon = item.icon;
           const active = tab === item.id;
+          const feature = TAB_FEATURE[item.id];
+          const allowed = !feature || hasFeature(feature);
           return (
             <button
               key={item.id}
               type="button"
               role="tab"
               aria-selected={active}
-              onClick={() => setTab(item.id)}
+              aria-disabled={!allowed}
+              onClick={() => {
+                if (!allowed) {
+                  openUpgrade(feature, item.label);
+                  return;
+                }
+                setTab(item.id);
+              }}
               className={cn(
                 'min-h-8 rounded-lg border px-1 font-black uppercase tracking-wider inline-flex items-center justify-center gap-1 transition-all active:scale-95',
                 touch ? 'min-h-10 text-xs font-extrabold' : 'text-xs font-extrabold',
-                active ? 'text-black border-transparent' : 'text-white/55 border-white/12 bg-black/40 hover:text-white/85',
+                active
+                  ? 'text-black border-transparent'
+                  : allowed
+                    ? 'text-white/55 border-white/12 bg-black/40 hover:text-white/85'
+                    : 'text-amber-100/40 border-amber-400/20 bg-amber-500/[0.04] hover:border-amber-300/40 hover:text-amber-100/75',
               )}
               style={active ? { background: item.accent, boxShadow: `0 0 12px ${item.accent}77` } : undefined}
+              title={allowed ? item.label : `${item.label} · disponibile con licenza PRO`}
             >
-              <Icon size={touch ? 12 : 11} className="shrink-0" />
+              {allowed ? <Icon size={touch ? 12 : 11} className="shrink-0" /> : <LockKeyhole size={touch ? 12 : 11} className="shrink-0" />}
               <span className="truncate">{item.label}</span>
             </button>
           );
@@ -119,7 +150,7 @@ export default function RightControlPanel({
         )}
       >
         {tab === 'fx' && <FxXYPad engine={engine} deckKey={activeDeck} className="h-full" />}
-        {tab === 'eq' && (
+        {tab === 'eq' && isTabAllowed('eq') && (
           <EQ10Panel
             deckKeys={deckKeys}
             activeDeck={activeDeck}

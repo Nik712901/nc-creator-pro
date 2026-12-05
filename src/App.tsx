@@ -10,6 +10,16 @@ import { TextScaleProvider } from '@/context/TextScaleContext';
 import { InterfaceModeProvider } from '@/context/InterfaceModeContext';
 import { MasterVolumeProvider } from '@/context/MasterVolumeContext';
 import { ProjectProvider } from '@/context/ProjectContext';
+import { LanguageProvider } from '@/context/LanguageContext';
+import { SettingsProvider } from '@/context/SettingsContext';
+import { ConsentProvider } from '@/context/ConsentContext';
+import { LicenseProvider } from '@/licensing/LicenseContext';
+import SettingsPanel from '@/components/settings/SettingsPanel';
+import GuideCoach from '@/components/settings/GuideCoach';
+import ConsentGate from '@/components/legal/ConsentGate';
+import LicenseCenter from '@/components/licensing/LicenseCenter';
+import TrialExpiredGate from '@/components/licensing/TrialExpiredGate';
+import LayoutLicenseGuard from '@/components/licensing/LayoutLicenseGuard';
 import { type LayoutId } from '@/utils/theme';
 
 export default function App() {
@@ -29,24 +39,38 @@ export default function App() {
   };
 
   return (
-    <DJThemeProvider>
-      <DJEngineProvider>
-        <MasterVolumeProvider>
-          <InterfaceModeProvider>
-            <ProjectProvider>
-              <ViewportZoomProvider>
-                <JogZoomProvider>
-                  <TextScaleProvider>
-                    <Shell layout={layout} onLayoutChange={setLayout}>
-                      {renderView()}
-                    </Shell>
-                  </TextScaleProvider>
-                </JogZoomProvider>
-              </ViewportZoomProvider>
-            </ProjectProvider>
-          </InterfaceModeProvider>
-        </MasterVolumeProvider>
-      </DJEngineProvider>
-    </DJThemeProvider>
+    <ConsentProvider>
+      <LicenseProvider>
+        <DJThemeProvider>
+          <DJEngineProvider>
+            <MasterVolumeProvider>
+              <InterfaceModeProvider>
+                <ProjectProvider>
+                  <ViewportZoomProvider>
+                    <JogZoomProvider>
+                      <TextScaleProvider>
+                        <LanguageProvider>
+                          <SettingsProvider>
+                            <LayoutLicenseGuard layout={layout} onLayoutChange={setLayout} />
+                            <Shell layout={layout} onLayoutChange={setLayout}>
+                              {renderView()}
+                            </Shell>
+                            <SettingsPanel />
+                            <GuideCoach />
+                          </SettingsProvider>
+                        </LanguageProvider>
+                      </TextScaleProvider>
+                    </JogZoomProvider>
+                  </ViewportZoomProvider>
+                </ProjectProvider>
+              </InterfaceModeProvider>
+            </MasterVolumeProvider>
+          </DJEngineProvider>
+        </DJThemeProvider>
+        <LicenseCenter />
+        <TrialExpiredGate />
+        <ConsentGate />
+      </LicenseProvider>
+    </ConsentProvider>
   );
 }

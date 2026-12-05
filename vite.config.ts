@@ -5,16 +5,41 @@ import { fileURLToPath } from 'url';
 
 const __dirname = fileURLToPath(new URL('.', import.meta.url));
 
-export default defineConfig({
-  plugins: [react()],
-  resolve: {
-    alias: {
-      '@': path.resolve(__dirname, './src'),
+export default defineConfig(({ mode }) => {
+  const isProduction = mode === 'production';
+
+  return {
+    plugins: [react()],
+    resolve: {
+      alias: {
+        '@': path.resolve(__dirname, './src'),
+      },
     },
-  },
-  server: {
-    host: true,
-    port: 5173,
-    strictPort: true,
-  },
+    // Anti-reverse engineering: nessuna sourcemap, identificatori e nomi
+    // minificati/offuscati in produzione (Vite 8 usa Oxc per la minificazione).
+    define: {
+      __NC_BUILD_TIME__: JSON.stringify(Date.now()),
+      __DEV__: JSON.stringify(!isProduction),
+    },
+    build: {
+      sourcemap: false,
+      minify: 'oxc',
+      target: 'es2020',
+      reportCompressedSize: false,
+      chunkSizeWarningLimit: 1600,
+      rollupOptions: {
+        output: {
+          // Hash nei nomi: nessuna mappa stabile tra file e moduli.
+          entryFileNames: 'assets/app-[hash].js',
+          chunkFileNames: 'assets/chunk-[hash].js',
+          assetFileNames: 'assets/[name]-[hash][extname]',
+        },
+      },
+    },
+    server: {
+      host: true,
+      port: 5173,
+      strictPort: true,
+    },
+  };
 });

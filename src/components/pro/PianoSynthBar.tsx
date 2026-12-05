@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useLicense } from '@/licensing/LicenseContext';
+import { FeatureLock } from '@/components/licensing/ProFeatureGate';
 import { cn } from '@/utils/cn';
 
 type InstrumentId =
@@ -46,6 +48,7 @@ interface PianoSynthBarProps {
 }
 
 export default function PianoSynthBar({ className }: PianoSynthBarProps) {
+  const { hasFeature } = useLicense();
   const audioCtxRef = useRef<AudioContext | null>(null);
   const masterRef = useRef<GainNode | null>(null);
   const filterRef = useRef<BiquadFilterNode | null>(null);
@@ -302,6 +305,18 @@ export default function PianoSynthBar({ className }: PianoSynthBarProps) {
   }, [noteOff, noteOn, pcMap]);
 
   const controlBtn = 'min-h-[17px] px-1 rounded border text-[9px] font-extrabold uppercase tracking-wide transition-all active:scale-95';
+
+  if (!hasFeature('piano.synth')) {
+    return (
+      <FeatureLock
+        feature="piano.synth"
+        title="Pianoforte / Synth 2 Ottave · PRO"
+        description="Tastiera reale a 2 ottave, 10 strumenti, arpeggiatore e MIDI: inclusa nei piani TRIAL e PRO."
+        compact
+        className={cn('h-[62px] w-full shrink-0', className)}
+      />
+    );
+  }
 
   return (
     <div

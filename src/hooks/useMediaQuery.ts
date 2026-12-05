@@ -20,8 +20,8 @@ export function useMediaQuery(query: string): boolean {
 
 export function useBreakpoint() {
   const isMobile = useMediaQuery('(max-width: 767px)');
-  const isTablet = useMediaQuery('(min-width: 768px) and (max-width: 1023px)');
-  const isDesktop = useMediaQuery('(min-width: 960px)');
+  const isTablet = useMediaQuery('(min-width: 768px) and (max-width: 1180px)');
+  const isDesktop = useMediaQuery('(min-width: 1181px)');
   const isWide = useMediaQuery('(min-width: 600px)');
   const isLandscape = useMediaQuery('(orientation: landscape)');
   const isPortrait = useMediaQuery('(orientation: portrait)');

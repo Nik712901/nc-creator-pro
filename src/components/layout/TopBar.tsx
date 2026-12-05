@@ -9,17 +9,20 @@ import {
   Volume2,
   Smartphone,
   Monitor,
+  Tablet,
+  RotateCcw,
 } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { type LayoutId } from '@/utils/theme';
 import { useInterfaceMode } from '@/context/InterfaceModeContext';
 import { useMasterVolume } from '@/context/MasterVolumeContext';
 import { useProject } from '@/context/ProjectContext';
+import { useLanguage } from '@/context/LanguageContext';
+import { useSettings } from '@/context/SettingsContext';
 import LayoutSelector from './LayoutSelector';
 import SkinSwitcher from './SkinSwitcher';
-import JogZoomControl from './JogZoomControl';
-import TextScaleControl from './TextScaleControl';
 import AudioModal from '@/components/settings/AudioModal';
+import LicenseBadge from '@/components/licensing/LicenseBadge';
 import { cn } from '@/utils/cn';
 
 interface TopBarProps {
@@ -35,7 +38,8 @@ function formatMasterDb(volume: number): string {
 
 function MasterControl({ onOpenAudio }: { onOpenAudio: () => void }) {
   const { volume, setVolume } = useMasterVolume();
-  const { resolved, setPreference } = useInterfaceMode();
+  const { deviceClass, setDeviceClass, preference, setPreference } = useInterfaceMode();
+  const { t } = useLanguage();
   const [open, setOpen] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
 
@@ -68,23 +72,23 @@ function MasterControl({ onOpenAudio }: { onOpenAudio: () => void }) {
         )}
         aria-haspopup="dialog"
         aria-expanded={open}
-        aria-label={`Master volume ${volume}%`}
-        title="Volume master e impostazioni audio"
+        aria-label={`${t('header.master')} ${volume}%`}
+        title={t('header.masterTitle')}
       >
         <Volume2 size={12} />
-        <span className="hidden md:inline">MASTER</span>
+        <span className="hidden md:inline">{t('header.master')}</span>
         <span className="font-mono tabular-nums">{volume}</span>
       </button>
 
       {open && (
         <div
           role="dialog"
-          aria-label="Controllo master"
+          aria-label={t('header.masterOut')}
           className="fixed right-2 top-[44px] z-[60] w-72 rounded-xl border border-spatial-cyan/30 bg-slate-950/95 backdrop-blur-md p-3 shadow-2xl"
         >
           <div className="flex items-center justify-between gap-2 mb-2">
             <span className="text-[11px] font-black uppercase tracking-widest text-spatial-cyan">
-              Master Out
+              {t('header.masterOut')}
             </span>
             <span className="text-[11px] font-extrabold font-mono text-white/55">
               {volume}% · {formatMasterDb(volume)}
@@ -111,50 +115,64 @@ function MasterControl({ onOpenAudio }: { onOpenAudio: () => void }) {
               className="flex-1 inline-flex items-center justify-center gap-1 min-h-7 rounded-lg border border-white/15 bg-white/5 text-[11px] font-extrabold uppercase tracking-wider text-white/75 hover:text-white hover:bg-white/10 active:scale-95 transition-all"
             >
               <Settings size={12} />
-              Audio / MIDI
+              {t('header.audioMidi')}
             </button>
             <button
               type="button"
               onClick={() => setVolume(85)}
               className="min-h-7 px-2 rounded-lg border border-white/15 bg-white/5 text-[11px] font-extrabold uppercase tracking-wider text-white/60 hover:text-white hover:bg-white/10 active:scale-95 transition-all"
             >
-              Reset
+              {t('header.reset')}
             </button>
           </div>
 
           <div className="mt-3 pt-2 border-t border-white/10">
             <span className="text-[10px] font-black uppercase tracking-widest text-white/35">
-              Interfaccia
+              {t('header.interface')}
             </span>
-            <div className="mt-1 grid grid-cols-2 gap-1">
-              <button
-                type="button"
-                onClick={() => setPreference('touch')}
-                className={cn(
-                  'inline-flex items-center justify-center gap-1 min-h-7 rounded-lg border text-[11px] font-extrabold uppercase tracking-wider transition-all active:scale-95',
-                  resolved === 'touch'
-                    ? 'bg-spatial-cyan/20 text-spatial-cyan border-spatial-cyan/45'
-                    : 'text-white/50 border-white/10 bg-white/5 hover:text-white/85',
-                )}
-                aria-pressed={resolved === 'touch'}
-              >
-                <Smartphone size={12} />
-                Touch
-              </button>
-              <button
-                type="button"
-                onClick={() => setPreference('desktop')}
-                className={cn(
-                  'inline-flex items-center justify-center gap-1 min-h-7 rounded-lg border text-[11px] font-extrabold uppercase tracking-wider transition-all active:scale-95',
-                  resolved === 'desktop'
-                    ? 'bg-spatial-purple/20 text-fuchsia-200 border-spatial-purple/45'
-                    : 'text-white/50 border-white/10 bg-white/5 hover:text-white/85',
-                )}
-                aria-pressed={resolved === 'desktop'}
-              >
-                <Monitor size={12} />
-                Desktop
-              </button>
+            <div className="mt-2 flex flex-col gap-1.5">
+              <div className="grid grid-cols-3 gap-1">
+                {(
+                  [
+                    { id: 'smartphone', labelKey: 'header.smartphone', Icon: Smartphone },
+                    { id: 'tablet', labelKey: 'header.tablet', Icon: Tablet },
+                    { id: 'desktop', labelKey: 'header.desktop', Icon: Monitor },
+                  ] as const
+                ).map(({ id, labelKey, Icon }) => {
+                  const active = deviceClass === id;
+                  const activeStyle =
+                    id === 'desktop'
+                      ? { background: 'rgba(168,85,247,0.2)', color: '#f5d0fe', borderColor: 'rgba(192,132,252,0.45)' }
+                      : { background: 'rgba(34,211,238,0.2)', color: '#a5f3fc', borderColor: 'rgba(34,211,238,0.45)' };
+                  return (
+                    <button
+                      key={id}
+                      type="button"
+                      onClick={() => setDeviceClass(id)}
+                      className={
+                        active
+                          ? 'inline-flex items-center justify-center gap-1 min-h-7 px-1 text-center rounded-lg border text-[11px] font-extrabold uppercase tracking-wider transition-all active:scale-95'
+                          : 'inline-flex items-center justify-center gap-1 min-h-7 px-1 text-center rounded-lg border text-[11px] font-extrabold uppercase tracking-wider transition-all active:scale-95'
+                      }
+                      style={active ? activeStyle : undefined}
+                      aria-pressed={active}
+                    >
+                      <Icon size={12} />
+                      {t(labelKey)}
+                    </button>
+                  );
+                })}
+              </div>
+              {preference !== 'auto' && (
+                <button
+                  type="button"
+                  onClick={() => setPreference('auto')}
+                  className="inline-flex items-center justify-center gap-1 min-h-7 rounded-lg border border-white/15 bg-white/5 text-[11px] font-extrabold uppercase tracking-wider text-white/60 hover:text-white hover:bg-white/10 active:scale-95 transition-all"
+                >
+                  <RotateCcw size={12} />
+                  {t('header.reset')}
+                </button>
+              )}
             </div>
           </div>
         </div>
@@ -168,6 +186,8 @@ export default function TopBar({ layout, onLayoutChange }: TopBarProps) {
   const [projectNotice, setProjectNotice] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const project = useProject();
+  const { t } = useLanguage();
+  const { openSettings } = useSettings();
 
   const flashNotice = (message: string) => {
     setProjectNotice(message);
@@ -177,9 +197,9 @@ export default function TopBar({ layout, onLayoutChange }: TopBarProps) {
   const handleSave = () => {
     try {
       project.save();
-      flashNotice('💾 Progetto .ncpro.json salvato');
+      flashNotice(t('header.saveSuccess'));
     } catch (error) {
-      flashNotice(error instanceof Error ? error.message : 'Salvataggio non riuscito');
+      flashNotice(error instanceof Error ? error.message : t('header.saveFailed'));
     }
   };
 
@@ -187,9 +207,9 @@ export default function TopBar({ layout, onLayoutChange }: TopBarProps) {
     if (!file) return;
     try {
       const loaded = await project.open(file);
-      flashNotice(`📂 Progetto caricato${loaded.name ? `: ${loaded.name}` : ''}`);
+      flashNotice(`${t('header.openSuccess')}${loaded.name ? `: ${loaded.name}` : ''}`);
     } catch (error) {
-      flashNotice(error instanceof Error ? error.message : 'File non valido');
+      flashNotice(error instanceof Error ? error.message : t('header.invalidFile'));
     }
   };
 
@@ -216,14 +236,12 @@ export default function TopBar({ layout, onLayoutChange }: TopBarProps) {
   };
 
   const handleWindowClose = () => {
-    const ok = window.confirm(
-      'Uscire da NC CREATOR PRO?\n\nAssicurati di aver salvato il progetto (.ncpro.json) prima di chiudere.',
-    );
+    const ok = window.confirm(t('header.exitConfirm'));
     if (!ok) return;
     window.close();
     window.setTimeout(() => {
       if (!window.closed) {
-        window.alert('Se la finestra non si chiude, chiudi questa scheda del browser.');
+        window.alert(t('header.notClosed'));
       }
     }, 300);
   };
@@ -249,27 +267,40 @@ export default function TopBar({ layout, onLayoutChange }: TopBarProps) {
         </div>
 
         <div className="flex min-w-0 shrink-0 items-center gap-1">
-          <JogZoomControl />
-          <TextScaleControl />
+          <LicenseBadge />
+          <button
+            type="button"
+            onClick={() => openSettings()}
+            className="group inline-flex min-h-7 shrink-0 items-center gap-1 rounded-lg border border-spatial-cyan/45 bg-gradient-to-r from-spatial-cyan/15 via-white/5 to-spatial-purple/15 px-1.5 py-1 text-[11px] font-black uppercase tracking-wider text-white shadow-[0_0_14px_rgba(0,243,255,0.12)] transition-all hover:border-spatial-cyan hover:shadow-[0_0_22px_rgba(0,243,255,0.28)] active:scale-95 lg:px-2.5"
+            title={t('header.settingsTitle')}
+            aria-label={t('header.settingsAria')}
+            aria-haspopup="dialog"
+          >
+            <Settings
+              size={13}
+              className="text-spatial-cyan transition-transform duration-300 group-hover:rotate-90"
+            />
+            <span className="hidden sm:inline">{t('header.settings')}</span>
+          </button>
 
           <div className="flex shrink-0 items-center gap-0.5" role="group" aria-label="Progetto">
             <button
               type="button"
               onClick={handleSave}
               className="inline-flex min-h-7 items-center gap-1 rounded-lg border border-emerald-400/35 bg-emerald-500/10 px-1.5 py-1 text-[11px] font-black uppercase tracking-wider text-emerald-200 transition-all hover:bg-emerald-500/20 active:scale-95"
-              title="Salva la sessione in un file .ncpro.json"
+              title={t('header.saveTitle')}
             >
               <Save size={12} />
-              <span className="hidden xl:inline">SALVA</span>
+              <span className="hidden xl:inline">{t('header.save')}</span>
             </button>
             <button
               type="button"
               onClick={() => fileInputRef.current?.click()}
               className="inline-flex min-h-7 items-center gap-1 rounded-lg border border-cyan-400/35 bg-cyan-500/10 px-1.5 py-1 text-[11px] font-black uppercase tracking-wider text-cyan-200 transition-all hover:bg-cyan-500/20 active:scale-95"
-              title="Apri un progetto .ncpro.json"
+              title={t('header.openTitle')}
             >
               <FolderOpen size={12} />
-              <span className="hidden xl:inline">APRI</span>
+              <span className="hidden xl:inline">{t('header.open')}</span>
             </button>
           </div>
 
@@ -281,8 +312,8 @@ export default function TopBar({ layout, onLayoutChange }: TopBarProps) {
               type="button"
               onClick={handleWindowMinimize}
               className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md border border-white/10 bg-white/5 text-white/70 transition-all hover:border-spatial-cyan/50 hover:bg-spatial-cyan/10 hover:text-spatial-cyan active:scale-95"
-              aria-label="Riduci finestra"
-              title="Riduci finestra"
+              aria-label={t('header.minimize')}
+              title={t('header.minimize')}
             >
               <Minus size={12} />
             </button>
@@ -290,8 +321,8 @@ export default function TopBar({ layout, onLayoutChange }: TopBarProps) {
               type="button"
               onClick={() => void toggleFullscreen()}
               className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md border border-white/10 bg-white/5 text-white/70 transition-all hover:border-spatial-cyan/50 hover:bg-spatial-cyan/10 hover:text-spatial-cyan active:scale-95"
-              aria-label="Tutto schermo"
-              title="Tutto schermo"
+              aria-label={t('header.fullscreen')}
+              title={t('header.fullscreen')}
             >
               <Maximize size={12} />
             </button>
@@ -299,8 +330,8 @@ export default function TopBar({ layout, onLayoutChange }: TopBarProps) {
               type="button"
               onClick={handleWindowClose}
               className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md border border-white/10 bg-white/5 text-white/70 transition-all hover:border-rose-400/60 hover:bg-rose-500/10 hover:text-rose-200 active:scale-95"
-              aria-label="Chiudi"
-              title="Chiudi"
+              aria-label={t('header.close')}
+              title={t('header.close')}
             >
               <X size={12} />
             </button>
