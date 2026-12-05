@@ -4,14 +4,13 @@ const config: CapacitorConfig = {
   appId: 'com.nccreator.pro',
   appName: 'NC CREATOR PRO',
   webDir: 'dist',
-  // Pinch-to-zoom nativo: abilita lo zoom della WebView su Android e dello
-  // UIScrollView della WKWebView su iOS/iPadOS (nessun pulsante +/- visibile).
-  zoomEnabled: true,
+  // Zoom disabilitato per evitare scaling incoerente su mobile/tablet (viewport gestito via CSS/layout).
+  zoomEnabled: false,
   android: {
-    zoomEnabled: true,
+    zoomEnabled: false,
   },
   ios: {
-    zoomEnabled: true,
+    zoomEnabled: false,
   },
 };
 

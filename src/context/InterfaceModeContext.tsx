@@ -51,10 +51,12 @@ function detectDeviceClass(): DeviceClass {
   const coarse = window.matchMedia('(pointer: coarse)').matches;
   const noHover = window.matchMedia('(hover: none)').matches;
   const touchPoints = typeof navigator !== 'undefined' && (navigator.maxTouchPoints ?? 0) > 1;
+  const isIPadLike = typeof navigator !== 'undefined' && navigator.platform === 'MacIntel' && (navigator.maxTouchPoints ?? 0) > 1;
   const touchCapable = coarse || noHover || touchPoints;
   const compact = width <= 1023 || (height <= 560 && touchCapable);
-  const touchFirst = (coarse && noHover) || compact || touchPoints;
+  const touchFirst = (coarse && noHover) || compact || touchPoints || isIPadLike;
 
+  if (isIPadLike) return 'tablet';
   if (width > 0 && width < PHONE_MAX_WIDTH) return 'smartphone';
   if (width >= PHONE_MAX_WIDTH && width <= TABLET_MAX_WIDTH) {
     // Tablet in landscape/portrait: layout touch-first proporzionato al tocco.

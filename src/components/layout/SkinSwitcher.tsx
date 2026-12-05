@@ -38,7 +38,7 @@ export default function SkinSwitcher() {
   const current = SKIN_OPTIONS.find((option) => option.id === skin) ?? SKIN_OPTIONS[0];
 
   return (
-    <div ref={containerRef} className="relative z-50">
+    <div ref={containerRef} className="relative z-[9999]">
       <button
         type="button"
         onClick={() => setOpen((prev) => !prev)}
@@ -54,7 +54,7 @@ export default function SkinSwitcher() {
 
       <div
         className={cn(
-          'absolute right-0 top-full mt-2 w-64 glass-panel-strong p-3 z-50 space-y-2 origin-top-right transition-[opacity,transform] duration-150',
+          'absolute right-0 top-full mt-2 w-64 max-h-[75vh] overflow-y-auto overscroll-contain rounded-xl border-2 border-spatial-cyan/30 bg-[#0a0f1d] backdrop-blur-none p-3 z-[9999] space-y-2 origin-top-right transition-[opacity,transform] duration-150 shadow-2xl',
           open
             ? 'opacity-100 translate-y-0 pointer-events-auto'
             : 'opacity-0 -translate-y-1 pointer-events-none',

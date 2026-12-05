@@ -132,7 +132,7 @@ function MasterControl({ onOpenAudio }: { onOpenAudio: () => void }) {
         <div
           role="dialog"
           aria-label={t('header.masterOut')}
-          className="fixed right-2 top-[44px] z-[60] w-72 rounded-xl border border-spatial-cyan/30 bg-slate-950/95 backdrop-blur-md p-3 shadow-2xl"
+          className="fixed right-2 top-[44px] z-[9999] w-72 max-h-[75vh] overflow-y-auto overscroll-contain rounded-xl border-2 border-spatial-cyan/30 bg-[#0a0f1d] backdrop-blur-none p-3 shadow-2xl"
         >
           <div className="flex items-center justify-between gap-2 mb-2">
             <span className="text-[11px] font-black uppercase tracking-widest text-spatial-cyan">
@@ -286,7 +286,7 @@ function CompactDropdownShell({
         <div
           role="menu"
           className={cn(
-            'absolute top-full mt-2 z-50 min-w-[220px] rounded-xl border border-spatial-cyan/30 bg-slate-950/96 backdrop-blur-md p-2 shadow-2xl',
+            'absolute top-full mt-2 z-[9999] min-w-[220px] max-h-[75vh] overflow-y-auto overscroll-contain rounded-xl border-2 border-spatial-cyan/30 bg-[#0a0f1d] backdrop-blur-none p-2 shadow-2xl',
             align === 'right' ? 'right-0' : 'left-0',
           )}
         >
@@ -504,7 +504,8 @@ export default function TopBar({ layout, onLayoutChange }: TopBarProps) {
   const { deviceClass } = useInterfaceMode();
   const isNative = detectNativePlatform();
   const isAndroidLike = detectAndroidLike();
-  const isCompactTopBar = deviceClass === 'tablet' || deviceClass === 'smartphone' || isNative || isAndroidLike;
+  const isIPadLike = typeof navigator !== 'undefined' && navigator.platform === 'MacIntel' && (navigator.maxTouchPoints ?? 0) > 1;
+  const isCompactTopBar = deviceClass === 'tablet' || deviceClass === 'smartphone' || isNative || isAndroidLike || isIPadLike;
 
   const flashNotice = (message: string) => {
     setProjectNotice(message);

@@ -370,7 +370,7 @@ export default function VocalDirectPanel({
             type="button"
             onClick={() => void singOnBeat()}
             className={cn(
-              'shrink-0 min-h-7 px-1.5 rounded-md border text-xs font-black uppercase tracking-wider inline-flex items-center gap-1 active:scale-95',
+              'shrink-0 min-h-7 px-1.5 rounded-md border text-xs font-black uppercase tracking-wider inline-flex items-center gap-1 whitespace-nowrap active:scale-95',
               singing
                 ? 'border-emerald-300 bg-emerald-500/25 text-white shadow-[0_0_12px_rgba(16,185,129,0.4)]'
                 : 'border-amber-400/50 bg-amber-500/15 text-amber-200',
@@ -383,7 +383,7 @@ export default function VocalDirectPanel({
         <button
           type="button"
           onClick={() => fileInputRef.current?.click()}
-          className="w-full min-h-6 rounded-md border border-cyan-400/35 bg-cyan-500/10 text-xs font-black uppercase tracking-wider text-cyan-200 inline-flex items-center justify-center gap-1 active:scale-95"
+          className="w-full min-h-6 rounded-md border border-cyan-400/35 bg-cyan-500/10 text-xs font-black uppercase tracking-wider text-cyan-200 inline-flex items-center justify-center gap-1 whitespace-nowrap active:scale-95"
         >
           <Upload size={12} />
           + CARICA MP3 / WAV
@@ -435,7 +435,7 @@ export default function VocalDirectPanel({
                   ) : (
                     <Mic2 size={12} className="shrink-0 opacity-70" />
                   )}
-                  <span className="min-w-0 flex-1 block text-xs font-extrabold uppercase tracking-wide leading-tight whitespace-normal break-words">
+                  <span className="min-w-0 flex-1 block text-xs font-extrabold uppercase tracking-wide leading-tight whitespace-nowrap overflow-hidden text-ellipsis">
                     {shortNameFor(file).split(/\s+/).slice(0, 2).join(' ')}
                   </span>
                 </span>

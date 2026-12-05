@@ -536,7 +536,7 @@ export default function TouchConsole({
             onClick={() => setVocalOpen(false)}
             aria-hidden
           />
-          <aside className="fixed left-0 top-0 bottom-0 z-50 w-[min(94vw,320px)] max-w-full border-r border-white/15 bg-[#080a12] shadow-2xl overflow-hidden">
+          <aside className="fixed inset-y-0 left-0 z-50 w-full max-w-full overflow-y-auto overflow-x-hidden border-r border-white/15 bg-[#0a0f1d] shadow-2xl">
             {leftPanel}
           </aside>
         </>
@@ -549,7 +549,7 @@ export default function TouchConsole({
             onClick={() => setStudioOpen(false)}
             aria-hidden
           />
-          <aside className="fixed right-0 top-0 bottom-0 z-50 w-[min(94vw,400px)] max-w-full border-l border-white/15 bg-[#080a12] shadow-2xl overflow-hidden">
+          <aside className="fixed inset-y-0 right-0 z-50 w-full max-w-full overflow-y-auto overflow-x-hidden border-l border-white/15 bg-[#0a0f1d] shadow-2xl">
             {rightPanels}
           </aside>
         </>
