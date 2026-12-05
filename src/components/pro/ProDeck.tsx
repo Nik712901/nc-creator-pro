@@ -9,6 +9,7 @@ import PitchSlider from '@/components/dj/PitchSlider';
 import VideoPreview from '@/components/pro/VideoPreview';
 import { useJogZoom } from '@/context/JogZoomContext';
 import { useMediaQuery } from '@/hooks/useMediaQuery';
+import { useInterfaceMode } from '@/context/InterfaceModeContext';
 import { cn } from '@/utils/cn';
 import type { DJEngine } from '@/engine/DJEngine';
 import type { DeckKey, DeckTrack, JogMode, ProDeckState } from '@/types';
@@ -92,6 +93,8 @@ export default function ProDeck({
   const preTrigTimerRef = useRef<number | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const { zoom: jogZoom } = useJogZoom();
+  const { deviceClass } = useInterfaceMode();
+  const isCompactDevice = deviceClass === 'smartphone' || deviceClass === 'tablet';
   const baseJogSize = jogSize ?? (tallDeck ? 150 : shortDeck ? 78 : 108);
   const zoomedJogSize = Math.round(baseJogSize * jogZoom);
   // Diametro reale del piatto: 280px (2 Deck) / 190px (4 Deck) × zoom PIATTI.
@@ -456,7 +459,7 @@ export default function ProDeck({
                 ))}
               </div>
 
-              <div className="grid grid-cols-5 gap-1 shrink-0">
+              <div className={cn('grid gap-1 shrink-0', isCompactDevice ? 'grid-cols-3 sm:grid-cols-5 gap-2' : 'grid-cols-5')}>
                 {STEMS.map((stem) => {
                   const active = stem.id === 'vocal' ? engine.isVocalIsolation(deckKey) : (state.stems[stem.id] ?? false);
                   return (
@@ -465,7 +468,8 @@ export default function ProDeck({
                       type="button"
                       onClick={() => toggleStem(stem.id)}
                       className={cn(
-                        'hw-press rounded text-xs font-extrabold border transition-all duration-150 active:scale-95 px-0.5 leading-none whitespace-normal break-words',
+                        'hw-press rounded text-xs font-extrabold border transition-all duration-150 active:scale-95 px-0.5 leading-none min-w-0',
+                        isCompactDevice ? 'whitespace-nowrap truncate' : 'whitespace-normal break-words',
                         tallDeck ? 'h-8' : shortDeck ? 'h-6' : 'h-7',
                         active ? 'text-black border-transparent active-hardware-blink' : 'text-white/50 border-white/10 bg-white/5 hover:text-white/80',
                       )}

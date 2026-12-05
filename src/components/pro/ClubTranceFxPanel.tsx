@@ -4,6 +4,7 @@ import { ClubFxEngine, type ClubFxId } from '@/engine/ClubFx';
 import { TranceComposerFxEngine, type TranceComposerFxId } from '@/engine/TranceComposerFx';
 import { cn } from '@/utils/cn';
 import type { DJEngine } from '@/engine/DJEngine';
+import { useInterfaceMode } from '@/context/InterfaceModeContext';
 
 type ClubPad = { kind: 'club'; id: ClubFxId; label: string; color: string; blinkMs: number };
 type TrancePad = { kind: 'trance'; id: TranceComposerFxId; label: string; color: string; blinkMs: number };
@@ -47,6 +48,8 @@ interface ClubTranceFxPanelProps {
  * sintetizzati in tempo reale via Web Audio. Pensato per la dock inferiore.
  */
 export default function ClubTranceFxPanel({ engine, className }: ClubTranceFxPanelProps) {
+  const { deviceClass } = useInterfaceMode();
+  const isCompact = deviceClass === 'smartphone' || deviceClass === 'tablet';
   const clubRef = useRef<ClubFxEngine | null>(null);
   if (engine && !clubRef.current) clubRef.current = new ClubFxEngine(engine);
   const club = clubRef.current;
@@ -86,7 +89,7 @@ export default function ClubTranceFxPanel({ engine, className }: ClubTranceFxPan
   };
 
   return (
-    <div className={cn('flex flex-col gap-1 min-h-0 overflow-hidden', className)}>
+    <div className={cn('flex flex-col gap-1 min-h-0', isCompact ? 'overflow-auto' : 'overflow-hidden', className)}>
       <div className="flex items-center justify-between gap-1 shrink-0">
         <span className="flex items-center gap-1 text-[10px] font-extrabold uppercase tracking-widest text-spatial-cyan truncate">
           <Zap size={12} className="shrink-0" />
@@ -95,7 +98,10 @@ export default function ClubTranceFxPanel({ engine, className }: ClubTranceFxPan
         <span className="text-[8px] font-mono text-emerald-300/70 shrink-0">LIVE</span>
       </div>
 
-      <div className="grid grid-cols-5 grid-rows-4 gap-1 flex-1 min-h-0">
+      <div className={cn(
+        'grid gap-1 min-h-0',
+        isCompact ? 'grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2 auto-rows-min' : 'grid-cols-5 grid-rows-4 flex-1',
+      )}>
         {PADS.map((pad) => {
           const on = Boolean(activePads[pad.id]);
           return (
@@ -113,9 +119,10 @@ export default function ClubTranceFxPanel({ engine, className }: ClubTranceFxPan
                 }
               }}
               className={cn(
-                'min-h-0 min-w-0 rounded border px-0.5 select-none touch-manipulation',
+                'min-w-0 rounded border select-none touch-manipulation',
                 'flex items-center justify-center gap-0.5 font-black uppercase tracking-wider leading-none',
                 'transition-all duration-75 overflow-hidden text-center',
+                isCompact ? 'min-h-9 px-1 py-1' : 'min-h-0 px-0.5',
                 on ? 'text-black active-hardware-blink' : 'text-white/70 hover:text-white',
               )}
               style={{
@@ -137,7 +144,10 @@ export default function ClubTranceFxPanel({ engine, className }: ClubTranceFxPan
                   boxShadow: on ? 'none' : `0 0 5px ${pad.color}`,
                 }}
               />
-              <span className="text-[9px] font-extrabold leading-tight whitespace-normal break-words text-center">
+              <span className={cn(
+                'text-[9px] font-extrabold leading-tight text-center',
+                isCompact ? 'whitespace-nowrap truncate' : 'whitespace-normal break-words',
+              )}>
                 {pad.label}
               </span>
             </button>

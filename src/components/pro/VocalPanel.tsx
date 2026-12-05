@@ -786,7 +786,7 @@ export default function VocalPanel({
             </span>
           </div>
 
-          <div className={cn('grid gap-2', touch ? 'grid-cols-1' : 'grid-cols-2')}>
+          <div className={cn('grid gap-2', touch ? 'grid-cols-2 sm:grid-cols-3 md:grid-cols-4' : 'grid-cols-2')}>
             {VOCAL_PADS.map((pad) => {
               const source = padSources[pad.index];
               const isActive = activeVocalPad === pad.index;

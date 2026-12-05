@@ -31,7 +31,7 @@ interface TopBarProps {
 }
 
 function formatMasterDb(volume: number): string {
-  if (volume <= 0) return '-∞ dB';
+  if (volume <= 0) return '-8 dB';
   const db = 20 * Math.log10(Math.max(0.0001, volume / 100));
   return `${db >= 0 ? '+' : ''}${db.toFixed(1)} dB`;
 }
@@ -91,7 +91,7 @@ function MasterControl({ onOpenAudio }: { onOpenAudio: () => void }) {
               {t('header.masterOut')}
             </span>
             <span className="text-[11px] font-extrabold font-mono text-white/55">
-              {volume}% · {formatMasterDb(volume)}
+              {volume}% � {formatMasterDb(volume)}
             </span>
           </div>
 
@@ -181,6 +181,45 @@ function MasterControl({ onOpenAudio }: { onOpenAudio: () => void }) {
   );
 }
 
+function DeviceQuickSwitch() {
+  const { deviceClass, setDeviceClass } = useInterfaceMode();
+  const { t } = useLanguage();
+  return (
+    <div className="inline-flex shrink-0 items-center gap-1">
+      {(
+        [
+          { id: 'smartphone', labelKey: 'header.smartphone', Icon: Smartphone },
+          { id: 'tablet', labelKey: 'header.tablet', Icon: Tablet },
+          { id: 'desktop', labelKey: 'header.desktop', Icon: Monitor },
+        ] as const
+      ).map(({ id, labelKey, Icon }) => {
+        const active = deviceClass === id;
+        const activeStyle =
+          id === 'desktop'
+            ? { background: 'rgba(168,85,247,0.2)', color: '#f5d0fe', borderColor: 'rgba(192,132,252,0.45)' }
+            : { background: 'rgba(34,211,238,0.2)', color: '#a5f3fc', borderColor: 'rgba(34,211,238,0.45)' };
+        return (
+          <button
+            key={id}
+            type="button"
+            onClick={() => setDeviceClass(id)}
+            className={cn(
+              'inline-flex shrink-0 items-center justify-center gap-1 min-h-7 px-2 rounded-lg border text-[10px] font-extrabold uppercase tracking-wider whitespace-nowrap transition-all active:scale-95',
+              active ? '' : 'border-white/15 bg-white/5 text-white/65 hover:text-white hover:border-white/30',
+            )}
+            style={active ? activeStyle : undefined}
+            aria-pressed={active}
+            title={t(labelKey)}
+          >
+            <Icon size={12} className="shrink-0" />
+            <span>{t(labelKey)}</span>
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
 export default function TopBar({ layout, onLayoutChange }: TopBarProps) {
   const [audioOpen, setAudioOpen] = useState(false);
   const [projectNotice, setProjectNotice] = useState<string | null>(null);
@@ -188,6 +227,7 @@ export default function TopBar({ layout, onLayoutChange }: TopBarProps) {
   const project = useProject();
   const { t } = useLanguage();
   const { openSettings } = useSettings();
+  const { deviceClass } = useInterfaceMode();
 
   const flashNotice = (message: string) => {
     setProjectNotice(message);
@@ -248,96 +288,233 @@ export default function TopBar({ layout, onLayoutChange }: TopBarProps) {
 
   return (
     <>
-      {/* Header a riga unica da 42px: logo + viste a sinistra, comandi a destra.
-          Nessuna seconda riga e nessuno scroll orizzontale: i gruppi si
-          comprimono con etichette responsive, mai sovrapposti. */}
-      {/* Nessuna overflow-hidden: il menu a tendina del selettore temi (z-50)
-          si apre sotto l'header e deve poter fuoriuscire senza essere tagliato. */}
-      <header className="glass-panel sticky top-0 z-40 flex h-[42px] w-full shrink-0 items-center justify-between gap-1.5 border-b border-white/10 px-2">
-        <div className="flex min-w-0 shrink items-center gap-1.5">
-          <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-gradient-to-br from-spatial-cyan to-spatial-purple shadow-lg shadow-spatial-cyan/20">
-            <Disc size={15} color="white" />
+      {deviceClass === 'smartphone' ? (
+        <header className="glass-panel sticky top-0 z-40 flex w-full shrink-0 flex-col border-b border-white/10 px-2 py-1 gap-1">
+          {/* Riga 1: Logo compatto NC PRO, Badge Licenza TRIAL/PRO e pulsante ⚙️ */}
+          <div className="flex min-w-0 items-center justify-between gap-1.5 overflow-x-auto no-scrollbar whitespace-nowrap">
+            <div className="flex min-w-0 shrink-0 items-center gap-1.5">
+              <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-gradient-to-br from-spatial-cyan to-spatial-purple shadow-lg shadow-spatial-cyan/20">
+                <Disc size={15} color="white" />
+              </div>
+              <h1 className="shrink-0 whitespace-nowrap text-[11px] font-black leading-none tracking-tight text-white">
+                NC PRO
+              </h1>
+            </div>
+            <div className="flex min-w-0 shrink-0 items-center gap-1">
+              <LicenseBadge />
+              <MasterControl onOpenAudio={() => setAudioOpen(true)} />
+              <button
+                type="button"
+                onClick={() => openSettings()}
+                className="group inline-flex min-h-7 shrink-0 items-center gap-1 rounded-lg border border-spatial-cyan/45 bg-gradient-to-r from-spatial-cyan/15 via-white/5 to-spatial-purple/15 px-2 py-1 text-[11px] font-black uppercase tracking-wider text-white shadow-[0_0_14px_rgba(0,243,255,0.12)] transition-all hover:border-spatial-cyan hover:shadow-[0_0_22px_rgba(0,243,255,0.28)] active:scale-95"
+                title={t('header.settingsTitle')}
+                aria-label={t('header.settingsAria')}
+                aria-haspopup="dialog"
+              >
+                <Settings
+                  size={13}
+                  className="shrink-0 text-spatial-cyan transition-transform duration-300 group-hover:rotate-90"
+                />
+                <span className="shrink-0 whitespace-nowrap">{t('header.settings')}</span>
+              </button>
+            </div>
           </div>
-          <h1 className="hidden min-w-0 shrink-0 truncate whitespace-nowrap text-[11px] font-black leading-none tracking-tight text-white sm:block">
-            <span className="lg:hidden">NC PRO</span>
-            <span className="hidden lg:inline">NC CREATOR PRO</span>
-          </h1>
-          <span className="mx-0.5 hidden h-5 w-px shrink-0 bg-white/10 sm:block" aria-hidden="true" />
-          <LayoutSelector layout={layout} onLayoutChange={onLayoutChange} />
-        </div>
-
-        <div className="flex min-w-0 shrink-0 items-center gap-1">
-          <LicenseBadge />
-          <button
-            type="button"
-            onClick={() => openSettings()}
-            className="group inline-flex min-h-7 shrink-0 items-center gap-1 rounded-lg border border-spatial-cyan/45 bg-gradient-to-r from-spatial-cyan/15 via-white/5 to-spatial-purple/15 px-1.5 py-1 text-[11px] font-black uppercase tracking-wider text-white shadow-[0_0_14px_rgba(0,243,255,0.12)] transition-all hover:border-spatial-cyan hover:shadow-[0_0_22px_rgba(0,243,255,0.28)] active:scale-95 lg:px-2.5"
-            title={t('header.settingsTitle')}
-            aria-label={t('header.settingsAria')}
-            aria-haspopup="dialog"
-          >
-            <Settings
-              size={13}
-              className="text-spatial-cyan transition-transform duration-300 group-hover:rotate-90"
-            />
-            <span className="hidden sm:inline">{t('header.settings')}</span>
-          </button>
-
-          <div className="flex shrink-0 items-center gap-0.5" role="group" aria-label="Progetto">
-            <button
-              type="button"
-              onClick={handleSave}
-              className="inline-flex min-h-7 items-center gap-1 rounded-lg border border-emerald-400/35 bg-emerald-500/10 px-1.5 py-1 text-[11px] font-black uppercase tracking-wider text-emerald-200 transition-all hover:bg-emerald-500/20 active:scale-95"
-              title={t('header.saveTitle')}
-            >
-              <Save size={12} />
-              <span className="hidden xl:inline">{t('header.save')}</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => fileInputRef.current?.click()}
-              className="inline-flex min-h-7 items-center gap-1 rounded-lg border border-cyan-400/35 bg-cyan-500/10 px-1.5 py-1 text-[11px] font-black uppercase tracking-wider text-cyan-200 transition-all hover:bg-cyan-500/20 active:scale-95"
-              title={t('header.openTitle')}
-            >
-              <FolderOpen size={12} />
-              <span className="hidden xl:inline">{t('header.open')}</span>
-            </button>
+          {/* Riga 2: Selettori rapidi Smartphone / Tablet / Desktop e Tema */}
+          <div className="flex min-w-0 items-center gap-1.5 overflow-x-auto no-scrollbar whitespace-nowrap">
+            <DeviceQuickSwitch />
+            <span className="h-5 w-px shrink-0 bg-white/10" aria-hidden="true" />
+            <div className="shrink-0">
+              <SkinSwitcher />
+            </div>
+            <span className="h-5 w-px shrink-0 bg-white/10" aria-hidden="true" />
+            <div className="shrink-0">
+              <LayoutSelector layout={layout} onLayoutChange={onLayoutChange} />
+            </div>
+          </div>
+        </header>
+      ) : deviceClass === 'tablet' ? (
+        <header className="glass-panel sticky top-0 z-40 flex min-h-[42px] w-full shrink-0 items-center gap-2 overflow-x-auto no-scrollbar whitespace-nowrap border-b border-white/10 px-2 py-1">
+          <div className="flex min-w-0 shrink-0 items-center gap-1.5">
+            <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-gradient-to-br from-spatial-cyan to-spatial-purple shadow-lg shadow-spatial-cyan/20">
+              <Disc size={15} color="white" />
+            </div>
+            <h1 className="shrink-0 whitespace-nowrap text-[11px] font-black leading-none tracking-tight text-white">
+              <span>NC PRO</span>
+            </h1>
+            <span className="mx-0.5 h-5 w-px shrink-0 bg-white/10" aria-hidden="true" />
+            <div className="shrink-0">
+              <LayoutSelector layout={layout} onLayoutChange={onLayoutChange} />
+            </div>
           </div>
 
-          <MasterControl onOpenAudio={() => setAudioOpen(true)} />
-          <SkinSwitcher />
+          <div className="ml-auto flex min-w-0 shrink-0 items-center gap-1">
+            <LicenseBadge />
+            <button
+              type="button"
+              onClick={() => openSettings()}
+              className="group inline-flex min-h-7 shrink-0 items-center gap-1 rounded-lg border border-spatial-cyan/45 bg-gradient-to-r from-spatial-cyan/15 via-white/5 to-spatial-purple/15 px-2 py-1 text-[11px] font-black uppercase tracking-wider text-white shadow-[0_0_14px_rgba(0,243,255,0.12)] transition-all hover:border-spatial-cyan hover:shadow-[0_0_22px_rgba(0,243,255,0.28)] active:scale-95"
+              title={t('header.settingsTitle')}
+              aria-label={t('header.settingsAria')}
+              aria-haspopup="dialog"
+            >
+              <Settings
+                size={13}
+                className="shrink-0 text-spatial-cyan transition-transform duration-300 group-hover:rotate-90"
+              />
+              <span className="shrink-0 whitespace-nowrap">{t('header.settings')}</span>
+            </button>
 
-          <div className="flex shrink-0 items-center gap-0.5" role="group" aria-label="Tasti finestra">
-            <button
-              type="button"
-              onClick={handleWindowMinimize}
-              className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md border border-white/10 bg-white/5 text-white/70 transition-all hover:border-spatial-cyan/50 hover:bg-spatial-cyan/10 hover:text-spatial-cyan active:scale-95"
-              aria-label={t('header.minimize')}
-              title={t('header.minimize')}
-            >
-              <Minus size={12} />
-            </button>
-            <button
-              type="button"
-              onClick={() => void toggleFullscreen()}
-              className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md border border-white/10 bg-white/5 text-white/70 transition-all hover:border-spatial-cyan/50 hover:bg-spatial-cyan/10 hover:text-spatial-cyan active:scale-95"
-              aria-label={t('header.fullscreen')}
-              title={t('header.fullscreen')}
-            >
-              <Maximize size={12} />
-            </button>
-            <button
-              type="button"
-              onClick={handleWindowClose}
-              className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md border border-white/10 bg-white/5 text-white/70 transition-all hover:border-rose-400/60 hover:bg-rose-500/10 hover:text-rose-200 active:scale-95"
-              aria-label={t('header.close')}
-              title={t('header.close')}
-            >
-              <X size={12} />
-            </button>
+            <div className="flex shrink-0 items-center gap-0.5" role="group" aria-label="Progetto">
+              <button
+                type="button"
+                onClick={handleSave}
+                className="inline-flex min-h-7 shrink-0 items-center gap-1 rounded-lg border border-emerald-400/35 bg-emerald-500/10 px-2 py-1 text-[11px] font-black uppercase tracking-wider text-emerald-200 transition-all hover:bg-emerald-500/20 active:scale-95"
+                title={t('header.saveTitle')}
+              >
+                <Save size={12} className="shrink-0" />
+                <span className="shrink-0 whitespace-nowrap">{t('header.save')}</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => fileInputRef.current?.click()}
+                className="inline-flex min-h-7 shrink-0 items-center gap-1 rounded-lg border border-cyan-400/35 bg-cyan-500/10 px-2 py-1 text-[11px] font-black uppercase tracking-wider text-cyan-200 transition-all hover:bg-cyan-500/20 active:scale-95"
+                title={t('header.openTitle')}
+              >
+                <FolderOpen size={12} className="shrink-0" />
+                <span className="shrink-0 whitespace-nowrap">{t('header.open')}</span>
+              </button>
+            </div>
+
+            <MasterControl onOpenAudio={() => setAudioOpen(true)} />
+            <div className="shrink-0">
+              <SkinSwitcher />
+            </div>
+
+            <div className="flex shrink-0 items-center gap-0.5" role="group" aria-label="Tasti finestra">
+              <button
+                type="button"
+                onClick={handleWindowMinimize}
+                className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md border border-white/10 bg-white/5 text-white/70 transition-all hover:border-spatial-cyan/50 hover:bg-spatial-cyan/10 hover:text-spatial-cyan active:scale-95"
+                aria-label={t('header.minimize')}
+                title={t('header.minimize')}
+              >
+                <Minus size={12} />
+              </button>
+              <button
+                type="button"
+                onClick={() => void toggleFullscreen()}
+                className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md border border-white/10 bg-white/5 text-white/70 transition-all hover:border-spatial-cyan/50 hover:bg-spatial-cyan/10 hover:text-spatial-cyan active:scale-95"
+                aria-label={t('header.fullscreen')}
+                title={t('header.fullscreen')}
+              >
+                <Maximize size={12} />
+              </button>
+              <button
+                type="button"
+                onClick={handleWindowClose}
+                className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md border border-white/10 bg-white/5 text-white/70 transition-all hover:border-rose-400/60 hover:bg-rose-500/10 hover:text-rose-200 active:scale-95"
+                aria-label={t('header.close')}
+                title={t('header.close')}
+              >
+                <X size={12} />
+              </button>
+            </div>
           </div>
-        </div>
-      </header>
+        </header>
+      ) : (
+        <>
+          {/* Header a riga unica da 42px: logo + viste a sinistra, comandi a destra.
+              Nessuna seconda riga e nessuno scroll orizzontale: i gruppi si
+              comprimono con etichette responsive, mai sovrapposti. */}
+          {/* Nessuna overflow-hidden: il menu a tendina del selettore temi (z-50)
+              si apre sotto l'header e deve poter fuoriuscire senza essere tagliato. */}
+          <header className="glass-panel sticky top-0 z-40 flex h-[42px] w-full shrink-0 items-center justify-between gap-1.5 border-b border-white/10 px-2">
+            <div className="flex min-w-0 shrink items-center gap-1.5">
+              <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-gradient-to-br from-spatial-cyan to-spatial-purple shadow-lg shadow-spatial-cyan/20">
+                <Disc size={15} color="white" />
+              </div>
+              <h1 className="hidden min-w-0 shrink-0 truncate whitespace-nowrap text-[11px] font-black leading-none tracking-tight text-white sm:block">
+                <span className="lg:hidden">NC PRO</span>
+                <span className="hidden lg:inline">NC CREATOR PRO</span>
+              </h1>
+              <span className="mx-0.5 hidden h-5 w-px shrink-0 bg-white/10 sm:block" aria-hidden="true" />
+              <LayoutSelector layout={layout} onLayoutChange={onLayoutChange} />
+            </div>
+
+            <div className="flex min-w-0 shrink-0 items-center gap-1">
+              <LicenseBadge />
+              <button
+                type="button"
+                onClick={() => openSettings()}
+                className="group inline-flex min-h-7 shrink-0 items-center gap-1 rounded-lg border border-spatial-cyan/45 bg-gradient-to-r from-spatial-cyan/15 via-white/5 to-spatial-purple/15 px-1.5 py-1 text-[11px] font-black uppercase tracking-wider text-white shadow-[0_0_14px_rgba(0,243,255,0.12)] transition-all hover:border-spatial-cyan hover:shadow-[0_0_22px_rgba(0,243,255,0.28)] active:scale-95 lg:px-2.5"
+                title={t('header.settingsTitle')}
+                aria-label={t('header.settingsAria')}
+                aria-haspopup="dialog"
+              >
+                <Settings
+                  size={13}
+                  className="text-spatial-cyan transition-transform duration-300 group-hover:rotate-90"
+                />
+                <span className="hidden sm:inline">{t('header.settings')}</span>
+              </button>
+
+              <div className="flex shrink-0 items-center gap-0.5" role="group" aria-label="Progetto">
+                <button
+                  type="button"
+                  onClick={handleSave}
+                  className="inline-flex min-h-7 items-center gap-1 rounded-lg border border-emerald-400/35 bg-emerald-500/10 px-1.5 py-1 text-[11px] font-black uppercase tracking-wider text-emerald-200 transition-all hover:bg-emerald-500/20 active:scale-95"
+                  title={t('header.saveTitle')}
+                >
+                  <Save size={12} />
+                  <span className="hidden xl:inline">{t('header.save')}</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => fileInputRef.current?.click()}
+                  className="inline-flex min-h-7 items-center gap-1 rounded-lg border border-cyan-400/35 bg-cyan-500/10 px-1.5 py-1 text-[11px] font-black uppercase tracking-wider text-cyan-200 transition-all hover:bg-cyan-500/20 active:scale-95"
+                  title={t('header.openTitle')}
+                >
+                  <FolderOpen size={12} />
+                  <span className="hidden xl:inline">{t('header.open')}</span>
+                </button>
+              </div>
+
+              <MasterControl onOpenAudio={() => setAudioOpen(true)} />
+              <SkinSwitcher />
+
+              <div className="flex shrink-0 items-center gap-0.5" role="group" aria-label="Tasti finestra">
+                <button
+                  type="button"
+                  onClick={handleWindowMinimize}
+                  className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md border border-white/10 bg-white/5 text-white/70 transition-all hover:border-spatial-cyan/50 hover:bg-spatial-cyan/10 hover:text-spatial-cyan active:scale-95"
+                  aria-label={t('header.minimize')}
+                  title={t('header.minimize')}
+                >
+                  <Minus size={12} />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => void toggleFullscreen()}
+                  className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md border border-white/10 bg-white/5 text-white/70 transition-all hover:border-spatial-cyan/50 hover:bg-spatial-cyan/10 hover:text-spatial-cyan active:scale-95"
+                  aria-label={t('header.fullscreen')}
+                  title={t('header.fullscreen')}
+                >
+                  <Maximize size={12} />
+                </button>
+                <button
+                  type="button"
+                  onClick={handleWindowClose}
+                  className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md border border-white/10 bg-white/5 text-white/70 transition-all hover:border-rose-400/60 hover:bg-rose-500/10 hover:text-rose-200 active:scale-95"
+                  aria-label={t('header.close')}
+                  title={t('header.close')}
+                >
+                  <X size={12} />
+                </button>
+              </div>
+            </div>
+          </header>
+        </>
+      )}
 
       {projectNotice && (
         <div className="fixed left-1/2 top-12 z-50 -translate-x-1/2 rounded-lg border border-white/15 bg-black/85 px-3 py-1.5 text-xs font-extrabold font-mono text-white/85 shadow-xl">

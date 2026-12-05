@@ -1,6 +1,7 @@
 import { Mic, Drum, Guitar, Music, type LucideIcon } from 'lucide-react';
 import { STEM_TYPES } from '@/utils/theme';
 import { cn } from '@/utils/cn';
+import { useInterfaceMode } from '@/context/InterfaceModeContext';
 
 const ICONS: Record<string, LucideIcon> = {
   vocals: Mic,
@@ -45,8 +46,11 @@ export default function AIStemsButtons({
   activeStems,
   className,
 }: AIStemsButtonsProps) {
+  const { deviceClass } = useInterfaceMode();
+  const isCompact = deviceClass === 'smartphone' || deviceClass === 'tablet';
+
   return (
-    <div className={cn('grid grid-cols-2 gap-2 pt-1', className)}>
+    <div className={cn('grid gap-2 pt-1', isCompact ? 'grid-cols-2 sm:grid-cols-3 md:grid-cols-4' : 'grid-cols-2', className)}>
       {STEM_TYPES.map((stem) => {
         const Icon = ICONS[stem.id] || Music;
         const isActive = activeStems[stem.id] || false;
@@ -56,7 +60,7 @@ export default function AIStemsButtons({
             key={stem.id}
             onClick={() => onStemToggle(deckId, stem.id)}
             className={cn(
-              'btn-spatial relative h-11 rounded-xl flex items-center justify-center gap-2 text-xs font-bold transition-all duration-200',
+              'btn-spatial relative h-11 rounded-xl flex items-center justify-center gap-2 text-xs font-bold transition-all duration-200 min-w-0',
               'active:scale-90',
               isActive
                 ? styles.active
@@ -67,8 +71,8 @@ export default function AIStemsButtons({
             {isActive && (
               <span className="absolute inset-0 rounded-xl pointer-events-none animate-pulse-neon" />
             )}
-            <Icon size={16} className={isActive ? styles.icon : undefined} />
-            <span>{stem.label}</span>
+            <Icon size={16} className={cn('shrink-0', isActive ? styles.icon : undefined)} />
+            <span className="whitespace-nowrap truncate">{stem.label}</span>
           </button>
         );
       })}
