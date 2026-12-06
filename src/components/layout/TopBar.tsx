@@ -94,6 +94,9 @@ function MasterControl({ onOpenAudio }: { onOpenAudio: () => void }) {
   useEffect(() => {
     if (!open) return;
     const onPointerDown = (event: PointerEvent) => {
+      // Se il clic avviene dentro il modale dei temi (portale) non chiudere
+      // MENU ▾: il cambio skin deve essere applicato prima della chiusura.
+      if ((event.target as HTMLElement | null)?.closest?.('[data-theme-modal="true"]')) return;
       if (!rootRef.current?.contains(event.target as Node)) setOpen(false);
     };
     const onKeyDown = (event: KeyboardEvent) => {
@@ -251,6 +254,9 @@ function CompactDropdownShell({
   useEffect(() => {
     if (!open) return;
     const onPointerDown = (event: PointerEvent) => {
+      // Il modale temi è renderizzato in un portale fuori da rootRef: lascialo
+      // interagire senza chiudere il menu MENU ▾ che lo contiene.
+      if ((event.target as HTMLElement | null)?.closest?.('[data-theme-modal="true"]')) return;
       if (!rootRef.current?.contains(event.target as Node)) onClose();
     };
     const onKeyDown = (event: KeyboardEvent) => {
@@ -314,7 +320,7 @@ function CompactTopBar({
 }) {
   const [viewOpen, setViewOpen] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
-  const { hasFeature, openUpgrade, plan } = useLicense();
+  const { hasFeature, openUpgrade } = useLicense();
   const { volume, setVolume } = useMasterVolume();
   const { t } = useLanguage();
 
@@ -380,7 +386,7 @@ function CompactTopBar({
                       ? 'border-white/10 bg-white/5 text-white/80 hover:bg-white/10 hover:text-white'
                       : 'border-amber-400/20 bg-amber-500/[0.05] text-amber-100/70',
                 )}
-                title={allowed ? option.label : `${option.label} - disponibile con licenza PRO${plan === 'BASIC' ? ' (upgrade)' : ''}`}
+                title={allowed ? option.label : `${option.label} · ${t('dock.proOnly')}`}
               >
                 <span className="w-5 text-center text-[14px] leading-none" aria-hidden="true">{LAYOUT_EMOJI[option.id]}</span>
                 {allowed ? <Icon size={15} className="shrink-0" /> : <LockKeyhole size={15} className="shrink-0 text-amber-300" />}
@@ -452,7 +458,7 @@ function CompactTopBar({
               <span className="inline-flex items-center gap-1.5 text-[11px] font-black uppercase tracking-wider text-white/80">
                 <span className="text-[14px]" aria-hidden="true">🔊</span>
                 <Volume2 size={14} className="text-spatial-cyan" />
-                Master
+                {t('header.master')}
               </span>
               <span className="text-[11px] font-extrabold font-mono tabular-nums text-white/60">{volume}%</span>
             </div>
@@ -612,7 +618,7 @@ export default function TopBar({ layout, onLayoutChange }: TopBarProps) {
                 <span className="hidden sm:inline">{t('header.settings')}</span>
               </button>
 
-              <div className="flex shrink-0 items-center gap-0.5" role="group" aria-label="Progetto">
+              <div className="flex shrink-0 items-center gap-0.5" role="group" aria-label={t('topbar.project')}>
                 <button
                   type="button"
                   onClick={handleSave}
@@ -636,7 +642,7 @@ export default function TopBar({ layout, onLayoutChange }: TopBarProps) {
               <MasterControl onOpenAudio={() => setAudioOpen(true)} />
               <SkinSwitcher />
 
-              <div className="flex shrink-0 items-center gap-0.5" role="group" aria-label="Tasti finestra">
+              <div className="flex shrink-0 items-center gap-0.5" role="group" aria-label={t('topbar.window')}>
                 <button
                   type="button"
                   onClick={handleWindowMinimize}

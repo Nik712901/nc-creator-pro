@@ -8,6 +8,7 @@ import VocalDirectPanel from '@/components/pro/VocalDirectPanel';
 import PianoSynthBar from '@/components/pro/PianoSynthBar';
 import { FullBrowser } from '@/components/pro/BrowserContent';
 import { useSettings } from '@/context/SettingsContext';
+import { useLanguage } from '@/context/LanguageContext';
 import { useLicense } from '@/licensing/LicenseContext';
 import { cn } from '@/utils/cn';
 import type { DJEngine } from '@/engine/DJEngine';
@@ -168,6 +169,7 @@ export default function SmartphoneHardwareView({
 }: SmartphoneHardwareViewProps) {
   const { hasFeature } = useLicense();
   const { openSettings } = useSettings();
+  const { t } = useLanguage();
   const folderInputRef = useRef<HTMLInputElement | null>(null);
   const [tab, setTab] = useState<SmartphoneTab>({ kind: 'deck', deckKey: deckKeys.includes('A') ? 'A' : deckKeys[0] });
   const [aiOpen, setAiOpen] = useState(false);
@@ -185,7 +187,7 @@ export default function SmartphoneHardwareView({
       <button
         type="button"
         onClick={() => setAiOpen((open) => !open)}
-        className="shrink-0 inline-flex items-center justify-center gap-1.5 min-h-[48px] rounded-xl border border-fuchsia-400/40 bg-fuchsia-500/10 text-fuchsia-100 text-[10px] font-black uppercase tracking-wider active:scale-95 transition-all"
+        className="shrink-0 inline-flex items-center justify-center gap-1.5 min-h-10 rounded-xl border border-fuchsia-400/40 bg-fuchsia-500/10 text-fuchsia-100 text-[10px] font-black uppercase tracking-wider active:scale-95 transition-all"
         aria-expanded={aiOpen}
       >
         <Bot size={13} />
@@ -196,7 +198,7 @@ export default function SmartphoneHardwareView({
           <div className="flex items-center gap-1.5">
             <Sparkles size={12} className="text-fuchsia-300 shrink-0" />
             <span className="flex-1 min-w-0 truncate text-[10px] font-extrabold text-white/80">
-              AI Live · consiglio armonico in corso
+              {t('hardware.aiLive')}
             </span>
           </div>
           <button
@@ -205,7 +207,7 @@ export default function SmartphoneHardwareView({
             className="inline-flex items-center justify-center gap-1.5 min-h-[48px] rounded-xl border border-spatial-cyan/45 bg-spatial-cyan/10 text-spatial-cyan text-[10px] font-black uppercase tracking-wider active:scale-95 transition-all"
           >
             <Wand2 size={13} />
-            AI AUTO-MIX
+            {t('hardware.aiAutoMix')}
           </button>
         </div>
       )}
@@ -243,7 +245,7 @@ export default function SmartphoneHardwareView({
     return (
       <div className="flex flex-col gap-2 min-h-0">
         <div className="flex items-center justify-between shrink-0">
-          <span className="text-[11px] font-black uppercase tracking-widest text-white/70">🎚️ MIXER &amp; STEMS</span>
+          <span className="text-[11px] font-black uppercase tracking-widest text-white/70">🎚️ {t('hardware.mixer')}</span>
           <span className="text-[9px] font-mono text-white/35">{deckKeys.length} CH</span>
         </div>
 
@@ -317,7 +319,7 @@ export default function SmartphoneHardwareView({
                   )}
                   style={targetDeck === deckKey ? { background: deckAccent(deckKey) } : undefined}
                   aria-pressed={targetDeck === deckKey}
-                  aria-label={`Cambio EQ su Deck ${deckKey}`}
+                  aria-label={`${t('hardware.eqDeck')} ${deckKey}`}
                 >
                   {deckKey}
                 </button>
@@ -368,7 +370,7 @@ export default function SmartphoneHardwareView({
             />
           ) : (
             <div className="h-full min-h-0 flex items-center justify-center rounded-xl border border-white/10 bg-black/45 p-4 text-center">
-              <span className="text-[10px] font-black uppercase tracking-widest text-white/45">STEMS &amp; EQ 10 · PRO</span>
+              <span className="text-[10px] font-black uppercase tracking-widest text-white/45">{t('hardware.eqPro')}</span>
             </div>
           )}
         </div>
@@ -384,7 +386,7 @@ export default function SmartphoneHardwareView({
           <PianoSynthBar className="h-[62px] w-full shrink-0" />
         ) : (
           <div className="shrink-0 h-[62px] rounded-xl border border-white/12 bg-black/45 flex items-center justify-center">
-            <span className="text-[10px] font-black uppercase tracking-widest text-white/45">PIANO &amp; SYNTH · PRO</span>
+            <span className="text-[10px] font-black uppercase tracking-widest text-white/45">{t('hardware.pianoPro')}</span>
           </div>
         )}
         <VocalDirectPanel musicalKey={vocalKey} bpm={vocalBpm} className="flex-1 min-h-0" />
@@ -401,7 +403,7 @@ export default function SmartphoneHardwareView({
           className="shrink-0 inline-flex items-center justify-center gap-1 min-h-[48px] rounded-xl border border-spatial-cyan/40 bg-spatial-cyan/10 px-3 text-[10px] font-black uppercase tracking-wider text-spatial-cyan active:scale-95 transition-all"
         >
           <ListMusic size={13} />
-          VIDEO / KARAOKE
+          {t('hardware.videoKaraoke')}
         </button>
         <button
           type="button"
@@ -409,7 +411,7 @@ export default function SmartphoneHardwareView({
           className="shrink-0 inline-flex items-center justify-center gap-1 min-h-[48px] rounded-xl border border-white/15 bg-white/5 px-3 text-[10px] font-black uppercase tracking-wider text-white/70 active:scale-95 transition-all"
         >
           <SettingsIcon size={13} />
-          IMPOSTAZIONI
+          {t('header.settings')}
         </button>
         <button
           type="button"
@@ -417,7 +419,7 @@ export default function SmartphoneHardwareView({
           className="shrink-0 inline-flex items-center justify-center gap-1 min-h-[48px] rounded-xl border border-emerald-400/35 bg-emerald-500/10 px-3 text-[10px] font-black uppercase tracking-wider text-emerald-200 active:scale-95 transition-all"
         >
           <FolderOpen size={13} />
-          AGGIUNGI TRACCIA
+          {t('deck.addTrack')}
         </button>
       </div>
       <div className="flex-1 min-h-0 overflow-hidden rounded-xl border border-white/10 bg-black/45">
@@ -454,9 +456,9 @@ export default function SmartphoneHardwareView({
   const tabs: Array<{ id: string; label: string; emoji: string }> = [
     { id: 'deck-a', label: 'DECK A', emoji: '💿' },
     { id: 'deck-b', label: 'DECK B', emoji: '💿' },
-    { id: 'mixer', label: 'MIXER & STEMS', emoji: '🎚️' },
-    { id: 'piano', label: 'PIANO & VOCI', emoji: '🎹' },
-    { id: 'library', label: 'BRANI & VIDEO', emoji: '📁' },
+    { id: 'mixer', label: t('hardware.mixer'), emoji: '🎚️' },
+    { id: 'piano', label: t('hardware.piano'), emoji: '🎹' },
+    { id: 'library', label: t('hardware.library'), emoji: '📁' },
   ];
 
   const activeTabId =
@@ -478,9 +480,9 @@ export default function SmartphoneHardwareView({
       )}
       data-smartphone-hardware-view
     >
-      {/* TOP: barre compatte waveform DECK A / DECK B + azioni rapide */}
-      <div className="shrink-0 px-2 pt-2 pb-1.5 border-b border-white/10 bg-black/25">
-        <div className="grid gap-2" style={{ gridTemplateColumns: deckKeys.length > 2 ? '1fr 1fr' : '1fr' }}>
+      {/* TOP: barre waveform compatte DECK A / DECK B (azioni in MENU ▾) */}
+      <div className="shrink-0 px-2 pt-1.5 pb-1.5 border-b border-white/10 bg-black/25">
+        <div className={cn('grid gap-2', deckKeys.length > 2 ? 'grid-cols-2' : 'grid-cols-1 landscape:grid-cols-2')}>
           {deckKeys.slice(0, 2).map((deckKey) => (
             <div key={deckKey} className="rounded-lg border border-white/10 bg-black/45 px-1 py-1">
               <WaveformRow
@@ -495,28 +497,10 @@ export default function SmartphoneHardwareView({
                 loopOut={states[deckKey].loopOut}
                 isLooping={states[deckKey].isLooping}
                 onStateChange={onDeckChange}
-                className="h-10"
+                className="h-9"
               />
             </div>
           ))}
-        </div>
-        <div className="mt-1.5 flex items-center gap-2 shrink-0">
-          <button
-            type="button"
-            onClick={() => folderInputRef.current?.click()}
-            className="inline-flex flex-1 items-center justify-center gap-1.5 min-h-[48px] rounded-xl border border-emerald-400/35 bg-emerald-500/10 px-2 text-[10px] font-black uppercase tracking-wider text-emerald-200 active:scale-95 transition-all"
-          >
-            <FolderOpen size={13} />
-            AGGIUNGI TRACCIA
-          </button>
-          <button
-            type="button"
-            onClick={() => openSettings()}
-            className="inline-flex flex-1 items-center justify-center gap-1.5 min-h-[48px] rounded-xl border border-spatial-cyan/45 bg-spatial-cyan/10 px-2 text-[10px] font-black uppercase tracking-wider text-spatial-cyan active:scale-95 transition-all"
-          >
-            <SettingsIcon size={13} />
-            IMPOSTAZIONI
-          </button>
         </div>
       </div>
 
@@ -525,7 +509,7 @@ export default function SmartphoneHardwareView({
 
       {/* BOTTOM: tab bar a 5 schede larghe */}
       <div className="shrink-0 border-t border-white/10 bg-black/35 px-2 pt-2 pb-2">
-        <div className="grid grid-cols-5 gap-1.5" role="tablist" aria-label="Hardware View">
+        <div className="grid grid-cols-5 gap-1.5" role="tablist" aria-label={t('hardware.view')}>
           {tabs.map((item) => {
             const isActive = activeTabId === item.id;
             return (

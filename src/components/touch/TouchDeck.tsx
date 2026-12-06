@@ -154,10 +154,10 @@ export default function TouchDeck({
         </span>
         <div className="flex-1 min-w-0">
           <p className="text-base font-bold text-white/90 truncate leading-tight">
-            {track?.title ?? 'Nessuna traccia'}
+            {track?.title ?? t('deck.noTrackFull')}
           </p>
           <p className="text-[11px] text-white/40 truncate leading-tight">
-            {loading ? 'Decodifica in corso…' : state.isPlaying ? 'In riproduzione' : 'Pronto'}
+            {loading ? t('deck.loading') : state.isPlaying ? t('deck.playing') : t('deck.ready')}
           </p>
         </div>
         <div className="flex items-center gap-2 shrink-0 whitespace-nowrap">
@@ -169,10 +169,10 @@ export default function TouchDeck({
             type="button"
             onClick={() => fileInputRef.current?.click()}
             className="shrink-0 whitespace-nowrap inline-flex items-center gap-1 min-h-10 px-2.5 rounded-lg border border-white/15 bg-white/5 text-[10px] font-bold uppercase text-white/70 hover:text-white hover:bg-white/10 active:scale-95 transition-all"
-            aria-label={`Carica traccia su Deck ${deckKey}`}
+            aria-label={`${t('deck.loadTrackAria')} ${deckKey}`}
           >
             <Upload size={13} />
-            CARICA
+            {t('deck.load')}
           </button>
           <input
             ref={fileInputRef}
@@ -207,7 +207,7 @@ export default function TouchDeck({
           ))}
         </div>
         <div className="flex items-center gap-1.5 shrink-0">
-          <span className="text-[9px] font-bold uppercase tracking-widest text-white/35">Pitch Bend</span>
+          <span className="text-[9px] font-bold uppercase tracking-widest text-white/35">{t('deck.pitchBend')}</span>
           <button
             type="button"
             onPointerDown={handleBend(-0.06)}
@@ -257,7 +257,7 @@ export default function TouchDeck({
           onCenterDoubleClick={handleStop}
         />
         <div className="flex flex-col items-center gap-2 shrink-0">
-          <span className="text-[9px] font-bold uppercase tracking-widest text-white/35">Volume</span>
+          <span className="text-[9px] font-bold uppercase tracking-widest text-white/35">{t('deck.volume')}</span>
           <MechanicalFader
             value={state.volume}
             min={0}
@@ -314,7 +314,7 @@ export default function TouchDeck({
             type="button"
             onClick={() => onPhraseSync?.(deckKey)}
             aria-label="Phrase Sync"
-            title="PHRASE SYNC: allinea BPM e fase frase (8 bar)"
+            title={t('deck.phraseSyncTitle')}
             className={cn(
               'min-h-9 rounded-xl border flex items-center justify-center gap-1.5 text-[9px] font-black uppercase tracking-wider transition-all active:scale-95',
               'text-fuchsia-100 border-fuchsia-400/35 bg-fuchsia-500/10',
@@ -338,10 +338,10 @@ export default function TouchDeck({
               : 'text-white/55 border-white/12 bg-white/5',
           )}
           aria-pressed={state.monitor}
-          aria-label="Monitor cuffia pre-fader"
+          aria-label={t('deck.monitorAria')}
         >
           <Headphones size={17} />
-          🎧 MONITOR {state.monitor ? 'ON' : ''}
+          🎧 {t('deck.monitor')} {state.monitor ? 'ON' : ''}
         </button>
         <button
           type="button"
@@ -367,9 +367,9 @@ export default function TouchDeck({
         )}
         aria-pressed={!!state.preTrig}
         aria-label="Pre-Trig"
-        title="PRE-TRIG: quantizza avvio PLAY/STEMS al prossimo beat 1"
+        title={t('deck.preTrigTitle')}
       >
-        PRE-TRIG {state.preTrig ? 'ON' : 'OFF'}
+        {t('deck.preTrig')} {state.preTrig ? 'ON' : 'OFF'}
       </button>
 
       {compact ? (
@@ -380,7 +380,7 @@ export default function TouchDeck({
             className="min-h-10 w-full rounded-xl border border-spatial-cyan/35 bg-spatial-cyan/10 text-[11px] font-black uppercase tracking-wider text-spatial-cyan active:scale-95 transition-all inline-flex items-center justify-center gap-2"
             aria-expanded={padsOpen}
           >
-            🎯 CUES / LOOP {padsOpen ? '▲' : '▼'}
+            🎯 {t('deck.cuesLoop')} {padsOpen ? '▲' : '▼'}
           </button>
           {padsOpen && (
             <>

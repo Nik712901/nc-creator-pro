@@ -106,16 +106,17 @@ function CoversStrip({
   targetDeck: DeckKey;
   onLoadTrack: (deckKey: DeckKey, track: LibraryTrack) => void;
 }) {
+  const { t } = useLanguage();
   return (
     <div className="hidden lg:flex w-[118px] shrink-0 flex-col gap-1 min-h-0">
       <span className="flex items-center gap-1 text-[10px] font-black uppercase tracking-widest text-white/45 shrink-0">
         <Album size={11} className="text-spatial-cyan" />
-        Copertine
+        {t('dock.covers')}
       </span>
       <div className="flex-1 min-h-0 overflow-y-auto grid grid-cols-2 gap-1 content-start pr-0.5">
         {library.length === 0 ? (
           <div className="col-span-2 rounded-md border border-dashed border-white/15 bg-black/30 p-2 text-center text-[9px] font-extrabold text-white/30 leading-tight">
-            Carica brani per vedere le copertine
+            {t('dock.loadCovers')}
           </div>
         ) : (
           library.slice(0, 10).map((track, index) => (
@@ -125,8 +126,8 @@ function CoversStrip({
               onClick={() => onLoadTrack(targetDeck, track)}
               className="group relative aspect-square rounded-md border border-white/15 overflow-hidden active:scale-95 transition-all"
               style={{ background: COVER_GRADIENTS[index % COVER_GRADIENTS.length] }}
-              title={`Carica ${track.title} su Deck ${targetDeck}`}
-              aria-label={`Carica ${track.title} su Deck ${targetDeck}`}
+              title={`${t('dock.load')} ${track.title} ${t('dock.onDeck')} ${targetDeck}`}
+              aria-label={`${t('dock.load')} ${track.title} ${t('dock.onDeck')} ${targetDeck}`}
             >
               <span className="absolute inset-0 flex items-center justify-center text-[9px] font-black uppercase text-black/70">
                 {track.title.slice(0, 2).toUpperCase()}
@@ -192,7 +193,7 @@ export default function ConsoleDock({
   return (
     <div className={cn('deck-slot flex flex-col gap-1 p-1.5 min-h-0 overflow-hidden', className)}>
       {/* Dock a schede grandi: ogni scheda è un bersaglio touch ampio. */}
-      <div className="grid grid-cols-5 gap-1 shrink-0" role="tablist" aria-label="Dock console">
+      <div className="grid grid-cols-5 gap-1 shrink-0" role="tablist" aria-label={t('dock.title')}>
         {TABS.map((tab) => {
           const active = activeTab === tab.id;
           const label = t(`dock.${tab.id}`);
@@ -225,7 +226,7 @@ export default function ConsoleDock({
                   ? { background: `linear-gradient(160deg, ${tab.accent}, ${tab.accent}bb)` }
                   : undefined
               }
-              title={allowed ? label : `${label} · disponibile con licenza PRO`}
+              title={allowed ? label : `${label} · ${t('dock.proOnly')}`}
             >
               <span aria-hidden="true" className="text-[12px] leading-none shrink-0">
                 {allowed ? tab.emoji : <LockKeyhole size={11} className="text-amber-300" />}
@@ -267,7 +268,7 @@ export default function ConsoleDock({
             <div className="flex items-center gap-1 shrink-0 overflow-x-auto pr-0.5">
               <div className="flex items-center gap-1 shrink-0">
                 <span className="text-[10px] font-black uppercase tracking-widest text-white/45">
-                  Stems
+                  {t('dock.stems')}
                 </span>
                 <div className="flex items-center gap-0.5">
                   {deckKeys.map((deckKey) => (
@@ -344,7 +345,7 @@ export default function ConsoleDock({
                 {ai.advice}
               </span>
               <span className="shrink-0 text-[9px] font-mono text-white/35">
-                {library.length} brani · {favorites.length} preferiti
+                {library.length} {t('dock.tracks')} · {favorites.length} {t('dock.favorites')}
               </span>
             </div>
           </div>

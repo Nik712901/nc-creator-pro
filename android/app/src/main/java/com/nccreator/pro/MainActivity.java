@@ -15,5 +15,13 @@ public class MainActivity extends BridgeActivity {
         settings.setSupportZoom(true);
         settings.setBuiltInZoomControls(true);
         settings.setDisplayZoomControls(false);
+
+        // Touch reale su piatti, slider, hot cues e pianoforte: JavaScript e
+        // DOM Storage abilitati, nessun listener nativo che blocchi
+        // ontouchstart / ontouchmove (gli eventi restano alla WebView).
+        settings.setJavaScriptEnabled(true);
+        settings.setDomStorageEnabled(true);
+        settings.setDatabaseEnabled(true);
+        settings.setMediaPlaybackRequiresUserGesture(false);
     }
 }

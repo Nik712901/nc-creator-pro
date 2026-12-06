@@ -80,7 +80,7 @@ function TouchMixer({
       </div>
       <TouchCrossfader value={crossfader} onChange={onCrossfaderChange} />
       <div className="flex items-center justify-between gap-2">
-        <span className="text-[9px] font-bold uppercase tracking-widest text-white/45">Master</span>
+        <span className="text-[9px] font-bold uppercase tracking-widest text-white/45">{t('header.master')}</span>
         <MechanicalFader
           value={masterVolume}
           min={0}
@@ -230,6 +230,10 @@ export default function TouchConsole({
     activeDeck;
   const vocalKey = tracks[vocalDeck]?.key ?? '08A';
   const vocalBpm = bpmFor(vocalDeck);
+  const aiAdvice = t('touch.aiAdvice')
+    .replace('{vibe}', vibe.toUpperCase())
+    .replace('{from}', fromDeck)
+    .replace('{to}', toDeck);
 
   const { deviceClass } = useInterfaceMode();
   const isSmartphoneLayout = deviceClass === 'smartphone';
@@ -275,8 +279,8 @@ export default function TouchConsole({
         ) : (
           <FeatureLock
             feature="layout.studio"
-            title="Studio & Sequencer · PRO"
-            description="Sequencer, piano roll e loop live sono inclusi nei piani TRIAL e PRO."
+            title={t('touch.studioLockTitle')}
+            description={t('touch.studioLockDesc')}
           />
         )}
       </div>
@@ -305,8 +309,8 @@ export default function TouchConsole({
         ) : (
           <FeatureLock
             feature="vocals.oneTouch"
-            title="Vocali 1-Touch · PRO"
-            description="Vocali, harmonizer e coriste sono inclusi nei piani TRIAL e PRO."
+            title={t('touch.vocalLockTitle')}
+            description={t('touch.vocalLockDesc')}
           />
         )}
       </div>
@@ -465,7 +469,7 @@ export default function TouchConsole({
               progress: transitionProgress,
               onMixNow,
               onTakeOver,
-              advice: `Suggerimento AI: mantieni energia ${vibe.toUpperCase()} su ${fromDeck}→${toDeck}, mix in armonia.`,
+              advice: aiAdvice,
             }}
             className="shrink-0 mt-1 min-h-[228px] h-[clamp(220px,32vh,300px)]"
           />
@@ -473,7 +477,7 @@ export default function TouchConsole({
           <AiCopilotBar
             libraryCount={library.length}
             favoritesCount={favorites.length}
-            advice={`Suggerimento AI: mantieni energia ${vibe.toUpperCase()} su ${fromDeck}→${toDeck}, mix in armonia.`}
+            advice={aiAdvice}
             onLibrary={() => setStudioOpen(true)}
             onFavorites={() => setStudioOpen(true)}
             onFolder={() => folderInputRef.current?.click()}

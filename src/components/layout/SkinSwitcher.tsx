@@ -68,7 +68,12 @@ export default function SkinSwitcher() {
             key={option.id}
             type="button"
             tabIndex={open ? 0 : -1}
-            onClick={() => chooseOption(option.id, allowed, feature, option.label)}
+            onClick={(e) => {
+              // Il clic sul tema deve cambiare la skin prima che i listener
+              // globali (MENU ▾ / clic fuori) chiudano il menu su iPad/Android.
+              e.stopPropagation();
+              chooseOption(option.id, allowed, feature, option.label);
+            }}
             className={cn(
               'flex w-full min-w-0 items-center justify-between gap-2 rounded-xl border px-3 py-2.5 text-left transition-all duration-200',
               isActive
@@ -115,6 +120,7 @@ export default function SkinSwitcher() {
           onClick={() => setOpen(false)}
         >
           <div
+            data-theme-modal="true"
             className="flex max-h-[82vh] w-full max-w-md flex-col overflow-hidden rounded-2xl border-2 border-spatial-cyan/35 bg-[#0a0f1d] shadow-[0_30px_120px_rgba(0,0,0,0.9)]"
             onClick={(event) => event.stopPropagation()}
           >
@@ -163,6 +169,7 @@ export default function SkinSwitcher() {
 
       {!isMobileModal && (
         <div
+          data-theme-modal="true"
           className={cn(
             'absolute right-0 top-full mt-2 w-64 max-h-[75vh] overflow-y-auto overscroll-contain rounded-xl border-2 border-spatial-cyan/30 bg-[#0a0f1d] backdrop-blur-none p-3 z-[9999] space-y-2 origin-top-right transition-[opacity,transform] duration-150 shadow-2xl',
             open
