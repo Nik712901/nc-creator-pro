@@ -296,7 +296,7 @@ export default function SmartphoneHardwareView({
             </div>
           ))}
           <div className="flex items-center gap-2 rounded-xl border border-white/10 bg-black/45 px-2 py-1.5">
-            <span className="w-10 shrink-0 text-[9px] font-black uppercase tracking-widest text-white/45">MASTER</span>
+            <span className="w-10 shrink-0 text-[9px] font-black uppercase tracking-widest text-white/45">{t('header.master')}</span>
             <WideFader value={masterVolume} onChange={onMasterVolumeChange} accent="#00f3ff" />
             <span className="w-8 shrink-0 text-right text-xs font-mono font-extrabold text-spatial-cyan">{Math.round(masterVolume)}</span>
           </div>
@@ -304,7 +304,7 @@ export default function SmartphoneHardwareView({
 
         {/* Stems */}
         <div className="shrink-0 flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
-          <span className="shrink-0 text-[9px] font-black uppercase tracking-widest text-white/45">STEMS</span>
+          <span className="shrink-0 text-[9px] font-black uppercase tracking-widest text-white/45">{t('dock.stems')}</span>
           {deckKeys.map((deckKey) => (
             <div key={deckKey} className="flex items-center gap-1 shrink-0">
               {deckKeys.length > 1 && (
