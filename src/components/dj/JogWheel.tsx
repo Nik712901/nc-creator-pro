@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
+import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type TouchEvent as ReactTouchEvent } from 'react';
 import { cn } from '@/utils/cn';
 import type { JogMode } from '@/types';
 
@@ -115,23 +115,36 @@ export default function JogWheel({
             anim: 'jog-center-stop 1.1s ease-in-out infinite',
           };
 
-  const angleFromEvent = (e: ReactPointerEvent<HTMLDivElement>): number => {
-    const rect = e.currentTarget.getBoundingClientRect();
+  const angleFromClient = (el: HTMLElement, clientX: number, clientY: number): number => {
+    const rect = el.getBoundingClientRect();
     const cx = rect.left + rect.width / 2;
     const cy = rect.top + rect.height / 2;
-    return Math.atan2(e.clientY - cy, e.clientX - cx);
+    return Math.atan2(clientY - cy, clientX - cx);
   };
+
+  const angleFromEvent = (e: ReactPointerEvent<HTMLDivElement>): number =>
+    angleFromClient(e.currentTarget, e.clientX, e.clientY);
 
   const centerTapRef = useRef<{ pointerId: number; x: number; y: number } | null>(null);
 
-  const isCenterHit = (e: ReactPointerEvent<HTMLDivElement>) => {
-    const rect = e.currentTarget.getBoundingClientRect();
-    const dx = e.clientX - (rect.left + rect.width / 2);
-    const dy = e.clientY - (rect.top + rect.height / 2);
+  // Stato tocco nativo: evita l'evento doppio rispetto ai pointer events.
+  const touchDragRef = useRef<{ id: number; lastAngle: number } | null>(null);
+  const touchCenterRef = useRef<{ id: number; x: number; y: number } | null>(null);
+
+  const isCenterClient = (el: HTMLElement, clientX: number, clientY: number): boolean => {
+    const rect = el.getBoundingClientRect();
+    const dx = clientX - (rect.left + rect.width / 2);
+    const dy = clientY - (rect.top + rect.height / 2);
     return Math.sqrt(dx * dx + dy * dy) < rect.width * 0.23;
   };
 
+  const isCenterHit = (e: ReactPointerEvent<HTMLDivElement>) =>
+    isCenterClient(e.currentTarget, e.clientX, e.clientY);
+
   const handlePointerDown = (e: ReactPointerEvent<HTMLDivElement>) => {
+    // Il tocco è gestito dai touch events nativi: i pointer events del touch
+    // vengono ignorati per non applicare il movimento due volte.
+    if (e.pointerType === 'touch') return;
     // Un solo dito per piatto: l'altro dito resta libero per pinch/scroll.
     if (dragsRef.current.size > 0) return;
     if (isCenterHit(e)) {
@@ -201,6 +214,77 @@ export default function JogWheel({
     onScrubEnd?.();
   };
 
+  const applyTouchDelta = (el: HTMLElement, drag: { id: number; lastAngle: number }, touch: { clientX: number; clientY: number }) => {
+    const angle = angleFromClient(el, touch.clientX, touch.clientY);
+    const delta = normalizeAngle(angle - drag.lastAngle);
+    drag.lastAngle = angle;
+    setRotation((current) => current + (delta * 180) / Math.PI);
+    onJogMove?.(delta, mode);
+    if (onScrubMove) {
+      const deltaDeg = Math.abs((delta * 180) / Math.PI);
+      const multiplier = Math.min(MAX_MULTIPLIER, Math.max(MIN_MULTIPLIER, 1 + deltaDeg * 0.02));
+      onScrubMove(multiplier);
+    }
+  };
+
+  const handleTouchStart = (e: ReactTouchEvent<HTMLDivElement>) => {
+    if (e.touches.length !== 1 || e.changedTouches.length !== 1) return;
+    const touch = e.changedTouches[0];
+    const el = e.currentTarget;
+    e.preventDefault();
+    if (touchDragRef.current || dragsRef.current.size > 0) return;
+    if (isCenterClient(el, touch.clientX, touch.clientY)) {
+      touchCenterRef.current = { id: touch.identifier, x: touch.clientX, y: touch.clientY };
+      return;
+    }
+    touchDragRef.current = {
+      id: touch.identifier,
+      lastAngle: angleFromClient(el, touch.clientX, touch.clientY),
+    };
+    setActivePointers(1);
+    onJogStart?.(mode);
+    onScrubStart?.();
+  };
+
+  const handleTouchMove = (e: ReactTouchEvent<HTMLDivElement>) => {
+    const drag = touchDragRef.current;
+    if (!drag) return;
+    const touch = Array.from(e.touches).find((item) => item.identifier === drag.id);
+    if (!touch) return;
+    e.preventDefault();
+    applyTouchDelta(e.currentTarget, drag, touch);
+  };
+
+  const finishTouch = (e: ReactTouchEvent<HTMLDivElement>, allowClick: boolean) => {
+    const center = touchCenterRef.current;
+    if (center) {
+      const touch = Array.from(e.changedTouches).find((item) => item.identifier === center.id);
+      if (touch) {
+        touchCenterRef.current = null;
+        if (allowClick) {
+          const moved = Math.hypot(touch.clientX - center.x, touch.clientY - center.y);
+          if (moved < 10) fireCenterClick();
+        }
+      }
+    }
+    const drag = touchDragRef.current;
+    if (drag && Array.from(e.changedTouches).some((item) => item.identifier === drag.id)) {
+      touchDragRef.current = null;
+      setActivePointers(0);
+      onJogEnd?.(mode);
+      onScrubEnd?.();
+    }
+  };
+
+  const handleTouchEnd = (e: ReactTouchEvent<HTMLDivElement>) => {
+    e.preventDefault();
+    finishTouch(e, true);
+  };
+
+  const handleTouchCancel = (e: ReactTouchEvent<HTMLDivElement>) => {
+    finishTouch(e, false);
+  };
+
   useEffect(() => {
     const el = wheelRef.current;
     if (!el) return;
@@ -247,6 +331,10 @@ export default function JogWheel({
       onPointerUp={endPointer}
       onPointerCancel={endPointer}
       onLostPointerCapture={endPointer}
+      onTouchStart={handleTouchStart}
+      onTouchMove={handleTouchMove}
+      onTouchEnd={handleTouchEnd}
+      onTouchCancel={handleTouchCancel}
       aria-label={`Jog wheel ${mode === 'vinyl' ? 'VINYL' : 'CDJ'}`}
     >
       {/* Zigrinato esterno (bordo pitch bend) */}

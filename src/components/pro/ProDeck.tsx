@@ -10,6 +10,7 @@ import VideoPreview from '@/components/pro/VideoPreview';
 import { useJogZoom } from '@/context/JogZoomContext';
 import { useMediaQuery } from '@/hooks/useMediaQuery';
 import { useInterfaceMode } from '@/context/InterfaceModeContext';
+import { useLanguage } from '@/context/LanguageContext';
 import { cn } from '@/utils/cn';
 import type { DJEngine } from '@/engine/DJEngine';
 import type { DeckKey, DeckTrack, JogMode, ProDeckState } from '@/types';
@@ -86,6 +87,7 @@ export default function ProDeck({
   recordSeconds = 0,
   onToggleRecord,
 }: ProDeckProps) {
+  const { t } = useLanguage();
   const [position, setPosition] = useState(0);
   const tallDeck = useMediaQuery('(min-height: 1000px)');
   const shortDeck = useMediaQuery('(max-height: 620px)');
@@ -391,7 +393,7 @@ export default function ProDeck({
           title={`Aggiungi traccia al deck di NC CREATOR PRO`}
           aria-label={`Aggiungi traccia al deck di NC CREATOR PRO`}
         >
-          {consoleMode || sidePads ? '＋ TRACCIA' : 'AGGIUNGI TRACCIA'}
+          {consoleMode || sidePads ? t('deck.addTrackShort') : t('deck.addTrack')}
         </button>
         <input
           ref={fileInputRef}
@@ -430,7 +432,7 @@ export default function ProDeck({
             <div className="absolute inset-0 opacity-30" style={{ backgroundImage: 'repeating-linear-gradient(90deg, rgba(255,255,255,0.25) 0 1px, transparent 1px 4px)' }} />
             <div className="absolute inset-0 flex items-center px-1.5">
               <span className="text-[10px] font-extrabold text-white/90 truncate drop-shadow-[0_1px_2px_rgba(0,0,0,0.9)]">
-                {track?.title ?? (recording ? 'REGISTRAZIONE IN CORSO' : consoleMode ? '—' : 'NESSUNA')}
+                {track?.title ?? (recording ? t('deck.recording') : consoleMode ? '—' : t('deck.noTrack'))}
               </span>
             </div>
           </div>
@@ -538,7 +540,7 @@ export default function ProDeck({
                     aria-label="Cue"
                   >
                     <CircleDot size={20} />
-                    <span className="leading-none">CUE</span>
+                    <span className="leading-none">{t('deck.cue')}</span>
                   </button>
 
                   <button
@@ -555,7 +557,7 @@ export default function ProDeck({
                     aria-label={state.isPlaying ? 'Pause' : 'Play'}
                   >
                     {state.isPlaying ? <Pause size={24} /> : <Play size={24} />}
-                    <span className="leading-none">{state.isPlaying ? 'PAUSE' : 'PLAY'}</span>
+                    <span className="leading-none">{state.isPlaying ? t('deck.pause') : t('deck.play')}</span>
                   </button>
 
                                   <div className="flex flex-col gap-0.5 h-14 min-h-14">
@@ -567,7 +569,7 @@ export default function ProDeck({
                     title="SYNC: allinea BPM"
                   >
                     <Zap size={14} />
-                    <span className="leading-none">SYNC</span>
+                    <span className="leading-none">{t('deck.sync')}</span>
                   </button>
                   <button
                     type="button"
@@ -576,7 +578,7 @@ export default function ProDeck({
                     aria-label="Phrase Sync"
                     title="PHRASE SYNC: allinea BPM e fase frase (8 bar) tra i deck"
                   >
-                    <span className="leading-none">PHRASE SYNC</span>
+                    <span className="leading-none">{t('deck.phraseSync')}</span>
                   </button>
                 </div>
                 </div>
@@ -654,7 +656,7 @@ export default function ProDeck({
                 aria-label="Cue"
               >
                 <CircleDot size={compact ? 18 : 20} />
-                <span className="leading-none">CUE</span>
+                <span className="leading-none">{t('deck.cue')}</span>
               </button>
 
               <button
@@ -671,7 +673,7 @@ export default function ProDeck({
                 aria-label={state.isPlaying ? 'Pause' : 'Play'}
               >
                 {state.isPlaying ? <Pause size={compact ? 20 : 24} /> : <Play size={compact ? 20 : 24} />}
-                <span className="leading-none">{state.isPlaying ? 'PAUSE' : 'PLAY'}</span>
+                <span className="leading-none">{state.isPlaying ? t('deck.pause') : t('deck.play')}</span>
               </button>
 
                             <div className={cn('flex flex-col gap-0.5', compact ? 'h-12 min-h-12' : tallDeck ? 'h-14 min-h-14' : shortDeck ? 'h-11 min-h-11' : 'h-12 min-h-12')}>
@@ -683,7 +685,7 @@ export default function ProDeck({
                   title="SYNC: allinea BPM"
                 >
                   <Zap size={compact ? 14 : 16} />
-                  <span className="leading-none">SYNC</span>
+                  <span className="leading-none">{t('deck.sync')}</span>
                 </button>
                 <button
                   type="button"
@@ -692,7 +694,7 @@ export default function ProDeck({
                   aria-label="Phrase Sync"
                   title="PHRASE SYNC: allinea BPM e fase frase (8 bar) tra i deck"
                 >
-                  <span className="leading-none">PHRASE SYNC</span>
+                  <span className="leading-none">{t('deck.phraseSync')}</span>
                 </button>
               </div>
             </div>
@@ -774,7 +776,7 @@ export default function ProDeck({
         <div className="flex items-center justify-between gap-2 px-0.5 text-[10px] font-extrabold font-mono text-white/30 leading-none min-w-0">
           <span className="flex items-center gap-1 shrink-0 whitespace-nowrap">
             <Repeat size={11} className={state.isLooping ? 'text-amber-400' : undefined} />
-            {state.isLooping ? 'LOOP ACTIVE' : 'LOOP OFF'}
+            {state.isLooping ? t('deck.loopActive') : t('deck.loopOff')}
           </span>
           <span className="flex items-center gap-1.5 min-w-0">
             <span className="truncate" style={{ color: accent }}>{bpm.toFixed(2)} BPM</span>

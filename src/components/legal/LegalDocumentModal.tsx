@@ -84,9 +84,16 @@ export default function LegalDocumentModal({ open, kind, onClose }: LegalDocumen
 interface DocumentTabsProps {
   active: 'privacy' | 'eula';
   onChange: (kind: 'privacy' | 'eula') => void;
+  privacyLabel?: string;
+  eulaLabel?: string;
 }
 
-export function DocumentTabs({ active, onChange }: DocumentTabsProps) {
+export function DocumentTabs({
+  active,
+  onChange,
+  privacyLabel = '🛡️ Privacy GDPR',
+  eulaLabel = '⚖️ EULA & Diritti d’Autore',
+}: DocumentTabsProps) {
   return (
     <div className="grid grid-cols-2 gap-1 rounded-xl border border-white/10 bg-black/35 p-1" role="tablist">
       <button
@@ -101,7 +108,7 @@ export function DocumentTabs({ active, onChange }: DocumentTabsProps) {
             : 'text-white/45 hover:bg-white/5 hover:text-white/80',
         )}
       >
-        🛡️ Privacy GDPR
+        {privacyLabel}
       </button>
       <button
         type="button"
@@ -115,7 +122,7 @@ export function DocumentTabs({ active, onChange }: DocumentTabsProps) {
             : 'text-white/45 hover:bg-white/5 hover:text-white/80',
         )}
       >
-        ⚖️ EULA & Diritti d’Autore
+        {eulaLabel}
       </button>
     </div>
   );

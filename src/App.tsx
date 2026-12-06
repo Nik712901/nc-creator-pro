@@ -57,6 +57,7 @@ export default function App() {
                             </Shell>
                             <SettingsPanel />
                             <GuideCoach />
+                            <ConsentGate />
                           </SettingsProvider>
                         </LanguageProvider>
                       </TextScaleProvider>
@@ -69,7 +70,6 @@ export default function App() {
         </DJThemeProvider>
         <LicenseCenter />
         <TrialExpiredGate />
-        <ConsentGate />
       </LicenseProvider>
     </ConsentProvider>
   );

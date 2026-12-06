@@ -17,12 +17,23 @@ const DEVICE_STORAGE_KEY = 'nc-creator-pro:device-class';
 
 /**
  * Breakpoint canonici del rilevamento dispositivo:
- * - Smartphone: larghezza < 768px
- * - Tablet: larghezza 768px – 1180px
- * - Desktop: larghezza > 1180px
+ * - Smartphone: lato corto < 600px oppure larghezza < 768px
+ * - Tablet: larghezza 768px – 1180px / tablet Android e iPadOS
+ * - Desktop: larghezza > 1180px senza touch-first
  */
 export const PHONE_MAX_WIDTH = 768;
 export const TABLET_MAX_WIDTH = 1180;
+/** Sotto questa soglia (lato corto) il dispositivo è sempre uno smartphone. */
+export const PHONE_MAX_SHORT_SIDE = 600;
+
+/** Rileva Android/iPadOS: su queste piattaforme l'interfaccia Touch è obbligatoria. */
+export function isAndroidOrIPadPlatform(): boolean {
+  if (typeof navigator === 'undefined') return false;
+  const ua = navigator.userAgent || '';
+  const iPadLike =
+    navigator.platform === 'MacIntel' && (navigator.maxTouchPoints ?? 0) > 1;
+  return /android/i.test(ua) || /iPad|iPhone|iPod/i.test(ua) || iPadLike;
+}
 
 interface InterfaceModeContextValue {
   /** Preferenza scelta dall'utente (auto | touch | desktop). */
@@ -48,19 +59,33 @@ function detectDeviceClass(): DeviceClass {
   // Lettura sincrona delle dimensioni reali: evita un primo render "desktop"
   // su schermi touch/compatti e il conseguente salto di layout.
   const height = window.innerHeight;
+  const shortSide = Math.min(width, height);
+  const ua = typeof navigator !== 'undefined' ? navigator.userAgent || '' : '';
   const coarse = window.matchMedia('(pointer: coarse)').matches;
   const noHover = window.matchMedia('(hover: none)').matches;
   const touchPoints = typeof navigator !== 'undefined' && (navigator.maxTouchPoints ?? 0) > 1;
-  const isIPadLike = typeof navigator !== 'undefined' && navigator.platform === 'MacIntel' && (navigator.maxTouchPoints ?? 0) > 1;
-  const touchCapable = coarse || noHover || touchPoints;
-  const compact = width <= 1023 || (height <= 560 && touchCapable);
-  const touchFirst = (coarse && noHover) || compact || touchPoints || isIPadLike;
+  const isIPadLike =
+    (typeof navigator !== 'undefined' &&
+      navigator.platform === 'MacIntel' &&
+      (navigator.maxTouchPoints ?? 0) > 1) ||
+    /iPad/i.test(ua);
+  const isIOS = isIPadLike || /iPhone|iPod/i.test(ua);
+  const isAndroid = /android/i.test(ua);
+  const isAndroidTablet = isAndroid && !/mobile/i.test(ua);
+  const touchFirst = (coarse && noHover) || isIOS || isAndroid || touchPoints;
 
-  if (isIPadLike) return 'tablet';
+  // iPad e tablet Android: sempre tablet (anche in landscape oltre i 1180px).
+  if (isIPadLike || isAndroidTablet) return 'tablet';
+  if (isAndroid || isIOS) {
+    if (shortSide < PHONE_MAX_SHORT_SIDE) return 'smartphone';
+    return 'tablet';
+  }
+  // Telefono in orizzontale (S9 / A02): lato corto ridotto => smartphone.
+  if (touchFirst && shortSide < PHONE_MAX_SHORT_SIDE) return 'smartphone';
   if (width > 0 && width < PHONE_MAX_WIDTH) return 'smartphone';
   if (width >= PHONE_MAX_WIDTH && width <= TABLET_MAX_WIDTH) {
     // Tablet in landscape/portrait: layout touch-first proporzionato al tocco.
-    return 'tablet';
+    return touchFirst ? 'tablet' : 'desktop';
   }
   if (width > TABLET_MAX_WIDTH) return 'desktop';
   // Schermi estremamente compatti: considera smartphone.
@@ -127,8 +152,22 @@ export function InterfaceModeProvider({ children }: { children: ReactNode }) {
 
   const deviceClass: DeviceClass = manualDevice ?? detectedDevice;
 
+  // Android e iPadOS usano sempre l'interfaccia touch quando il dispositivo
+  // rilevato è smartphone/tablet. L'override manuale "Desktop" resta possibile.
+  const platformForcesTouch = isAndroidOrIPadPlatform();
+
   const resolved: ResolvedInterface =
-    preference === 'auto' ? (deviceClass === 'desktop' ? 'desktop' : 'touch') : preference;
+    preference === 'auto'
+      ? deviceClass === 'desktop'
+        ? 'desktop'
+        : 'touch'
+      : preference === 'touch'
+        ? 'touch'
+        : deviceClass === 'desktop'
+          ? 'desktop'
+          : platformForcesTouch
+            ? 'touch'
+            : 'desktop';
 
   const setPreference = useCallback((value: InterfacePreference) => {
     setPreferenceState(value);

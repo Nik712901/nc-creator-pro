@@ -345,13 +345,13 @@ function CompactTopBar({
         label={
           <>
             <span className="text-[13px] leading-none" aria-hidden="true">🎛️</span>
-            <span className="hidden xs:inline">VISTA:</span>
+            <span className="hidden xs:inline">{t('topbar.view')}:</span>
             <CurrentIcon size={13} className="shrink-0 text-spatial-cyan" />
             <span className="max-w-[72px] truncate">{currentLayout.label}</span>
           </>
         }
       >
-        <div className="px-1 pb-1 text-[10px] font-black uppercase tracking-widest text-white/40">Vista console</div>
+        <div className="px-1 pb-1 text-[10px] font-black uppercase tracking-widest text-white/40">{t('topbar.consoleView')}</div>
         <div className="flex flex-col gap-1">
           {LAYOUT_OPTIONS.map((option) => {
             const Icon = LAYOUT_ICONS[option.icon] || Disc;
@@ -409,7 +409,7 @@ function CompactTopBar({
         label={
           <>
             <span className="text-[13px] leading-none" aria-hidden="true">☰</span>
-            <span>MENU</span>
+            <span>{t('topbar.menu')}</span>
           </>
         }
       >
@@ -422,7 +422,7 @@ function CompactTopBar({
           >
             <span className="w-5 text-center text-[14px]" aria-hidden="true">⚙️</span>
             <Settings size={15} className="shrink-0 text-spatial-cyan" />
-            <span>Impostazioni</span>
+            <span>{t('header.settings')}</span>
           </button>
 
           <button
@@ -433,7 +433,7 @@ function CompactTopBar({
           >
             <span className="w-5 text-center text-[14px]" aria-hidden="true">💾</span>
             <Save size={15} className="shrink-0" />
-            <span>Salva</span>
+            <span>{t('header.save')}</span>
           </button>
 
           <button
@@ -444,7 +444,7 @@ function CompactTopBar({
           >
             <span className="w-5 text-center text-[14px]" aria-hidden="true">📂</span>
             <FolderOpen size={15} className="shrink-0" />
-            <span>Apri</span>
+            <span>{t('header.open')}</span>
           </button>
 
           <div className="rounded-lg border border-white/10 bg-white/5 px-3 py-2">
@@ -482,7 +482,7 @@ function CompactTopBar({
             <div className="mb-2 flex items-center gap-1.5 text-[11px] font-black uppercase tracking-wider text-white/80">
               <span className="text-[14px]" aria-hidden="true">🎨</span>
               <Palette size={14} className="text-spatial-cyan" />
-              Tema / Skin
+              {t('topbar.theme')}
             </div>
             <div className="min-w-0">
               <SkinSwitcher />

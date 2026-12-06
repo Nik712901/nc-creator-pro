@@ -111,76 +111,86 @@ export default function VideoCommandPanel({
         </button>
       </div>
 
-      {/* RIGA 2: KEY / SPEED / MUTE VOCAL / HARMONIZER / CUE 1..4 */}
-      <div className="mt-1.5 grid grid-cols-12 gap-1.5">
-        <button type="button" onClick={() => onKeyShift(deckKey, -1)} className={cn(btn, 'border-white/15 bg-white/5 text-white/80 hover:bg-white/10')} aria-label="Key meno">
-          <span>- KEY</span>
-        </button>
-        <button type="button" onClick={() => onKeyShift(deckKey, 1)} className={cn(btn, 'border-spatial-cyan/40 bg-spatial-cyan/10 text-spatial-cyan hover:bg-spatial-cyan/20')} aria-label="Key più">
-          <span>KEY +</span>
-        </button>
-        <button type="button" onClick={() => onSpeedChange(deckKey, 'down')} className={cn(btn, 'border-white/15 bg-white/5 text-white/80 hover:bg-white/10')} aria-label="Speed meno">
-          <span>- SPEED</span>
-        </button>
-        <button type="button" onClick={() => onSpeedChange(deckKey, 'up')} className={cn(btn, 'border-spatial-cyan/40 bg-spatial-cyan/10 text-spatial-cyan hover:bg-spatial-cyan/20')} aria-label="Speed più">
-          <span>SPEED +</span>
-        </button>
-        <button
-          type="button"
-          onClick={() => onVocalMute(deckKey)}
-          className={cn(btn, vocalMuted ? 'border-rose-400/60 bg-rose-500/20 text-rose-300' : 'border-white/15 bg-white/5 text-white/80 hover:bg-white/10')}
-          aria-pressed={vocalMuted}
-          aria-label="Mute Vocal"
-        >
-          <Mic size={12} />
-          <span>MUTE VOCAL</span>
-        </button>
-        <button
-          type="button"
-          onClick={() => onHarmonizerChange(deckKey, !harmonizer)}
-          className={cn(btn, harmonizer ? 'border-spatial-cyan/60 bg-spatial-cyan/15 text-spatial-cyan' : 'border-white/15 bg-white/5 text-white/80 hover:bg-white/10')}
-          aria-pressed={harmonizer}
-          aria-label="Harmonizer"
-        >
-          <Sparkles size={12} />
-          <span>HARMONIZER</span>
-        </button>
+      {/* RIGA 2: gruppi KEY/SPEED + MUTE VOCAL/HARMONIZER + CUE 1..4.
+          Su telefono i gruppi si dispongono in 2 colonne: MUTE VOCAL e
+          HARMONIZER restano affiancati in una griglia 2 colonne senza overlap. */}
+      <div className="mt-1.5 grid grid-cols-2 gap-1.5 lg:grid-cols-12">
+        <div className="grid grid-cols-2 gap-1.5 lg:col-span-4">
+          <button type="button" onClick={() => onKeyShift(deckKey, -1)} className={cn(btn, 'border-white/15 bg-white/5 text-white/80 hover:bg-white/10')} aria-label="Key meno">
+            <span>- KEY</span>
+          </button>
+          <button type="button" onClick={() => onKeyShift(deckKey, 1)} className={cn(btn, 'border-spatial-cyan/40 bg-spatial-cyan/10 text-spatial-cyan hover:bg-spatial-cyan/20')} aria-label="Key più">
+            <span>KEY +</span>
+          </button>
+          <button type="button" onClick={() => onSpeedChange(deckKey, 'down')} className={cn(btn, 'border-white/15 bg-white/5 text-white/80 hover:bg-white/10')} aria-label="Speed meno">
+            <span>- SPEED</span>
+          </button>
+          <button type="button" onClick={() => onSpeedChange(deckKey, 'up')} className={cn(btn, 'border-spatial-cyan/40 bg-spatial-cyan/10 text-spatial-cyan hover:bg-spatial-cyan/20')} aria-label="Speed più">
+            <span>SPEED +</span>
+          </button>
+        </div>
+
+        <div className="grid grid-cols-2 gap-1.5 lg:col-span-2">
+          <button
+            type="button"
+            onClick={() => onVocalMute(deckKey)}
+            className={cn(btn, vocalMuted ? 'border-rose-400/60 bg-rose-500/20 text-rose-300' : 'border-white/15 bg-white/5 text-white/80 hover:bg-white/10')}
+            aria-pressed={vocalMuted}
+            aria-label="Mute Vocal"
+          >
+            <Mic size={12} />
+            <span>MUTE VOCAL</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => onHarmonizerChange(deckKey, !harmonizer)}
+            className={cn(btn, harmonizer ? 'border-spatial-cyan/60 bg-spatial-cyan/15 text-spatial-cyan' : 'border-white/15 bg-white/5 text-white/80 hover:bg-white/10')}
+            aria-pressed={harmonizer}
+            aria-label="Harmonizer"
+          >
+            <Sparkles size={12} />
+            <span>HARMONIZER</span>
+          </button>
+        </div>
 
         {/* 4 Hot Cue CUE 1..4 con numeri centrati */}
-        {CUE_COLORS.map((color, i) => (
-          <button
-            key={i}
-            type="button"
-            onClick={() => (onCuePad ? onCuePad(deckKey, i) : onCommand(deckKey, 'cue'))}
-            className="h-9 rounded-md border flex flex-col items-center justify-center leading-none transition-all active:scale-95"
-            style={{
-              borderColor: `${color}88`,
-              background: `linear-gradient(160deg, ${color}22, rgba(0,0,0,0.45))`,
-              color,
-              boxShadow: `inset 0 0 0 1px ${color}22`,
-            }}
-            aria-label={`Cue ${i + 1}`}
-            title={`CUE ${i + 1}`}
-          >
-            <span className="text-[8px] font-bold uppercase tracking-wider opacity-80">CUE</span>
-            <span className="text-sm font-black leading-none">{i + 1}</span>
-          </button>
-        ))}
+        <div className="grid grid-cols-4 gap-1.5 lg:col-span-4">
+          {CUE_COLORS.map((color, i) => (
+            <button
+              key={i}
+              type="button"
+              onClick={() => (onCuePad ? onCuePad(deckKey, i) : onCommand(deckKey, 'cue'))}
+              className="h-9 rounded-md border flex flex-col items-center justify-center leading-none transition-all active:scale-95"
+              style={{
+                borderColor: `${color}88`,
+                background: `linear-gradient(160deg, ${color}22, rgba(0,0,0,0.45))`,
+                color,
+                boxShadow: `inset 0 0 0 1px ${color}22`,
+              }}
+              aria-label={`Cue ${i + 1}`}
+              title={`CUE ${i + 1}`}
+            >
+              <span className="text-[8px] font-bold uppercase tracking-wider opacity-80">CUE</span>
+              <span className="text-sm font-black leading-none">{i + 1}</span>
+            </button>
+          ))}
+        </div>
 
-        {/* CUE / SYNC utili compatti per completare la plancia */}
-        <button
-          type="button"
-          onClick={() => onCommand(deckKey, 'cue')}
-          className={cn(btn, isCue ? 'border-amber-400/60 bg-amber-500/20 text-amber-300' : 'border-white/15 bg-white/5 text-white/80 hover:bg-white/10')}
-          aria-label="Cue"
-          aria-pressed={isCue}
-        >
-          <CircleDot size={12} />
-          <span>CUE</span>
-        </button>
-        <button type="button" onClick={() => onCommand(deckKey, 'sync')} className={cn(btn, 'border-spatial-cyan/40 bg-spatial-cyan/10 text-spatial-cyan hover:bg-spatial-cyan/20')} aria-label="Sync">
-          <span>SYNC</span>
-        </button>
+        <div className="grid grid-cols-2 gap-1.5 lg:col-span-2">
+          <button
+            type="button"
+            onClick={() => onCommand(deckKey, 'cue')}
+            className={cn(btn, isCue ? 'border-amber-400/60 bg-amber-500/20 text-amber-300' : 'border-white/15 bg-white/5 text-white/80 hover:bg-white/10')}
+            aria-label="Cue"
+            aria-pressed={isCue}
+          >
+            <CircleDot size={12} />
+            <span>CUE</span>
+          </button>
+          <button type="button" onClick={() => onCommand(deckKey, 'sync')} className={cn(btn, 'border-spatial-cyan/40 bg-spatial-cyan/10 text-spatial-cyan hover:bg-spatial-cyan/20')} aria-label="Sync">
+            <span>SYNC</span>
+          </button>
+        </div>
       </div>
     </div>
   );

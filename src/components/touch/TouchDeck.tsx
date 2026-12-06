@@ -5,6 +5,7 @@ import PitchSlider from '@/components/dj/PitchSlider';
 import MechanicalFader from '@/components/common/MechanicalFader';
 import LoopBar from '@/components/pro/LoopBar';
 import PadGrid from '@/components/pro/PadGrid';
+import { useLanguage } from '@/context/LanguageContext';
 import { cn } from '@/utils/cn';
 import type { DJEngine } from '@/engine/DJEngine';
 import type { DeckKey, DeckTrack, JogMode, ProDeckState } from '@/types';
@@ -40,6 +41,7 @@ export default function TouchDeck({
   onLoadFile,
   className,
 }: TouchDeckProps) {
+  const { t } = useLanguage();
   const fileInputRef = useRef<HTMLInputElement>(null);
   const bendRef = useRef(0);
   const [padsOpen, setPadsOpen] = useState(false);
@@ -281,7 +283,7 @@ export default function TouchDeck({
           )}
         >
           <CircleDot size={20} />
-          CUE
+          {t('deck.cue')}
         </button>
         <button
           type="button"
@@ -296,7 +298,7 @@ export default function TouchDeck({
           aria-label={state.isPlaying ? 'Pause' : 'Play'}
         >
           {state.isPlaying ? <Pause size={26} /> : <Play size={26} />}
-          {state.isPlaying ? 'PAUSA' : 'PLAY'}
+          {state.isPlaying ? t('deck.pause') : t('deck.play')}
         </button>
         <div className="flex flex-col gap-1">
           <button
@@ -306,7 +308,7 @@ export default function TouchDeck({
             className={cn(bigButton, 'text-cyan-100 border-cyan-400/35 bg-cyan-500/10')}
           >
             <Zap size={20} />
-            SYNC
+            {t('deck.sync')}
           </button>
           <button
             type="button"
@@ -318,7 +320,7 @@ export default function TouchDeck({
               'text-fuchsia-100 border-fuchsia-400/35 bg-fuchsia-500/10',
             )}
           >
-            PHRASE SYNC
+            {t('deck.phraseSync')}
           </button>
         </div>
       </div>
@@ -349,7 +351,7 @@ export default function TouchDeck({
             compact ? 'min-h-9 text-[9px]' : 'min-h-12 text-[11px]',
           )}
         >
-          LOOP OFF
+          {t('deck.loopOff')}
         </button>
       </div>
 

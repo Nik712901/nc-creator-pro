@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
+import { useCallback, useEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type TouchEvent as ReactTouchEvent } from 'react';
 import { cn } from '@/utils/cn';
 
 interface MechanicalFaderProps {
@@ -30,6 +30,7 @@ export default function MechanicalFader({
 }: MechanicalFaderProps) {
   const trackRef = useRef<HTMLDivElement>(null);
   const pointerRef = useRef<number | null>(null);
+  const touchActiveRef = useRef(false);
   const [active, setActive] = useState(false);
   const hideTimerRef = useRef<number | null>(null);
   const valueRef = useRef(value);
@@ -78,6 +79,7 @@ export default function MechanicalFader({
   }, [max, min, onChange, showBadge]);
 
   const handlePointerDown = (e: ReactPointerEvent<HTMLDivElement>) => {
+    if (e.pointerType === 'touch') return;
     if (pointerRef.current !== null) return;
     pointerRef.current = e.pointerId;
     e.currentTarget.setPointerCapture(e.pointerId);
@@ -99,6 +101,28 @@ export default function MechanicalFader({
     showBadge();
   };
 
+  const handleTouchStart = (e: ReactTouchEvent<HTMLDivElement>) => {
+    e.preventDefault();
+    touchActiveRef.current = true;
+    setActive(true);
+    const touch = e.changedTouches[0];
+    if (touch) applyFromClientY(touch.clientY);
+  };
+
+  const handleTouchMove = (e: ReactTouchEvent<HTMLDivElement>) => {
+    if (!touchActiveRef.current) return;
+    e.preventDefault();
+    const touch = e.changedTouches[0];
+    if (touch) applyFromClientY(touch.clientY);
+  };
+
+  const handleTouchEnd = (e: ReactTouchEvent<HTMLDivElement>) => {
+    if (!touchActiveRef.current) return;
+    e.preventDefault();
+    touchActiveRef.current = false;
+    showBadge();
+  };
+
   const fillPercent = max > min ? ((clamp(value, min, max) - min) / (max - min)) * 100 : 0;
   const display = format ? format(value) : `${Math.round(value)}`;
 
@@ -114,6 +138,10 @@ export default function MechanicalFader({
       onPointerUp={handlePointerUp}
       onPointerCancel={handlePointerUp}
       onLostPointerCapture={handlePointerUp}
+      onTouchStart={handleTouchStart}
+      onTouchMove={handleTouchMove}
+      onTouchEnd={handleTouchEnd}
+      onTouchCancel={handleTouchEnd}
       role="slider"
       aria-label={label}
       aria-valuemin={min}

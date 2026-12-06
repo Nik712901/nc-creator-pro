@@ -362,10 +362,13 @@ export default function PianoSynthBar({ className }: PianoSynthBarProps) {
                 <button
                   key={k.midi}
                   type="button"
-                  onPointerDown={(e) => { e.preventDefault(); noteOn(k.midi); }}
-                  onPointerUp={(e) => { e.preventDefault(); noteOff(k.midi); }}
+                  onPointerDown={(e) => { if (e.pointerType === 'touch') return; e.preventDefault(); noteOn(k.midi); }}
+                  onPointerUp={(e) => { if (e.pointerType === 'touch') return; e.preventDefault(); noteOff(k.midi); }}
                   onPointerCancel={() => noteOff(k.midi)}
-                  onPointerLeave={(e) => { if (e.buttons === 1) noteOff(k.midi); }}
+                  onPointerLeave={(e) => { if (e.pointerType === 'touch') return; if (e.buttons === 1) noteOff(k.midi); }}
+                  onTouchStart={(e) => { e.preventDefault(); noteOn(k.midi); }}
+                  onTouchEnd={(e) => { e.preventDefault(); noteOff(k.midi); }}
+                  onTouchCancel={() => noteOff(k.midi)}
                   className={cn(
                     'flex-1 h-full w-full border-x border-b border-gray-400/80 rounded-b-[3px] relative transition-colors bg-white',
                     active ? 'bg-cyan-200 shadow-[inset_0_0_12px_rgba(34,211,238,0.9)]' : 'bg-white hover:bg-gray-200',
@@ -385,10 +388,13 @@ export default function PianoSynthBar({ className }: PianoSynthBarProps) {
               <button
                 key={k.midi}
                 type="button"
-                onPointerDown={(e) => { e.preventDefault(); e.stopPropagation(); noteOn(k.midi); }}
-                onPointerUp={(e) => { e.preventDefault(); e.stopPropagation(); noteOff(k.midi); }}
+                onPointerDown={(e) => { if (e.pointerType === 'touch') return; e.preventDefault(); e.stopPropagation(); noteOn(k.midi); }}
+                onPointerUp={(e) => { if (e.pointerType === 'touch') return; e.preventDefault(); e.stopPropagation(); noteOff(k.midi); }}
                 onPointerCancel={() => noteOff(k.midi)}
-                onPointerLeave={(e) => { if (e.buttons === 1) noteOff(k.midi); }}
+                onPointerLeave={(e) => { if (e.pointerType === 'touch') return; if (e.buttons === 1) noteOff(k.midi); }}
+                onTouchStart={(e) => { e.preventDefault(); e.stopPropagation(); noteOn(k.midi); }}
+                onTouchEnd={(e) => { e.preventDefault(); e.stopPropagation(); noteOff(k.midi); }}
+                onTouchCancel={() => noteOff(k.midi)}
                 className={cn(
                   'absolute top-0 z-20 h-[60%] w-[calc(100%/14*0.6)] -translate-x-1/2 rounded-b-[3px] border border-black/80 shadow-[0_2px_4px_rgba(0,0,0,0.7)] transition-colors',
                   active ? 'bg-cyan-400 shadow-[0_0_10px_rgba(34,211,238,0.95)]' : 'bg-zinc-950 hover:bg-zinc-800',

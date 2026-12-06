@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
+import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type TouchEvent as ReactTouchEvent } from 'react';
 import { MonitorPlay, SlidersHorizontal, Wand2 } from 'lucide-react';
 import ChannelStrip from './ChannelStrip';
 import MechanicalFader from '@/components/common/MechanicalFader';
@@ -8,6 +8,7 @@ import SpecialFxPanel from './SpecialFxPanel';
 import VideoCrossfader from '@/components/mixer/VideoCrossfader';
 import { SamplerEngine, type SamplerId } from '@/engine/Sampler';
 import { useMediaQuery } from '@/hooks/useMediaQuery';
+import { useLanguage } from '@/context/LanguageContext';
 import { cn } from '@/utils/cn';
 import type { DJEngine } from '@/engine/DJEngine';
 import type { DeckKey, ProDeckState, VideoTransition } from '@/types';
@@ -80,8 +81,10 @@ export default function ProMixer({
   slim = false,
   className,
 }: ProMixerProps) {
+  const { t } = useLanguage();
   const crossRef = useRef<HTMLDivElement>(null);
   const crossPointerRef = useRef<number | null>(null);
+  const crossTouchRef = useRef(false);
   const [crossActive, setCrossActive] = useState(false);
   const crossHideRef = useRef<number | null>(null);
   const crossValueRef = useRef(crossfader);
@@ -239,6 +242,7 @@ export default function ProMixer({
   }, [onCrossfaderChange]);
 
   const handleCrossPointerDown = (e: ReactPointerEvent<HTMLDivElement>) => {
+    if (e.pointerType === 'touch') return;
     if (crossPointerRef.current !== null) return;
     crossPointerRef.current = e.pointerId;
     e.currentTarget.setPointerCapture(e.pointerId);
@@ -257,6 +261,28 @@ export default function ProMixer({
     if (e.currentTarget.hasPointerCapture(e.pointerId)) {
       e.currentTarget.releasePointerCapture(e.pointerId);
     }
+    showCrossBadge();
+  };
+
+  const handleCrossTouchStart = (e: ReactTouchEvent<HTMLDivElement>) => {
+    e.preventDefault();
+    crossTouchRef.current = true;
+    setCrossActive(true);
+    const touch = e.changedTouches[0];
+    if (touch) applyCrossFromClientX(touch.clientX);
+  };
+
+  const handleCrossTouchMove = (e: ReactTouchEvent<HTMLDivElement>) => {
+    if (!crossTouchRef.current) return;
+    e.preventDefault();
+    const touch = e.changedTouches[0];
+    if (touch) applyCrossFromClientX(touch.clientX);
+  };
+
+  const handleCrossTouchEnd = (e: ReactTouchEvent<HTMLDivElement>) => {
+    if (!crossTouchRef.current) return;
+    e.preventDefault();
+    crossTouchRef.current = false;
     showCrossBadge();
   };
 
@@ -447,6 +473,10 @@ export default function ProMixer({
               onPointerUp={handleCrossPointerUp}
               onPointerCancel={handleCrossPointerUp}
               onLostPointerCapture={handleCrossPointerUp}
+              onTouchStart={handleCrossTouchStart}
+              onTouchMove={handleCrossTouchMove}
+              onTouchEnd={handleCrossTouchEnd}
+              onTouchCancel={handleCrossTouchEnd}
               role="slider"
               aria-label="Crossfader"
               aria-valuemin={-1}
@@ -464,7 +494,7 @@ export default function ProMixer({
               </div>
               {crossActive && (
                 <div className="pointer-events-none absolute left-1/2 -translate-x-1/2 -top-6 z-20 px-1.5 py-0.5 rounded bg-black/90 border border-spatial-cyan/50 text-[9px] font-mono font-extrabold text-spatial-cyan whitespace-nowrap">
-                  {crossfader === 0 ? 'CENTER' : crossfader < 0 ? `A ${Math.round(Math.abs(crossfader) * 100)}%` : `B ${Math.round(crossfader * 100)}%`}
+                  {crossfader === 0 ? t('mixer.center') : crossfader < 0 ? `A ${Math.round(Math.abs(crossfader) * 100)}%` : `B ${Math.round(crossfader * 100)}%`}
                 </div>
               )}
             </div>
@@ -472,17 +502,17 @@ export default function ProMixer({
           </div>
           <div className="flex items-center justify-between mt-0.5">
             <span className="text-[9px] font-extrabold font-mono text-white/30">
-              {crossfader === 0 ? 'CENTER' : crossfader < 0 ? `A ${Math.round(Math.abs(crossfader) * 100)}%` : `B ${Math.round(crossfader * 100)}%`}
+              {crossfader === 0 ? t('mixer.center') : crossfader < 0 ? `A ${Math.round(Math.abs(crossfader) * 100)}%` : `B ${Math.round(crossfader * 100)}%`}
             </span>
             {onAutoMix && (
               <button
                 type="button"
                 onClick={onAutoMix}
                 className="flex items-center gap-1 px-1.5 py-0.5 rounded text-[9px] font-extrabold uppercase tracking-wider text-spatial-cyan border border-spatial-cyan/40 bg-spatial-cyan/10 hover:bg-spatial-cyan/20 active:scale-95 transition-all"
-                aria-label="AI Auto Mix"
+                aria-label={t('mixer.autoMix')}
               >
                 <Wand2 size={10} />
-                AI AUTO-MIX
+                {t('mixer.autoMix')}
               </button>
             )}
           </div>
@@ -611,7 +641,7 @@ export default function ProMixer({
       {/* Crossfader */}
       <div className="pt-1 border-t border-white/10 shrink-0">
         <div className="flex items-center gap-1.5 mb-1.5">
-          <span className="text-[9px] font-black uppercase tracking-wider text-white/40 shrink-0 mr-1">CROSSFADER FX</span>
+          <span className="text-[9px] font-black uppercase tracking-wider text-white/40 shrink-0 mr-1">{t('mixer.crossfaderFx')}</span>
           {(['off','filter','echo','riser','brake'] as const).map((mode) => {
             const active = crossfaderFx === mode;
             const label = mode === 'off' ? 'OFF' : mode === 'echo' ? 'ECHO OUT' : mode.toUpperCase();
@@ -645,6 +675,10 @@ export default function ProMixer({
             onPointerUp={handleCrossPointerUp}
             onPointerCancel={handleCrossPointerUp}
             onLostPointerCapture={handleCrossPointerUp}
+            onTouchStart={handleCrossTouchStart}
+            onTouchMove={handleCrossTouchMove}
+            onTouchEnd={handleCrossTouchEnd}
+            onTouchCancel={handleCrossTouchEnd}
             role="slider"
             aria-label="Crossfader"
             aria-valuemin={-1}
@@ -662,7 +696,7 @@ export default function ProMixer({
             </div>
             {crossActive && (
               <div className="pointer-events-none absolute left-1/2 -translate-x-1/2 -top-6 z-20 px-1.5 py-0.5 rounded bg-black/90 border border-spatial-cyan/50 text-xs font-mono font-extrabold text-spatial-cyan whitespace-nowrap">
-                {crossfader === 0 ? 'CENTER' : crossfader < 0 ? `A ${Math.round(Math.abs(crossfader) * 100)}%` : `B ${Math.round(crossfader * 100)}%`}
+                {crossfader === 0 ? t('mixer.center') : crossfader < 0 ? `A ${Math.round(Math.abs(crossfader) * 100)}%` : `B ${Math.round(crossfader * 100)}%`}
               </div>
             )}
           </div>
@@ -670,17 +704,17 @@ export default function ProMixer({
         </div>
         <div className="flex items-center justify-between mt-0.5">
           <span className="text-xs font-extrabold font-mono text-white/30">
-            {crossfader === 0 ? 'CENTER' : crossfader < 0 ? `A ${Math.round(Math.abs(crossfader) * 100)}%` : `B ${Math.round(crossfader * 100)}%`}
+            {crossfader === 0 ? t('mixer.center') : crossfader < 0 ? `A ${Math.round(Math.abs(crossfader) * 100)}%` : `B ${Math.round(crossfader * 100)}%`}
           </span>
           {onAutoMix && (
             <button
               type="button"
               onClick={onAutoMix}
               className="flex items-center gap-1 px-1.5 py-0.5 rounded text-xs font-extrabold uppercase tracking-wider text-spatial-cyan border border-spatial-cyan/40 bg-spatial-cyan/10 hover:bg-spatial-cyan/20 active:scale-95 transition-all"
-              aria-label="AI Auto Mix"
+              aria-label={t('mixer.autoMix')}
             >
               <Wand2 size={12} />
-              AI AUTO-MIX
+              {t('mixer.autoMix')}
             </button>
           )}
         </div>
@@ -695,7 +729,7 @@ export default function ProMixer({
           <div className="flex items-center justify-between mb-1">
             <span className="flex items-center gap-1 text-xs font-extrabold uppercase tracking-wider text-white/50">
               <MonitorPlay size={12} className="text-spatial-cyan" />
-              Master Video Out
+              {t('mixer.videoOut')}
             </span>
             <button
               type="button"
@@ -715,7 +749,7 @@ export default function ProMixer({
             }}
           >
             <div className="absolute inset-0 flex items-center justify-center">
-              <span className="text-xs font-extrabold uppercase tracking-[0.25em] text-white/50">MASTER VIDEO OUT</span>
+              <span className="text-xs font-extrabold uppercase tracking-[0.25em] text-white/50">{t('mixer.videoOut')}</span>
             </div>
             <div
               className="absolute inset-0 pointer-events-none"
@@ -725,9 +759,9 @@ export default function ProMixer({
 
           <div className="mt-1.5">
             <div className="flex items-center justify-between mb-1">
-              <span className="text-xs text-white/50 font-extrabold uppercase tracking-wider">Crossfader Video</span>
+              <span className="text-xs text-white/50 font-extrabold uppercase tracking-wider">{t('mixer.videoCrossfader')}</span>
               <span className="text-xs font-extrabold font-mono text-white/40">
-                {videoCrossfader === 0 ? 'CENTER' : videoCrossfader < 0 ? 'L' : 'R'}
+                {videoCrossfader === 0 ? t('mixer.center') : videoCrossfader < 0 ? 'L' : 'R'}
               </span>
             </div>
             <VideoCrossfader value={videoCrossfader} onChange={onVideoCrossfaderChange ?? (() => undefined)} />

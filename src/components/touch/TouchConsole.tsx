@@ -15,6 +15,7 @@ import { useLicense } from '@/licensing/LicenseContext';
 import { FeatureLock } from '@/components/licensing/ProFeatureGate';
 import { useMediaQuery } from '@/hooks/useMediaQuery';
 import { useInterfaceMode } from '@/context/InterfaceModeContext';
+import { useLanguage } from '@/context/LanguageContext';
 import { cn } from '@/utils/cn';
 import type { DJEngine } from '@/engine/DJEngine';
 import type {
@@ -45,10 +46,11 @@ function TouchMixer({
   onMasterVolumeChange,
   className,
 }: TouchMixerProps) {
+  const { t } = useLanguage();
   return (
     <div className={cn('deck-slot p-2 flex flex-col gap-2 min-w-0 min-h-0', className)}>
       <div className="flex items-center justify-between gap-1">
-        <span className="text-[10px] font-black uppercase tracking-widest text-white/60">🎚️ MIXER</span>
+        <span className="text-[10px] font-black uppercase tracking-widest text-white/60">🎚️ {t('touch.mixer')}</span>
         <span className="shrink-0 text-[9px] font-mono text-white/35">2 CH</span>
       </div>
       <div className="flex items-center gap-1">
@@ -166,6 +168,7 @@ export default function TouchConsole({
   className,
 }: TouchConsoleProps) {
   const { hasFeature } = useLicense();
+  const { t } = useLanguage();
   const [studioOpen, setStudioOpen] = useState(false);
   const [vocalOpen, setVocalOpen] = useState(false);
   const [aiOpen, setAiOpen] = useState(() => typeof window !== 'undefined' && window.innerWidth >= 768);
@@ -235,16 +238,16 @@ export default function TouchConsole({
     <div className="flex flex-col gap-2 h-full min-h-0 p-2">
       <div className="flex items-center justify-between gap-2 shrink-0">
         <span className="min-w-0 truncate text-[11px] font-black uppercase tracking-widest text-white/70">
-          🎛️ Controllo &amp; Suono + Studio
+          🎛️ {t('touch.controls')}
         </span>
         <button
           type="button"
           onClick={() => setStudioOpen(false)}
           className="shrink-0 inline-flex items-center gap-1 min-h-8 px-2 rounded-lg border border-white/15 bg-white/5 text-[9px] font-black uppercase tracking-wider text-white/60 active:scale-95"
-          aria-label="Chiudi pannello destro"
+          aria-label={t('touch.close')}
         >
           <X size={12} />
-          NASCONDI
+          {t('touch.hide')}
         </button>
       </div>
       <div className="flex-1 min-h-0">
@@ -284,16 +287,16 @@ export default function TouchConsole({
     <div className="flex flex-col gap-2 h-full min-h-0 p-2">
       <div className="flex items-center justify-between gap-2 shrink-0">
         <span className="min-w-0 truncate text-[11px] font-black uppercase tracking-widest text-white/70">
-          🎤 Vocali 1-Touch
+          🎤 {t('touch.vocals')}
         </span>
         <button
           type="button"
           onClick={() => setVocalOpen(false)}
           className="shrink-0 inline-flex items-center gap-1 min-h-8 px-2 rounded-lg border border-white/15 bg-white/5 text-[9px] font-black uppercase tracking-wider text-white/60 active:scale-95"
-          aria-label="Chiudi pannello vocali"
+          aria-label={t('touch.close')}
         >
           <ChevronLeft size={12} />
-          NASCONDI
+          {t('touch.hide')}
         </button>
       </div>
       <div className="flex-1 min-h-0">
@@ -365,7 +368,7 @@ export default function TouchConsole({
               AI DJ {aiDjEnabled ? 'ON' : 'OFF'} · {fromDeck} → {toDeck}
             </span>
             <span className="shrink-0 text-[9px] font-mono text-white/35">
-              {aiOpen ? 'CHIUDI' : 'APRI'}
+              {aiOpen ? t('touch.close') : t('touch.open')}
             </span>
             <ChevronDown
               size={14}
@@ -464,7 +467,7 @@ export default function TouchConsole({
               onTakeOver,
               advice: `Suggerimento AI: mantieni energia ${vibe.toUpperCase()} su ${fromDeck}→${toDeck}, mix in armonia.`,
             }}
-            className="shrink-0 mt-1"
+            className="shrink-0 mt-1 min-h-[228px] h-[clamp(220px,32vh,300px)]"
           />
         ) : (
           <AiCopilotBar
@@ -498,15 +501,15 @@ export default function TouchConsole({
           type="button"
           onClick={() => setVocalOpen(true)}
           className="fixed left-0 top-1/2 -translate-y-1/2 z-30 flex flex-col items-center justify-center gap-1 py-3 w-8 rounded-r-xl border border-l-0 border-white/15 bg-black/75 text-white/65 backdrop-blur-md active:scale-95 touch-manipulation"
-          aria-label="Apri pannello vocali"
-          title="Apri Vocali 1-Touch"
+          aria-label={t('touch.openVocals')}
+          title={t('touch.vocals')}
         >
           <ChevronRight size={14} />
           <span
             className="text-[8px] font-black uppercase tracking-widest whitespace-nowrap"
             style={{ writingMode: 'vertical-rl', transform: 'rotate(180deg)' }}
           >
-            APRI VOCALI
+            {t('touch.open')} {t('touch.vocals').toUpperCase()}
           </span>
         </button>
       )}
@@ -516,15 +519,15 @@ export default function TouchConsole({
           type="button"
           onClick={() => setStudioOpen(true)}
           className="fixed right-0 top-1/2 -translate-y-1/2 z-30 flex flex-col items-center justify-center gap-1 py-3 w-8 rounded-l-xl border border-r-0 border-white/15 bg-black/75 text-white/65 backdrop-blur-md active:scale-95 touch-manipulation"
-          aria-label="Apri Controllo & Suono e Studio"
-          title="Apri Controllo & Suono + Studio"
+          aria-label={t('touch.openPanels')}
+          title={t('touch.controls')}
         >
           <ChevronLeft size={14} />
           <span
             className="text-[8px] font-black uppercase tracking-widest whitespace-nowrap"
             style={{ writingMode: 'vertical-rl' }}
           >
-            APRI PANNELLI
+            {t('touch.open')} {t('touch.controls').toUpperCase()}
           </span>
         </button>
       )}
