@@ -7,6 +7,7 @@ import {
   useState,
   type ReactNode,
 } from 'react';
+import { Capacitor } from '@capacitor/core';
 
 export type InterfacePreference = 'auto' | 'touch' | 'desktop';
 export type DeviceClass = 'smartphone' | 'tablet' | 'desktop';
@@ -16,15 +17,26 @@ const STORAGE_KEY = 'nc-creator-pro:interface-mode';
 const DEVICE_STORAGE_KEY = 'nc-creator-pro:device-class';
 
 /**
- * Breakpoint canonici del rilevamento dispositivo:
- * - Smartphone: lato corto < 600px oppure larghezza < 768px
- * - Tablet: larghezza 768px – 1180px / tablet Android e iPadOS
- * - Desktop: larghezza > 1180px senza touch-first
+ * Rilevamento deterministico (djay Pro style):
+ * - Smartphone: lato corto < 600px (qualsiasi orientamento).
+ * - Tablet: Capacitor nativo, Android/iPadOS, oppure lato corto >= 600px
+ *   con larghezza <= 1280px (iPad, tablet Android, PC touch).
+ * - Desktop: larghezza > 1280px senza touch-first → STUDIO DESKTOP.
  */
-export const PHONE_MAX_WIDTH = 768;
-export const TABLET_MAX_WIDTH = 1180;
+export const PHONE_MAX_WIDTH = 600;
+export const TABLET_MAX_WIDTH = 1280;
 /** Sotto questa soglia (lato corto) il dispositivo è sempre uno smartphone. */
 export const PHONE_MAX_SHORT_SIDE = 600;
+/** Larghezza oltre la quale un dispositivo non-touch è Desktop. */
+export const DESKTOP_MIN_WIDTH = 1280;
+
+function isNativePlatform(): boolean {
+  try {
+    return Capacitor.isNativePlatform();
+  } catch {
+    return false;
+  }
+}
 
 /** Rileva Android/iPadOS: su queste piattaforme l'interfaccia Touch è obbligatoria. */
 export function isAndroidOrIPadPlatform(): boolean {
@@ -72,23 +84,19 @@ function detectDeviceClass(): DeviceClass {
   const isIOS = isIPadLike || /iPhone|iPod/i.test(ua);
   const isAndroid = /android/i.test(ua);
   const isAndroidTablet = isAndroid && !/mobile/i.test(ua);
-  const touchFirst = (coarse && noHover) || isIOS || isAndroid || touchPoints;
+  const touchFirst = coarse || noHover || isIOS || isAndroid || touchPoints;
 
-  // iPad e tablet Android: sempre tablet (anche in landscape oltre i 1180px).
-  if (isIPadLike || isAndroidTablet) return 'tablet';
-  if (isAndroid || isIOS) {
-    if (shortSide < PHONE_MAX_SHORT_SIDE) return 'smartphone';
-    return 'tablet';
-  }
-  // Telefono in orizzontale (S9 / A02): lato corto ridotto => smartphone.
-  if (touchFirst && shortSide < PHONE_MAX_SHORT_SIDE) return 'smartphone';
-  if (width > 0 && width < PHONE_MAX_WIDTH) return 'smartphone';
-  if (width >= PHONE_MAX_WIDTH && width <= TABLET_MAX_WIDTH) {
-    // Tablet in landscape/portrait: layout touch-first proporzionato al tocco.
-    return touchFirst ? 'tablet' : 'desktop';
-  }
-  if (width > TABLET_MAX_WIDTH) return 'desktop';
-  // Schermi estremamente compatti: considera smartphone.
+  // 1. Smartphone: il lato corto è sotto 600px (ritratto o orizzontale).
+  if (shortSide < PHONE_MAX_SHORT_SIDE) return 'smartphone';
+
+  // 2. Tablet: app nativa Capacitor, Android/iPadOS o touch-first <= 1280px.
+  if (isNativePlatform() || isAndroid || isIOS || isAndroidTablet) return 'tablet';
+  if (shortSide >= PHONE_MAX_SHORT_SIDE && width <= TABLET_MAX_WIDTH) return 'tablet';
+
+  // 3. Desktop: oltre 1280px senza touch-first.
+  if (width > TABLET_MAX_WIDTH) return touchFirst ? 'tablet' : 'desktop';
+
+  // Schermi estremamente compatti non classificati: smartphone se touch.
   return touchFirst ? 'smartphone' : 'desktop';
 }
 

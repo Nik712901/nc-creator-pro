@@ -11,11 +11,13 @@ import {
 } from 'lucide-react';
 import { useSettings, type SettingsTab } from '@/context/SettingsContext';
 import { useLanguage } from '@/context/LanguageContext';
+import { useInterfaceMode } from '@/context/InterfaceModeContext';
 import HardwareTab from './HardwareTab';
 import DisplayTab from './DisplayTab';
 import LanguageTab from './LanguageTab';
 import GuideTab from './GuideTab';
 import PrivacyTab from './PrivacyTab';
+import TouchSettingsPanel from './TouchSettingsPanel';
 import { cn } from '@/utils/cn';
 
 interface TabDefinition {
@@ -67,6 +69,7 @@ const TAB_DEFINITIONS: TabDefinition[] = [
 export default function SettingsPanel() {
   const { isOpen, activeTab, closeSettings, setActiveTab } = useSettings();
   const { t, language } = useLanguage();
+  const { resolved } = useInterfaceMode();
 
   useEffect(() => {
     if (!isOpen) return undefined;
@@ -78,6 +81,8 @@ export default function SettingsPanel() {
   }, [isOpen, closeSettings]);
 
   if (!isOpen) return null;
+
+  if (resolved === 'touch') return <TouchSettingsPanel />;
 
   const ActiveIcon = TAB_DEFINITIONS.find((tab) => tab.id === activeTab)?.icon ?? Settings;
 

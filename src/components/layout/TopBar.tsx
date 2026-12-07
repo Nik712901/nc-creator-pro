@@ -32,6 +32,8 @@ import { useLicense } from '@/licensing/LicenseContext';
 import type { Feature } from '@/licensing/config';
 import LayoutSelector from './LayoutSelector';
 import SkinSwitcher from './SkinSwitcher';
+import TouchTopBar from './TouchTopBar';
+import NCProMenu from './NCProMenu';
 import AudioModal from '@/components/settings/AudioModal';
 import LicenseBadge from '@/components/licensing/LicenseBadge';
 import { cn } from '@/utils/cn';
@@ -502,12 +504,13 @@ function CompactTopBar({
 
 export default function TopBar({ layout, onLayoutChange }: TopBarProps) {
   const [audioOpen, setAudioOpen] = useState(false);
+  const [menuOpen, setMenuOpen] = useState(false);
   const [projectNotice, setProjectNotice] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const project = useProject();
   const { t } = useLanguage();
   const { openSettings } = useSettings();
-  const { deviceClass } = useInterfaceMode();
+  const { deviceClass, resolved } = useInterfaceMode();
   const isNative = detectNativePlatform();
   const isAndroidLike = detectAndroidLike();
   const isIPadLike = typeof navigator !== 'undefined' && navigator.platform === 'MacIntel' && (navigator.maxTouchPoints ?? 0) > 1;
@@ -572,7 +575,13 @@ export default function TopBar({ layout, onLayoutChange }: TopBarProps) {
 
   return (
     <>
-      {isCompactTopBar ? (
+      {resolved === 'touch' ? (
+        <TouchTopBar
+          onOpenSettings={() => openSettings()}
+          onSave={handleSave}
+          onOpenProject={() => fileInputRef.current?.click()}
+        />
+      ) : isCompactTopBar ? (
         <CompactTopBar
           layout={layout}
           onLayoutChange={onLayoutChange}
@@ -602,6 +611,17 @@ export default function TopBar({ layout, onLayoutChange }: TopBarProps) {
             </div>
 
             <div className="flex min-w-0 shrink-0 items-center gap-1">
+              <button
+                type="button"
+                onClick={() => setMenuOpen(true)}
+                className="inline-flex min-h-7 shrink-0 items-center gap-1 rounded-lg border border-spatial-cyan/50 bg-spatial-cyan/10 px-2 text-[11px] font-black uppercase tracking-widest text-white shadow-[0_0_14px_rgba(0,243,255,0.18)] transition-all hover:border-spatial-cyan active:scale-95"
+                aria-haspopup="dialog"
+                aria-label={t('menu.title')}
+                data-testid="nc-pro-menu-trigger"
+              >
+                <span className="text-spatial-cyan" aria-hidden="true">◉</span>
+                NC PRO
+              </button>
               <LicenseBadge />
               <button
                 type="button"
@@ -694,6 +714,14 @@ export default function TopBar({ layout, onLayoutChange }: TopBarProps) {
       />
 
       <AudioModal open={audioOpen} onClose={() => setAudioOpen(false)} />
+
+      <NCProMenu
+        open={menuOpen}
+        onClose={() => setMenuOpen(false)}
+        onOpenSettings={() => openSettings()}
+        onSave={handleSave}
+        onOpenProject={() => fileInputRef.current?.click()}
+      />
     </>
   );
 }

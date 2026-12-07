@@ -1179,6 +1179,27 @@
     0 0 52px rgba(234, 255, 0, 0.38),
     inset 0 0 18px rgba(234, 255, 0, 0.35);
 }
+/* Touch reale: piatti, fader, crossfader e tasti piano non trascinano la pagina. */
+.touch-console .hw-jog,
+.touch-console .hw-fader,
+.touch-console .piano-keyboard-frame button,
+.touch-console [role="slider"],
+.touch-console canvas {
+  touch-action: none;
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+.piano-keyboard-frame button {
+  touch-action: none;
+}
+
+/* La barra TopBar a 3 elementi non deve mai generare scroll orizzontale. */
+[data-testid="touch-topbar"] {
+  overflow: hidden;
+}
+
 /* Anelli esterni dei piatti (jog wheel) */
 [data-theme="acid-rave"] .hw-jog {
   border-color: rgba(57, 255, 20, 0.9) !important;

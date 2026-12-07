@@ -18,10 +18,14 @@ import ConsoleDock, { type DockTab } from '@/components/pro/ConsoleDock';
 import { FullBrowser } from '@/components/pro/BrowserContent';
 import VocalPanel from '@/components/pro/VocalPanel';
 import TouchConsole from '@/components/touch/TouchConsole';
+import StarterView from '@/components/touch/StarterView';
+import ClassicProView from '@/components/touch/ClassicProView';
 import Modal from '@/components/common/Modal';
 import { useDJEngine } from '@/context/DJEngineContext';
 import { useProject } from '@/context/ProjectContext';
 import { useInterfaceMode } from '@/context/InterfaceModeContext';
+import { usePerformanceMode } from '@/context/PerformanceModeContext';
+import { setDeckTitles } from '@/utils/deckTitleStore';
 import { useMasterVolume } from '@/context/MasterVolumeContext';
 import { useBreakpoint } from '@/hooks/useMediaQuery';
 import { createLibraryTrack, suggestCompatibleTrack } from '@/utils/library';
@@ -99,7 +103,8 @@ export default function ProConsoleView({ layout, video = false, automix = false 
   const engine = useDJEngine();
   const project = useProject();
   const { isFullConsole } = useBreakpoint();
-  const { resolved } = useInterfaceMode();
+  const { resolved, deviceClass } = useInterfaceMode();
+  const { mode } = usePerformanceMode();
   const { volume: masterVolume, setVolume: setMasterVolume } = useMasterVolume();
   const is4Deck = layout === '4';
   const activeKeys = useMemo<DeckKey[]>(() => (is4Deck ? ALL_DECKS : ['A', 'B']), [is4Deck]);
@@ -157,6 +162,17 @@ export default function ProConsoleView({ layout, video = false, automix = false 
       engine.setFilter(deckKey, 0);
     });
   }, [engine]);
+
+  // Il TopBar touch mostra i titoli dei deck A/B senza conoscere lo stato
+  // interno di questa vista.
+  useEffect(() => {
+    setDeckTitles({
+      A: tracks.A?.title ?? null,
+      B: tracks.B?.title ?? null,
+      C: tracks.C?.title ?? null,
+      D: tracks.D?.title ?? null,
+    });
+  }, [tracks]);
 
   // La vista AUTOMIX apre la scheda AI AUTO-MIX della dock.
   useEffect(() => {
@@ -1054,6 +1070,51 @@ export default function ProConsoleView({ layout, video = false, automix = false 
   }
 
   if (resolved === 'touch') {
+    const showStarter =
+      mode === 'starter' ||
+      (deviceClass === 'smartphone' && mode !== 'four-deck' && mode !== 'automix');
+    const showClassic = mode === 'classic' || mode === 'sequencer' || mode === 'studio-desktop';
+
+    if (showStarter) {
+      return (
+        <>
+          <StarterView
+            engine={engine}
+            deckKeys={activeKeys}
+            states={deckStates}
+            tracks={tracks}
+            bpmFor={bpmFor}
+            onDeckChange={handleDeckChange}
+            onSync={handleSync}
+            crossfader={crossfader}
+            onCrossfaderChange={handleCrossfaderChange}
+          />
+          {overlays}
+        </>
+      );
+    }
+
+    if (showClassic) {
+      return (
+        <>
+          <ClassicProView
+            engine={engine}
+            deckKeys={activeKeys}
+            states={deckStates}
+            tracks={tracks}
+            bpmFor={bpmFor}
+            onDeckChange={handleDeckChange}
+            onSync={handleSync}
+            crossfader={crossfader}
+            onCrossfaderChange={handleCrossfaderChange}
+            masterVolume={masterVolume}
+            onMasterVolumeChange={handleMasterVolumeChange}
+          />
+          {overlays}
+        </>
+      );
+    }
+
     return (
       <>
         <TouchConsole
