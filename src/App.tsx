@@ -20,9 +20,24 @@ import ConsentGate from '@/components/legal/ConsentGate';
 import LicenseCenter from '@/components/licensing/LicenseCenter';
 import TrialExpiredGate from '@/components/licensing/TrialExpiredGate';
 import LayoutLicenseGuard from '@/components/licensing/LayoutLicenseGuard';
+import DetachedModuleView from '@/views/DetachedModuleView';
+import type { DetachedModuleId } from '@/utils/detachedWindows';
+
+const DETACHED_MODULES: DetachedModuleId[] = ['piano', 'vocals', 'fx', 'video', 'library'];
+
+function readDetachedModule(): DetachedModuleId | null {
+  if (typeof window === 'undefined') return null;
+  const value = new URLSearchParams(window.location.search).get('module');
+  return DETACHED_MODULES.includes(value as DetachedModuleId) ? (value as DetachedModuleId) : null;
+}
 
 function AppContent() {
   const { layout, setLayout, setMode } = usePerformanceMode();
+  const detachedModule = readDetachedModule();
+
+  if (detachedModule) {
+    return <DetachedModuleView moduleId={detachedModule} />;
+  }
 
   const renderView = () => {
     if (layout === 'studio') {
@@ -30,7 +45,6 @@ function AppContent() {
     }
     return (
       <ProConsoleView
-        layout={layout === '4-deck' ? '4' : '2'}
         video={layout === 'video'}
         automix={layout === 'automix'}
       />

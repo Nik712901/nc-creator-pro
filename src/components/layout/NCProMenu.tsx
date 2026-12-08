@@ -1,10 +1,22 @@
 import { useEffect } from 'react';
 import { createPortal } from 'react-dom';
-import { FolderOpen, Save, Settings, X, Palette, Crown, CheckCircle2 } from 'lucide-react';
+import {
+  FolderOpen,
+  Save,
+  Settings,
+  X,
+  Palette,
+  Crown,
+  CheckCircle2,
+  Maximize,
+  Minimize2,
+} from 'lucide-react';
 import { usePerformanceMode, type PerformanceMode } from '@/context/PerformanceModeContext';
 import { useLanguage } from '@/context/LanguageContext';
-import { isAndroidOrIPadPlatform } from '@/context/InterfaceModeContext';
+import { useInterfaceMode, isAndroidOrIPadPlatform } from '@/context/InterfaceModeContext';
 import { useLicense } from '@/licensing/LicenseContext';
+import { openDetachedModule, isElectronDesktop, type DetachedModuleId } from '@/utils/detachedWindows';
+import { requestQuickLoad } from '@/utils/quickLoadBus';
 import SkinSwitcher from './SkinSwitcher';
 import { cn } from '@/utils/cn';
 
@@ -16,19 +28,29 @@ interface NCProMenuProps {
   onOpenProject: () => void;
 }
 
-const MODES: Array<{ id: PerformanceMode; emoji: string; labelKey: string; hintKey: string }> = [
-  { id: 'starter', emoji: '⚡', labelKey: 'menu.starter', hintKey: 'menu.starterHint' },
+const STYLES: Array<{ id: PerformanceMode; emoji: string; labelKey: string; hintKey: string }> = [
+  { id: 'starter', emoji: '📱', labelKey: 'menu.starter', hintKey: 'menu.starterHint' },
   { id: 'classic', emoji: '🎛️', labelKey: 'menu.classic', hintKey: 'menu.classicHint' },
-  { id: 'four-deck', emoji: '💿', labelKey: 'menu.fourDeck', hintKey: 'menu.fourDeckHint' },
-  { id: 'video', emoji: '📺', labelKey: 'menu.video', hintKey: 'menu.videoHint' },
-  { id: 'automix', emoji: '🤖', labelKey: 'menu.automix', hintKey: 'menu.automixHint' },
   { id: 'studio-desktop', emoji: '🖥️', labelKey: 'menu.studioDesktop', hintKey: 'menu.studioDesktopHint' },
 ];
 
+const MODULES: Array<{ id: DetachedModuleId; emoji: string; labelKey: string; hintKey: string }> = [
+  { id: 'piano', emoji: '🎹', labelKey: 'menu.module.piano', hintKey: 'menu.module.pianoHint' },
+  { id: 'vocals', emoji: '🎤', labelKey: 'menu.module.vocals', hintKey: 'menu.module.vocalsHint' },
+  { id: 'fx', emoji: '🎛️', labelKey: 'menu.module.fx', hintKey: 'menu.module.fxHint' },
+  { id: 'video', emoji: '📺', labelKey: 'menu.module.video', hintKey: 'menu.module.videoHint' },
+  { id: 'library', emoji: '📁', labelKey: 'menu.module.library', hintKey: 'menu.module.libraryHint' },
+];
+
+const EXTRA_MODES: Array<{ id: PerformanceMode; emoji: string; labelKey: string }> = [
+  { id: 'automix', emoji: '🤖', labelKey: 'menu.automix' },
+  { id: 'sequencer', emoji: '🎼', labelKey: 'menu.studio' },
+];
+
 /**
- * Menu centrale a tutto schermo ◉ NC PRO.
- * Renderizzato in portale su document.body: nessun clipping da parte di
- * header, shell o contenitori con overflow.
+ * Menu centrale ◉ NC PRO — pannello opaco #0a0f1d.
+ * Stile consolle (STARTER / CLASSIC PRO), temi, impostazioni, licenza e
+ * moduli a scomparto. Nessuna modalità 4 DECK.
  */
 export default function NCProMenu({
   open,
@@ -39,10 +61,10 @@ export default function NCProMenu({
 }: NCProMenuProps) {
   const { mode, setMode } = usePerformanceMode();
   const { t } = useLanguage();
+  const { deviceClass } = useInterfaceMode();
   const { planLabel, status, openLicenseCenter } = useLicense();
-  // Su Android/iPadOS l'interfaccia Touch è obbligatoria: la consolle desktop
-  // non è utilizzabile, quindi il pulsante viene mostrato ma disabilitato.
   const desktopBlocked = isAndroidOrIPadPlatform();
+  const isDesktop = deviceClass === 'desktop' || isElectronDesktop();
 
   useEffect(() => {
     if (!open) return undefined;
@@ -60,6 +82,34 @@ export default function NCProMenu({
 
   if (!open) return null;
 
+  const handleModule = (id: DetachedModuleId) => {
+    onClose();
+    if (id === 'library') {
+      if (isDesktop) openDetachedModule('library');
+      else requestQuickLoad('A');
+      return;
+    }
+    if (isDesktop) {
+      openDetachedModule(id);
+      return;
+    }
+    if (id === 'video') {
+      setMode('video');
+      return;
+    }
+    // Su telefono/tablet piano, vocali e FX vivono dentro CLASSIC PRO.
+    setMode('classic');
+  };
+
+  const toggleFullscreen = () => {
+    if (window.ncDesktop?.toggleFullscreen) {
+      void window.ncDesktop.toggleFullscreen();
+      return;
+    }
+    if (document.fullscreenElement) void document.exitFullscreen();
+    else void document.documentElement.requestFullscreen?.();
+  };
+
   return createPortal(
     <div
       className="fixed inset-0 z-[250] flex flex-col overflow-y-auto overscroll-contain bg-[#0a0f1d] text-white"
@@ -75,21 +125,46 @@ export default function NCProMenu({
           <div className="min-w-0">
             <h2 className="flex items-center gap-2 text-base font-black uppercase tracking-widest text-white">
               <span className="text-spatial-cyan" aria-hidden="true">◉</span>
-              NC PRO
+              NC DJ.NC.AY
             </h2>
             <p className="truncate text-[10px] font-bold uppercase tracking-widest text-white/40">
-              {t('menu.title')}
+              {t('menu.title')} · v2.0
             </p>
           </div>
-          <button
-            type="button"
-            onClick={onClose}
-            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-white/15 bg-white/5 text-white/70 transition-all hover:border-rose-400/50 hover:bg-rose-500/10 hover:text-rose-200 active:scale-95"
-            aria-label={t('menu.close')}
-            data-testid="nc-pro-menu-close"
-          >
-            <X size={18} />
-          </button>
+          <div className="flex shrink-0 items-center gap-1">
+            {isDesktop && (
+              <>
+                <button
+                  type="button"
+                  onClick={toggleFullscreen}
+                  className="flex h-10 w-10 items-center justify-center rounded-xl border border-white/12 bg-white/5 text-white/65 active:scale-95"
+                  aria-label={t('header.fullscreen')}
+                  title={t('header.fullscreen')}
+                >
+                  <Maximize size={17} />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => void window.ncDesktop?.minimize?.()}
+                  className="flex h-10 w-10 items-center justify-center rounded-xl border border-white/12 bg-white/5 text-white/65 active:scale-95 disabled:opacity-30"
+                  aria-label={t('header.minimize')}
+                  title={t('header.minimize')}
+                  disabled={!window.ncDesktop?.minimize}
+                >
+                  <Minimize2 size={17} />
+                </button>
+              </>
+            )}
+            <button
+              type="button"
+              onClick={onClose}
+              className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-white/15 bg-white/5 text-white/70 transition-all hover:border-rose-400/50 hover:bg-rose-500/10 hover:text-rose-200 active:scale-95"
+              aria-label={t('menu.close')}
+              data-testid="nc-pro-menu-close"
+            >
+              <X size={18} />
+            </button>
+          </div>
         </div>
 
         {/* Stato licenza */}
@@ -113,41 +188,97 @@ export default function NCProMenu({
           <CheckCircle2 size={15} className="shrink-0 text-emerald-300" />
         </button>
 
-        {/* Modalità */}
-        <div className="grid grid-cols-1 gap-2 min-[420px]:grid-cols-2">
-          {MODES.map((item) => {
-            const active = mode === item.id;
-            const blocked = item.id === 'studio-desktop' && desktopBlocked;
+        {/* Stile consolle */}
+        <section>
+          <h3 className="mb-1.5 px-1 text-[10px] font-black uppercase tracking-widest text-white/40">
+            {t('menu.styleTitle')}
+          </h3>
+          <div className="grid grid-cols-1 gap-2 min-[420px]:grid-cols-2">
+            {STYLES.map((item) => {
+              const active = mode === item.id;
+              const blocked = item.id === 'studio-desktop' && desktopBlocked;
+              if (blocked) return null;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  data-mode-btn={item.id}
+                  aria-pressed={active}
+                  onClick={() => {
+                    setMode(item.id);
+                    onClose();
+                  }}
+                  className={cn(
+                    'flex min-h-[68px] w-full items-center gap-3 rounded-2xl border px-3 py-2 text-left transition-all active:scale-[0.98]',
+                    active
+                      ? 'border-spatial-cyan/60 bg-spatial-cyan/15 text-white shadow-[0_0_22px_rgba(0,243,255,0.18)]'
+                      : 'border-white/12 bg-white/[0.04] text-white/80 hover:bg-white/[0.08]',
+                  )}
+                >
+                  <span className="text-2xl leading-none" aria-hidden="true">{item.emoji}</span>
+                  <span className="min-w-0 flex-1">
+                    <span className="block text-xs font-black uppercase tracking-wider">
+                      {t(item.labelKey)}
+                    </span>
+                    <span className="mt-0.5 block break-words text-[10px] font-medium leading-snug text-white/40">
+                      {t(item.hintKey)}
+                    </span>
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        </section>
+
+        {/* Moduli a scomparto */}
+        <section>
+          <h3 className="mb-1.5 px-1 text-[10px] font-black uppercase tracking-widest text-white/40">
+            {t('menu.modulesTitle')}
+          </h3>
+          <div className="grid grid-cols-2 gap-2 min-[560px]:grid-cols-3">
+            {MODULES.map((item) => (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => handleModule(item.id)}
+                data-module-btn={item.id}
+                className="flex min-h-[64px] items-center gap-2 rounded-2xl border border-white/12 bg-white/[0.04] px-2.5 py-2 text-left transition-all hover:border-spatial-cyan/40 hover:bg-spatial-cyan/[0.07] active:scale-[0.98]"
+              >
+                <span className="text-xl leading-none" aria-hidden="true">{item.emoji}</span>
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate text-[10px] font-black uppercase tracking-wider text-white">
+                    {t(item.labelKey)}
+                  </span>
+                  <span className="mt-0.5 block break-words text-[9px] font-medium leading-snug text-white/35">
+                    {isDesktop ? t('menu.module.detached') : t(item.hintKey)}
+                  </span>
+                </span>
+              </button>
+            ))}
+          </div>
+        </section>
+
+        {/* Automix / Studio */}
+        <div className="grid grid-cols-2 gap-2">
+          {EXTRA_MODES.map((item) => {
+            if (item.id === 'sequencer' && desktopBlocked) return null;
             return (
               <button
                 key={item.id}
                 type="button"
-                data-mode-btn={item.id}
-                aria-pressed={active}
-                aria-disabled={blocked || undefined}
-                disabled={blocked}
-                data-desktop-only={item.id === 'studio-desktop' ? 'true' : undefined}
                 onClick={() => {
                   setMode(item.id);
                   onClose();
                 }}
                 className={cn(
-                  'flex min-h-[68px] w-full items-center gap-3 rounded-2xl border px-3 py-2 text-left transition-all active:scale-[0.98]',
-                  active
-                    ? 'border-spatial-cyan/60 bg-spatial-cyan/15 text-white shadow-[0_0_22px_rgba(0,243,255,0.18)]'
-                    : 'border-white/12 bg-white/[0.04] text-white/80 hover:bg-white/[0.08]',
-                  blocked && 'cursor-not-allowed opacity-45 hover:bg-white/[0.04]',
+                  'flex min-h-[48px] items-center justify-center gap-2 rounded-2xl border px-2 text-[10px] font-black uppercase tracking-wider active:scale-95',
+                  mode === item.id
+                    ? 'border-spatial-purple/60 bg-spatial-purple/15 text-white'
+                    : 'border-white/12 bg-white/[0.03] text-white/60',
                 )}
               >
-                <span className="text-2xl leading-none" aria-hidden="true">{item.emoji}</span>
-                <span className="min-w-0 flex-1">
-                  <span className="block text-xs font-black uppercase tracking-wider">
-                    {t(item.labelKey)}
-                  </span>
-                  <span className="mt-0.5 block break-words text-[10px] font-medium leading-snug text-white/40">
-                    {blocked ? t('menu.desktopOnly') : t(item.hintKey)}
-                  </span>
-                </span>
+                <span className="text-base leading-none" aria-hidden="true">{item.emoji}</span>
+                {t(item.labelKey)}
               </button>
             );
           })}
@@ -162,6 +293,9 @@ export default function NCProMenu({
           <div className="min-w-0 [&>div]:w-full [&>div>button]:w-full [&>div>button]:justify-center">
             <SkinSwitcher />
           </div>
+          <p className="mt-2 text-[9px] font-bold uppercase tracking-widest text-white/25">
+            Pro Club 3D · White Platinum · Neon Nightclub LED · Acid Rave Fluo
+          </p>
         </div>
 
         {/* Azioni */}

@@ -399,6 +399,12 @@ export default function JogWheel({
           <span className="font-mono font-bold tracking-wider" style={{ color: statusStyle.text, fontSize: Math.max(8, size * 0.075) }}>
             {display}
           </span>
+          <span
+            className="font-black uppercase leading-none tracking-[0.12em]"
+            style={{ color: accent, fontSize: Math.max(6, size * 0.05), textShadow: `0 0 6px ${accent}88` }}
+          >
+            DJ.NC.AY
+          </span>
           <span className="text-[6px] uppercase tracking-[0.14em] leading-none" style={{ color: statusStyle.text, opacity: 0.85 }}>
             {status === 'playing' ? 'PLAY' : status === 'paused' ? 'PAUSA' : 'STOP'}
           </span>

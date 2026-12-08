@@ -10,6 +10,9 @@ export default defineConfig(({ mode }) => {
 
   return {
     plugins: [react()],
+    // Percorsi relativi obbligatori: Electron carica dist/index.html via file://
+    // e con base '/' le asset reference assolute produrrebbero una schermata bianca.
+    base: './',
     resolve: {
       alias: {
         '@': path.resolve(__dirname, './src'),

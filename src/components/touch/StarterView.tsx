@@ -6,7 +6,6 @@ import MechanicalFader from '@/components/common/MechanicalFader';
 import TouchCrossfader from '@/components/touch/TouchCrossfader';
 import FxXYPad from '@/components/touch/FxXYPad';
 import { ClubFxEngine, type ClubFxId } from '@/engine/ClubFx';
-import { TranceComposerFxEngine, type TranceComposerFxId } from '@/engine/TranceComposerFx';
 import { useLanguage } from '@/context/LanguageContext';
 import { cn } from '@/utils/cn';
 import type { DJEngine } from '@/engine/DJEngine';
@@ -36,17 +35,6 @@ const CLUB_PADS: Array<{ kind: 'club'; id: ClubFxId; label: string; color: strin
   { kind: 'club', id: 'white-noise', label: 'NOISE', color: '#e879f9' },
   { kind: 'club', id: 'stutter', label: 'STUTTER', color: '#fb7185' },
   { kind: 'club', id: 'vinyl-brake', label: 'BRAKE', color: '#a3e635' },
-];
-
-const TRANCE_PADS: Array<{ kind: 'trance'; id: TranceComposerFxId; label: string; color: string }> = [
-  { kind: 'trance', id: 'trance-horn', label: 'HORN', color: '#f472b6' },
-  { kind: 'trance', id: 'uplift-arp', label: 'ARP', color: '#22d3ee' },
-  { kind: 'trance', id: 'angel-swell', label: 'ANGEL', color: '#c084fc' },
-  { kind: 'trance', id: 'crystal-bell', label: 'BELL', color: '#34d399' },
-  { kind: 'trance', id: 'snare-roll', label: 'SNARE', color: '#fbbf24' },
-  { kind: 'trance', id: 'rev-cymbal', label: 'REV CYM', color: '#fb7185' },
-  { kind: 'trance', id: 'psy-zap', label: 'PSY ZAP', color: '#818cf8' },
-  { kind: 'trance', id: 'snare-roll', label: 'ROLL', color: '#f9a8d4' },
 ];
 
 const VOCAL_PADS: Array<{ label: string; stem: 'vocal' | 'instr' | 'bass' | 'kick' }> = [
@@ -92,7 +80,6 @@ export default function StarterView({
   const bendRef = useRef<Record<string, number>>({ A: 0, B: 0 });
 
   const club = useMemo(() => new ClubFxEngine(engine), [engine]);
-  const trance = useMemo(() => new TranceComposerFxEngine(engine), [engine]);
 
   useEffect(() => {
     const id = window.setInterval(() => setTick((value) => value + 1), 220);
@@ -281,14 +268,13 @@ export default function StarterView({
 
             {fxTab === 'club' && (
               <div className="grid grid-cols-4 grid-rows-2 gap-1.5" data-testid="starter-club-fx">
-                {[...CLUB_PADS, ...TRANCE_PADS].map((pad, index) => (
+                {CLUB_PADS.map((pad) => (
                   <button
-                    key={`${pad.kind}-${pad.id}-${index}`}
+                    key={`${pad.kind}-${pad.id}`}
                     type="button"
                     onPointerDown={(event) => {
                       event.preventDefault();
-                      if (pad.kind === 'club') void club.play(pad.id);
-                      else void trance.play(pad.id);
+                      void club.play(pad.id);
                     }}
                     className="flex min-h-[54px] items-center justify-center rounded-lg border text-[9px] font-black uppercase tracking-wider active:scale-95"
                     style={{

@@ -15,6 +15,11 @@ interface NcDesktopMachineInfo {
 interface NcDesktopBridge {
   getMachineInfo?: () => Promise<NcDesktopMachineInfo>;
   getTrustedTime?: () => Promise<{ ts: number; nonce: string; signature: string } | null>;
+  openModule?: (module: 'piano' | 'vocals' | 'fx' | 'video' | 'library') => Promise<boolean>;
+  toggleFullscreen?: () => Promise<boolean>;
+  minimize?: () => Promise<void>;
+  closeWindow?: () => Promise<void>;
+  isElectron?: boolean;
 }
 
 interface Window {

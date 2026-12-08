@@ -34,7 +34,7 @@ export const SKIN_OPTIONS: SkinOption[] = [
   { id: 'acid-rave', label: 'Acid Rave Fluo', tagline: 'Verde laser e giallo acido ultra-acceso su nero profondo, stile rave' },
 ];
 
-export type LayoutId = '2-deck' | '4-deck' | 'video' | 'studio' | 'automix';
+export type LayoutId = '2-deck' | 'video' | 'studio' | 'automix';
 
 export interface LayoutOption {
   id: LayoutId;
@@ -44,8 +44,7 @@ export interface LayoutOption {
 }
 
 export const LAYOUT_OPTIONS: LayoutOption[] = [
-  { id: '2-deck', label: '2 DECK', short: '2D', icon: 'disc' },
-  { id: '4-deck', label: '4 DECK', short: '4D', icon: 'layout-grid' },
+  { id: '2-deck', label: 'DJ.NC.AY · 2 DECK', short: '2D', icon: 'disc' },
   { id: 'video', label: 'VIDEO', short: 'VID', icon: 'video' },
   { id: 'studio', label: 'STUDIO', short: 'STU', icon: 'sliders' },
   { id: 'automix', label: 'AUTOMIX', short: 'AUTO', icon: 'wand' },

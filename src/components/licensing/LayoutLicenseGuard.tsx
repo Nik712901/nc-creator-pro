@@ -5,7 +5,6 @@ import type { LayoutId } from '@/utils/theme';
 
 const LAYOUT_FEATURE: Record<LayoutId, Feature> = {
   '2-deck': 'layout.2deck',
-  '4-deck': 'layout.4deck',
   video: 'layout.video',
   studio: 'layout.studio',
   automix: 'layout.automix',

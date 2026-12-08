@@ -1,6 +1,5 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import ProDeck from '@/components/pro/ProDeck';
-import MiniDeck from '@/components/pro/MiniDeck';
 import ProMixer, { DECK_ACCENTS } from '@/components/pro/ProMixer';
 import WaveformRow from '@/components/pro/WaveformRow';
 import TrackBrowser from '@/components/pro/TrackBrowser';
@@ -17,6 +16,7 @@ import AiCopilotBar from '@/components/pro/AiCopilotBar';
 import ConsoleDock, { type DockTab } from '@/components/pro/ConsoleDock';
 import { FullBrowser } from '@/components/pro/BrowserContent';
 import VocalPanel from '@/components/pro/VocalPanel';
+import QuickLoadSheet from '@/components/pro/QuickLoadSheet';
 import TouchConsole from '@/components/touch/TouchConsole';
 import StarterView from '@/components/touch/StarterView';
 import ClassicProView from '@/components/touch/ClassicProView';
@@ -26,6 +26,7 @@ import { useProject } from '@/context/ProjectContext';
 import { useInterfaceMode } from '@/context/InterfaceModeContext';
 import { usePerformanceMode } from '@/context/PerformanceModeContext';
 import { setDeckTitles } from '@/utils/deckTitleStore';
+import { registerQuickLoad } from '@/utils/quickLoadBus';
 import { useMasterVolume } from '@/context/MasterVolumeContext';
 import { useBreakpoint } from '@/hooks/useMediaQuery';
 import { createLibraryTrack, suggestCompatibleTrack } from '@/utils/library';
@@ -45,11 +46,10 @@ import type {
   VideoTransition,
 } from '@/types';
 
-const ALL_DECKS: DeckKey[] = ['A', 'B', 'C', 'D'];
+const ACTIVE_DECKS: DeckKey[] = ['A', 'B'];
 const FALLBACK_BPM = 128;
 const NEUTRAL_EQ = { low: 12, mid: 12, high: 12 };
-/** Diametro JogWheel: 240px su 2 Deck, 130px su 4 Deck (default PIATTI 100%). */
-const JOG_SIZE_4_DECK = 110;
+/** Diametro JogWheel dei due grandi deck DJ.NC.AY. */
 const JOG_SIZE_2_DECK = 240;
 
 function createDeckState(): ProDeckState {
@@ -94,20 +94,18 @@ const INITIAL_TRACKS: Record<DeckKey, DeckTrack | null> = {
 const INITIAL_LOADING: Record<DeckKey, boolean> = { A: false, B: false, C: false, D: false };
 
 interface ProConsoleViewProps {
-  layout: '2' | '4';
   video?: boolean;
   automix?: boolean;
 }
 
-export default function ProConsoleView({ layout, video = false, automix = false }: ProConsoleViewProps) {
+export default function ProConsoleView({ video = false, automix = false }: ProConsoleViewProps) {
   const engine = useDJEngine();
   const project = useProject();
   const { isFullConsole } = useBreakpoint();
   const { resolved, deviceClass } = useInterfaceMode();
   const { mode } = usePerformanceMode();
   const { volume: masterVolume, setVolume: setMasterVolume } = useMasterVolume();
-  const is4Deck = layout === '4';
-  const activeKeys = useMemo<DeckKey[]>(() => (is4Deck ? ALL_DECKS : ['A', 'B']), [is4Deck]);
+  const activeKeys = ACTIVE_DECKS;
 
   const [deckStates, setDeckStates] = useState<Record<DeckKey, ProDeckState>>(INITIAL_DECK_STATES);
   const [tracks, setTracks] = useState<Record<DeckKey, DeckTrack | null>>(INITIAL_TRACKS);
@@ -127,6 +125,7 @@ export default function ProConsoleView({ layout, video = false, automix = false 
   const [harmonizer, setHarmonizer] = useState(false);
   const [favorites, setFavorites] = useState<string[]>([]);
   const [browserOpen, setBrowserOpen] = useState(false);
+  const [quickLoadDeck, setQuickLoadDeck] = useState<DeckKey | null>(null);
   const [browserPreset, setBrowserPreset] = useState<{ tab?: 'recenti' | 'brani' | 'artisti' | 'album' | 'cartelle' | 'playlist'; playlist?: string } | null>(null);
   const [eqOpen, setEqOpen] = useState(false);
   const [vocalOpen, setVocalOpen] = useState(false);
@@ -154,7 +153,7 @@ export default function ProConsoleView({ layout, video = false, automix = false 
   tracksRef.current = tracks;
 
   useEffect(() => {
-    ALL_DECKS.forEach((deckKey) => {
+    ACTIVE_DECKS.forEach((deckKey) => {
       engine.setVolume(deckKey, 85);
       engine.setChannelGain(deckKey, 50);
       engine.setEQ(deckKey, NEUTRAL_EQ);
@@ -174,27 +173,27 @@ export default function ProConsoleView({ layout, video = false, automix = false 
     });
   }, [tracks]);
 
+  // La TopBar a 3 elementi (🎵 | ◉ NC | 🎵) apre il caricamento rapido sul deck.
+  useEffect(
+    () => registerQuickLoad({ openLibrary: (deck) => setQuickLoadDeck(deck) }),
+    [],
+  );
+
   // La vista AUTOMIX apre la scheda AI AUTO-MIX della dock.
   useEffect(() => {
     if (automix) setDockTab('ai');
   }, [automix]);
 
-  // Quando si torna a 2 deck, ferma i deck C/D per evitare audio fantasma.
+  // Solo due grandi deck DJ.NC.AY: C/D restano disattivati e in pausa.
   useEffect(() => {
-    if (is4Deck) return;
     (['C', 'D'] as DeckKey[]).forEach((deckKey) => engine.pause(deckKey));
-    setDeckStates((prev) => ({
-      ...prev,
-      C: prev.C.isPlaying ? { ...prev.C, isPlaying: false } : prev.C,
-      D: prev.D.isPlaying ? { ...prev.D, isPlaying: false } : prev.D,
-    }));
-  }, [is4Deck, engine]);
+  }, [engine]);
 
   // Su laptop/tablet (sotto i 1440px) i due pannelli non possono stare aperti
   // insieme senza schiacciare i piatti: aprendone uno si richiude l'altro.
   useEffect(() => {
     return () => {
-      ALL_DECKS.forEach((deckKey) => engine.pause(deckKey));
+      ACTIVE_DECKS.forEach((deckKey) => engine.pause(deckKey));
     };
   }, [engine]);
 
@@ -333,17 +332,17 @@ export default function ProConsoleView({ layout, video = false, automix = false 
   }, []);
 
   useEffect(() => {
-    if (!video || is4Deck) return;
+    if (!video) return;
     const id = window.setInterval(() => {
       setVideoPositions({
         A: engine.getPosition('A'),
         B: engine.getPosition('B'),
-        C: engine.getPosition('C'),
-        D: engine.getPosition('D'),
+        C: 0,
+        D: 0,
       });
     }, 250);
     return () => window.clearInterval(id);
-  }, [video, is4Deck, engine]);
+  }, [video, engine]);
 
   const handleVocalMute = useCallback(
     (deckKey: DeckKey) => {
@@ -735,7 +734,7 @@ export default function ProConsoleView({ layout, video = false, automix = false 
       format: 'ncpro',
       version: 1,
       savedAt: new Date().toISOString(),
-      layout: is4Deck ? '4' : '2',
+      layout: '2',
       tracks,
       deckStates,
       bpmOverrides,
@@ -745,7 +744,7 @@ export default function ProConsoleView({ layout, video = false, automix = false 
       videoTransition,
       vocal: getVocalSettings(),
     }),
-    [is4Deck, tracks, deckStates, bpmOverrides, crossfader, masterVolume, favorites, videoTransition],
+    [tracks, deckStates, bpmOverrides, crossfader, masterVolume, favorites, videoTransition],
   );
 
   const applyProject = useCallback(
@@ -835,7 +834,7 @@ export default function ProConsoleView({ layout, video = false, automix = false 
     recordSeconds,
     onToggleRecord: handleToggleRecord,
   });
-  const waveformKeys: DeckKey[] = is4Deck ? ['A', 'B'] : activeKeys;
+  const waveformKeys: DeckKey[] = activeKeys;
   const waveformStrip = (
     <div data-guide="waveforms" className="flex flex-col gap-[clamp(2px,0.4vh,4px)] shrink-0">
       {waveformKeys.map((deckKey) => (
@@ -853,11 +852,7 @@ export default function ProConsoleView({ layout, video = false, automix = false 
           loopOut={deckStates[deckKey].loopOut}
           isLooping={deckStates[deckKey].isLooping}
           onStateChange={handleDeckChange}
-          className={
-            is4Deck
-              ? 'h-[clamp(30px,4.8vh,44px)]'
-              : 'h-[clamp(54px,8.2vh,82px)]'
-          }
+          className="h-[clamp(54px,8.2vh,82px)]"
         />
       ))}
     </div>
@@ -865,44 +860,6 @@ export default function ProConsoleView({ layout, video = false, automix = false 
 
   // Jog-wheel a piena dimensione: niente calcolo responsive che li restringe.
   const jogSizeLarge = JOG_SIZE_2_DECK;
-  const jogSizeCompact = JOG_SIZE_4_DECK;
-
-  // 4 DECK: dimensione piatto unica e sincronizzata (A===B===C===D) al pixel.
-  const platterSizesRef = useRef<Partial<Record<DeckKey, number>>>({});
-  const [uniformDiscSize, setUniformDiscSize] = useState(0);
-  const recalcUniformDiscSize = useCallback(() => {
-    const sizes = (['A', 'B', 'C', 'D'] as DeckKey[])
-      .map((k) => platterSizesRef.current[k])
-      .filter((v): v is number => typeof v === 'number' && v > 0);
-    if (sizes.length === 0) return;
-    const next = Math.min(...sizes);
-    setUniformDiscSize((prev) => (Math.abs(prev - next) < 0.5 ? prev : next));
-  }, []);
-  const handlePlatterSize = useCallback(
-    (deckKey: DeckKey, size: number) => {
-      platterSizesRef.current[deckKey] = size;
-      recalcUniformDiscSize();
-    },
-    [recalcUniformDiscSize],
-  );
-  useEffect(() => {
-    if (!is4Deck) {
-      platterSizesRef.current = {};
-      setUniformDiscSize(0);
-      return;
-    }
-    const recalc = () => recalcUniformDiscSize();
-    const schedule = () => {
-      requestAnimationFrame(() => {
-        requestAnimationFrame(recalc);
-      });
-    };
-    schedule();
-    window.addEventListener('resize', schedule);
-    return () => {
-      window.removeEventListener('resize', schedule);
-    };
-  }, [is4Deck, recalcUniformDiscSize]);
 
   const mixer = (
     <ProMixer
@@ -1008,6 +965,25 @@ export default function ProConsoleView({ layout, video = false, automix = false 
         <VocalPanel musicalKey={performanceKey} bpm={performanceBpm} />
       </Modal>
 
+      {/* Caricamento musica immediato dalla TopBar 3 elementi */}
+      <QuickLoadSheet
+        open={quickLoadDeck !== null}
+        deckKey={quickLoadDeck ?? 'A'}
+        tracks={library}
+        loading={loadingDecks[quickLoadDeck ?? 'A']}
+        onClose={() => setQuickLoadDeck(null)}
+        onDeckChange={setTargetDeck}
+        onLoad={(deck, track) => {
+          void loadTrack(deck, track);
+          setQuickLoadDeck(null);
+        }}
+        onAddFiles={handleAddFiles}
+        onLoadFile={(deck, file) => {
+          setQuickLoadDeck(null);
+          void handleLoadFromFile(deck, file);
+        }}
+      />
+
       {/* Pop-out schermo esterno video */}
       <VideoOutWindow
         open={videoOutOpen}
@@ -1072,7 +1048,7 @@ export default function ProConsoleView({ layout, video = false, automix = false 
   if (resolved === 'touch') {
     const showStarter =
       mode === 'starter' ||
-      (deviceClass === 'smartphone' && mode !== 'four-deck' && mode !== 'automix');
+      (deviceClass === 'smartphone' && mode !== 'automix');
     const showClassic = mode === 'classic' || mode === 'sequencer' || mode === 'studio-desktop';
 
     if (showStarter) {
@@ -1169,19 +1145,15 @@ export default function ProConsoleView({ layout, video = false, automix = false 
         <div className="portrait-console h-full flex flex-col overflow-y-auto overscroll-contain">
           {waveformStrip}
           <div className="flex flex-col gap-[clamp(4px,1vw,8px)]">
-            {activeKeys.map((deckKey) =>
-              deckKey === 'C' || deckKey === 'D' ? (
-                <MiniDeck key={deckKey} {...deckProps(deckKey)} className="h-[clamp(52px,8vh,64px)] shrink-0" />
-              ) : (
-                <ProDeck
-                  key={deckKey}
-                  {...deckProps(deckKey)}
-                  video={video}
-                  onOpenBpmPoi={(deckKey: DeckKey) => setBpmEditorDeck(deckKey)}
-                  className="min-h-[360px]"
-                />
-              ),
-            )}
+            {activeKeys.map((deckKey) => (
+              <ProDeck
+                key={deckKey}
+                {...deckProps(deckKey)}
+                video={video}
+                onOpenBpmPoi={(deckKey: DeckKey) => setBpmEditorDeck(deckKey)}
+                className="min-h-[360px]"
+              />
+            ))}
             {mixer}
           </div>
           {bottom}
@@ -1213,64 +1185,9 @@ export default function ProConsoleView({ layout, video = false, automix = false 
           {/* BANDA 2 - Due waveform parallele ad alta risoluzione con marcatori. Nascoste nella vista VIDEO per guadagnare spazio. */}
           {!video && waveformStrip}
 
-          {/* BANDA 3 — Consolle centrale: Deck A | mixer slim | Deck B. */}
+          {/* BANDA 3 — Due grandi deck DJ.NC.AY: Deck A | mixer | Deck B. */}
           <div className="flex-1 min-h-0 flex gap-[clamp(3px,0.5vw,6px)] overflow-hidden">
-            {is4Deck ? (
-              <div
-                className="flex-1 min-w-0 min-h-0 grid grid-cols-[minmax(0,1fr)_clamp(300px,20vw,350px)_minmax(0,1fr)] gap-[clamp(3px,0.5vw,6px)]"
-                style={{ gridTemplateRows: 'minmax(0, 1fr) minmax(0, 1fr)' }}
-              >
-                <ProDeck
-                  {...deckProps('A')}
-                  video={video}
-                  jogSize={jogSizeCompact}
-                  consoleMode
-                  hotCueColumns={4}
-                  sidePads
-                  uniformJogSize={uniformDiscSize}
-                  onPlatterSize={handlePlatterSize}
-                  onOpenBpmPoi={(key) => setBpmEditorDeck(key)}
-                  className="min-w-0 min-h-0 h-full overflow-hidden"
-                />
-                <div className="row-span-2 min-h-0">{mixer}</div>
-                <ProDeck
-                  {...deckProps('B')}
-                  video={video}
-                  jogSize={jogSizeCompact}
-                  consoleMode
-                  hotCueColumns={4}
-                  sidePads
-                  uniformJogSize={uniformDiscSize}
-                  onPlatterSize={handlePlatterSize}
-                  onOpenBpmPoi={(key) => setBpmEditorDeck(key)}
-                  className="min-w-0 min-h-0 h-full overflow-hidden"
-                />
-                <ProDeck
-                  {...deckProps('C')}
-                  video={video}
-                  jogSize={jogSizeCompact}
-                  consoleMode
-                  hotCueColumns={4}
-                  sidePads
-                  uniformJogSize={uniformDiscSize}
-                  onPlatterSize={handlePlatterSize}
-                  onOpenBpmPoi={(key) => setBpmEditorDeck(key)}
-                  className="min-w-0 min-h-0 h-full overflow-hidden"
-                />
-                <ProDeck
-                  {...deckProps('D')}
-                  video={video}
-                  jogSize={jogSizeCompact}
-                  consoleMode
-                  hotCueColumns={4}
-                  sidePads
-                  uniformJogSize={uniformDiscSize}
-                  onPlatterSize={handlePlatterSize}
-                  onOpenBpmPoi={(key) => setBpmEditorDeck(key)}
-                  className="min-w-0 min-h-0 h-full overflow-hidden"
-                />
-              </div>
-            ) : video ? (
+            {video ? (
               <div className="flex-1 min-w-0 min-h-0 flex gap-[clamp(3px,0.5vw,6px)]" data-guide="video">
                 <VideoDeckScreen
                   deckKey="A"
@@ -1324,7 +1241,7 @@ export default function ProConsoleView({ layout, video = false, automix = false 
           </div>
 
           {/* Controlli video compatti solo nella vista VIDEO (2 Deck). */}
-          {video && !is4Deck ? (
+          {video ? (
             <div className="shrink-0">
               <VideoCommandPanel
                 deckKey={videoCommandDeck}

@@ -13,13 +13,13 @@ import type { LayoutId } from '@/utils/theme';
  * Modalità di performance scelte dal menu centrale ◉ NC PRO.
  * - starter: interfaccia STARTER a due piatti per smartphone.
  * - classic: CLASSIC PRO per tablet/iPad/PC touch.
- * - four-deck / video / automix: layout dedicati.
- * - studio-desktop: consolle desktop completa (STUDIO DESKTOP).
+ * - video / automix: layout dedicati (sempre e solo 2 deck A/B).
+ * - sequencer / studio-desktop: consolle desktop completa (STUDIO DESKTOP).
+ * La modalità 4 DECK è stata rimossa definitivamente in v2.0.
  */
 export type PerformanceMode =
   | 'starter'
   | 'classic'
-  | 'four-deck'
   | 'video'
   | 'automix'
   | 'sequencer'
@@ -38,7 +38,6 @@ const PerformanceModeContext = createContext<PerformanceModeContextValue | null>
 const MODE_TO_LAYOUT: Record<PerformanceMode, LayoutId> = {
   starter: '2-deck',
   classic: '2-deck',
-  'four-deck': '4-deck',
   video: 'video',
   automix: 'automix',
   sequencer: 'studio',
@@ -75,7 +74,6 @@ export function PerformanceModeProvider({ children }: { children: ReactNode }) {
         setModeState('sequencer');
         return;
       }
-      if (layout === '4-deck') return setMode('four-deck');
       if (layout === 'video') return setMode('video');
       if (layout === 'automix') return setMode('automix');
       // 2 deck: STARTER su smartphone, CLASSIC PRO su tablet/PC touch.

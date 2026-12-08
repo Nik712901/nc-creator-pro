@@ -4,9 +4,9 @@ import JogWheel from '@/components/dj/JogWheel';
 import PitchSlider from '@/components/dj/PitchSlider';
 import MechanicalFader from '@/components/common/MechanicalFader';
 import TouchCrossfader from '@/components/touch/TouchCrossfader';
+import FxXYPad from '@/components/touch/FxXYPad';
 import WaveformRow from '@/components/pro/WaveformRow';
 import { ClubFxEngine, type ClubFxId } from '@/engine/ClubFx';
-import { TranceComposerFxEngine, type TranceComposerFxId } from '@/engine/TranceComposerFx';
 import { useLanguage } from '@/context/LanguageContext';
 import { cn } from '@/utils/cn';
 import type { DJEngine } from '@/engine/DJEngine';
@@ -28,7 +28,7 @@ interface ClassicProViewProps {
 }
 
 type CenterTab = 'mixer' | 'waveforms' | 'pads';
-type FlipMode = 'stems' | 'cues' | 'fx' | 'eq';
+type FlipMode = 'stems' | 'cues' | 'magic' | 'xy' | 'eq';
 type CrossfaderFx = 'off' | 'filter' | 'echo' | 'riser' | 'brake';
 
 const MAGIC_CUES = [
@@ -51,24 +51,6 @@ const CLUB_PADS: Array<{ kind: 'club'; id: ClubFxId; label: string; color: strin
   { kind: 'club', id: 'white-noise', label: 'NOISE', color: '#e879f9' },
   { kind: 'club', id: 'stutter', label: 'STUTTER', color: '#fb7185' },
   { kind: 'club', id: 'vinyl-brake', label: 'BRAKE', color: '#a3e635' },
-];
-
-const TRANCE_PADS: Array<{ kind: 'trance'; id: TranceComposerFxId; label: string; color: string }> = [
-  { kind: 'trance', id: 'trance-horn', label: 'HORN', color: '#f472b6' },
-  { kind: 'trance', id: 'uplift-arp', label: 'ARP', color: '#22d3ee' },
-  { kind: 'trance', id: 'angel-swell', label: 'ANGEL', color: '#c084fc' },
-  { kind: 'trance', id: 'crystal-bell', label: 'BELL', color: '#34d399' },
-  { kind: 'trance', id: 'snare-roll', label: 'SNARE', color: '#fbbf24' },
-  { kind: 'trance', id: 'rev-cymbal', label: 'REV CYM', color: '#fb7185' },
-  { kind: 'trance', id: 'psy-zap', label: 'PSY ZAP', color: '#818cf8' },
-  { kind: 'trance', id: 'snare-roll', label: 'ROLL', color: '#f9a8d4' },
-];
-
-const PIANO_NOTES: Array<{ label: string; freq: number }> = [
-  { label: 'C', freq: 261.63 },
-  { label: 'D', freq: 293.66 },
-  { label: 'E', freq: 329.63 },
-  { label: 'G', freq: 392.0 },
 ];
 
 const STEMS: Array<{ id: 'vocal' | 'instr' | 'bass' | 'kick'; label: string; color: string }> = [
@@ -112,7 +94,6 @@ export default function ClassicProView({
   const bendRef = useRef<Record<string, number>>({ A: 0, B: 0 });
 
   const club = useMemo(() => new ClubFxEngine(engine), [engine]);
-  const trance = useMemo(() => new TranceComposerFxEngine(engine), [engine]);
 
   useEffect(() => {
     const id = window.setInterval(() => setTick((value) => value + 1), 220);
@@ -169,26 +150,6 @@ export default function ClassicProView({
       engine.setEchoStrength(deck, 0);
     });
   }, [crossfaderFx, engine, pair]);
-
-  const playNote = (freq: number) => {
-    try {
-      const ctx = engine.getContext();
-      const out = engine.getMasterInput();
-      const osc = ctx.createOscillator();
-      const gain = ctx.createGain();
-      osc.type = 'triangle';
-      osc.frequency.value = freq;
-      const now = ctx.currentTime;
-      gain.gain.setValueAtTime(0.0001, now);
-      gain.gain.exponentialRampToValueAtTime(0.2, now + 0.015);
-      gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.55);
-      osc.connect(gain).connect(out);
-      osc.start(now);
-      osc.stop(now + 0.6);
-    } catch {
-      // Audio ctx non sbloccato.
-    }
-  };
 
   const handlePlay = async (deckKey: DeckKey) => {
     if (states[deckKey].isPlaying) {
@@ -306,7 +267,8 @@ export default function ClassicProView({
             [
               { id: 'stems', label: t('classic.stems') },
               { id: 'cues', label: t('classic.hotCues') },
-              { id: 'fx', label: t('classic.fxClub') },
+              { id: 'magic', label: t('classic.magicCue') },
+              { id: 'xy', label: t('classic.padXy') },
               { id: 'eq', label: t('classic.eq') },
             ] as Array<{ id: FlipMode; label: string }>
           ).map((mode) => (
@@ -356,7 +318,31 @@ export default function ClassicProView({
           )}
 
           {flipMode === 'cues' && (
-            <div className="grid grid-cols-2 gap-1">
+            <div className="grid grid-cols-2 gap-1" data-testid={`deck-hot-cues-${deckKey}`}>
+              {Array.from({ length: 8 }, (_, index) => {
+                const set = state.hotCues[index] !== null && state.hotCues[index] !== undefined;
+                return (
+                  <button
+                    key={index}
+                    type="button"
+                    onClick={() => jumpToCue(deckKey, index)}
+                    className={cn(
+                      'min-h-11 rounded-lg border text-[9px] font-black uppercase tracking-wider active:scale-95',
+                      set
+                        ? 'border-spatial-cyan/60 bg-spatial-cyan/20 text-spatial-cyan'
+                        : 'border-white/12 bg-white/5 text-white/45',
+                    )}
+                    aria-pressed={set}
+                  >
+                    CUE {index + 1}
+                  </button>
+                );
+              })}
+            </div>
+          )}
+
+          {flipMode === 'magic' && (
+            <div className="grid grid-cols-2 gap-1" data-testid={`deck-magic-cues-${deckKey}`}>
               {MAGIC_CUES.map((cue, index) => {
                 const set = state.hotCues[index] !== null && state.hotCues[index] !== undefined;
                 return (
@@ -379,28 +365,12 @@ export default function ClassicProView({
             </div>
           )}
 
-          {flipMode === 'fx' && (
-            <div className="grid grid-cols-2 gap-1">
-              {[...CLUB_PADS, ...TRANCE_PADS].map((pad, index) => (
-                <button
-                  key={`${pad.kind}-${pad.id}-${index}`}
-                  type="button"
-                  onPointerDown={(event) => {
-                    event.preventDefault();
-                    if (pad.kind === 'club') void club.play(pad.id);
-                    else void trance.play(pad.id);
-                  }}
-                  className="min-h-11 rounded-lg border text-[8px] font-black uppercase tracking-wider active:scale-95"
-                  style={{
-                    borderColor: `${pad.color}66`,
-                    background: `linear-gradient(160deg, ${pad.color}22, rgba(0,0,0,0.5))`,
-                    color: pad.color,
-                  }}
-                >
-                  {pad.label}
-                </button>
-              ))}
-            </div>
+          {flipMode === 'xy' && (
+            <FxXYPad
+              engine={engine}
+              deckKey={deckKey}
+              className="min-h-[170px] w-full"
+            />
           )}
 
           {flipMode === 'eq' && (
@@ -769,18 +739,22 @@ export default function ClassicProView({
                   </button>
                 );
               })}
-              {PIANO_NOTES.map((note) => (
+              {CLUB_PADS.slice(0, 4).map((pad) => (
                 <button
-                  key={note.label}
+                  key={pad.id}
                   type="button"
                   onPointerDown={(event) => {
                     event.preventDefault();
-                    playNote(note.freq);
+                    void club.play(pad.id);
                   }}
-                  className="min-h-10 rounded-lg border border-amber-300/40 bg-gradient-to-b from-white/15 to-amber-300/10 text-sm font-black text-amber-100 active:scale-95"
-                  aria-label={`${t('starter.piano')} ${note.label}`}
+                  className="min-h-10 rounded-lg border text-[8px] font-black uppercase tracking-wider active:scale-95"
+                  style={{
+                    borderColor: `${pad.color}66`,
+                    background: `linear-gradient(160deg, ${pad.color}22, rgba(0,0,0,0.5))`,
+                    color: pad.color,
+                  }}
                 >
-                  {note.label}
+                  {pad.label}
                 </button>
               ))}
             </div>
