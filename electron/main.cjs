@@ -1,9 +1,11 @@
 const { app, BrowserWindow, Menu, ipcMain, net, screen } = require('electron');
 const path = require('node:path');
 const os = require('node:os');
+const { computeStudioLayout } = require('./studioTiling.cjs');
 
 const isDev = !app.isPackaged;
-const MODULES = new Set(['piano', 'vocals', 'fx', 'video', 'library']);
+const MODULE_ORDER = ['piano', 'vocals', 'fx', 'video', 'library'];
+const MODULES = new Set(MODULE_ORDER);
 const MODULE_TITLES = {
   piano: 'Pianoforte / Synth — DJ.NC.AY',
   vocals: 'Vocali 1-Touch — DJ.NC.AY',
@@ -14,6 +16,55 @@ const MODULE_TITLES = {
 
 let mainWindow = null;
 const moduleWindows = new Map();
+let tilingScheduled = false;
+
+function livingModuleWindows() {
+  return MODULE_ORDER
+    .map((moduleId) => [moduleId, moduleWindows.get(moduleId)])
+    .filter(([, win]) => win && !win.isDestroyed());
+}
+
+/**
+ * Studio Window Tiling Manager.
+ * Ricalcola e applica matematicamente il layout di TUTTE le finestre dentro
+ * `screen.getPrimaryDisplay().workArea`: principale a sinistra, moduli a
+ * destra (o in basso su schermi stretti). Zero sbavature fuori schermo.
+ */
+function applyStudioTiling() {
+  tilingScheduled = false;
+  if (!mainWindow || mainWindow.isDestroyed()) return;
+
+  const workArea = screen.getPrimaryDisplay().workArea;
+  const moduleEntries = livingModuleWindows();
+  const layout = computeStudioLayout(workArea, moduleEntries.length);
+
+  // Se non ci sono moduli e l'utente ha scelto il tutto schermo, rispettalo.
+  if (moduleEntries.length === 0 && mainWindow.isFullScreen()) return;
+
+  const restoreNormal = (win) => {
+    if (!win || win.isDestroyed()) return;
+    if (win.isFullScreen()) win.setFullScreen(false);
+    if (win.isMaximized()) win.unmaximize();
+  };
+
+  restoreNormal(mainWindow);
+  mainWindow.setBounds(layout.main, false);
+
+  moduleEntries.forEach(([, win], index) => {
+    const bounds = layout.modules[index];
+    if (!bounds) return;
+    restoreNormal(win);
+    win.setBounds(bounds, false);
+  });
+}
+
+function scheduleStudioTiling() {
+  if (tilingScheduled) return;
+  tilingScheduled = true;
+  // Un tick: evita di combattere con i setBounds in corso e mantiene
+  // il riallineamento istantaneo alla chiusura/apertura di un modulo.
+  setImmediate(applyStudioTiling);
+}
 
 function devServerUrl() {
   return process.env.VITE_DEV_SERVER_URL || 'http://localhost:5173';
@@ -69,8 +120,8 @@ function createWindow() {
   const win = new BrowserWindow({
     width: 1600,
     height: 900,
-    minWidth: 960,
-    minHeight: 600,
+    minWidth: 600,
+    minHeight: 480,
     show: false,
     backgroundColor: '#050508',
     resizable: true,
@@ -111,7 +162,9 @@ function createWindow() {
   });
 
   win.once('ready-to-show', () => {
-    if (!win.isDestroyed()) win.show();
+    if (win.isDestroyed()) return;
+    applyStudioTiling();
+    win.show();
   });
 
   loadWindow(win);
@@ -123,43 +176,21 @@ function createWindow() {
   return win;
 }
 
-function placeChildWindow(parent, width, height) {
-  if (!parent || parent.isDestroyed()) {
-    return {};
-  }
-  const parentBounds = parent.getBounds();
-  const workArea = screen.getDisplayMatching(parentBounds).workArea;
-  const gap = 16;
-  const maxW = Math.max(360, Math.min(720, workArea.width - 32));
-  const winWidth = Math.min(width, maxW);
-  const winHeight = Math.min(height, Math.max(480, workArea.height - 32));
-
-  // Preferisce il lato destro, poi il sinistro, infine sovrappone a destra.
-  let x = parentBounds.x + parentBounds.width + gap;
-  if (x + winWidth > workArea.x + workArea.width) {
-    x = parentBounds.x - winWidth - gap;
-  }
-  if (x < workArea.x) {
-    x = Math.max(workArea.x + 12, parentBounds.x + parentBounds.width - winWidth - 24);
-  }
-  const y = Math.max(workArea.y + 12, Math.min(parentBounds.y + 24, workArea.y + workArea.height - winHeight - 12));
-
-  return { x: Math.round(x), y: Math.round(y), width: Math.round(winWidth), height: Math.round(winHeight) };
-}
-
 function createModuleWindow(moduleId, parent) {
   if (!MODULES.has(moduleId)) return null;
   const existing = moduleWindows.get(moduleId);
   if (existing && !existing.isDestroyed()) {
     existing.focus();
+    scheduleStudioTiling();
     return existing;
   }
 
-  const bounds = placeChildWindow(parent, 560, 820);
   const win = new BrowserWindow({
-    ...bounds,
-    minWidth: 360,
-    minHeight: 420,
+    // Bounds provvisori: il tiling deterministico li sostituisce subito.
+    width: 560,
+    height: 820,
+    minWidth: 220,
+    minHeight: 120,
     show: false,
     backgroundColor: '#0a0f1d',
     resizable: true,
@@ -187,10 +218,16 @@ function createModuleWindow(moduleId, parent) {
   });
   win.on('closed', () => {
     moduleWindows.delete(moduleId);
+    // Riallineamento immediato di principale + moduli rimanenti.
+    scheduleStudioTiling();
   });
+  win.on('maximize', () => scheduleStudioTiling());
+  win.on('enter-full-screen', () => scheduleStudioTiling());
 
   moduleWindows.set(moduleId, win);
   loadWindow(win, moduleId);
+  // Posiziona subito la nuova finestra dentro il layout, poi riallinea tutto.
+  scheduleStudioTiling();
   return win;
 }
 
@@ -248,6 +285,11 @@ app.whenReady().then(() => {
     Menu.setApplicationMenu(null);
   }
   createWindow();
+
+  // Adattamento automatico: risoluzione, taskbar, monitor e DPI cambiati.
+  screen.on('display-metrics-changed', scheduleStudioTiling);
+  screen.on('display-added', scheduleStudioTiling);
+  screen.on('display-removed', scheduleStudioTiling);
 
   app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length === 0) createWindow();

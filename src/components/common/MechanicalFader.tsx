@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type TouchEvent as ReactTouchEvent } from 'react';
+import { useCallback, useEffect, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent, type TouchEvent as ReactTouchEvent } from 'react';
 import { cn } from '@/utils/cn';
 
 interface MechanicalFaderProps {
@@ -9,6 +9,8 @@ interface MechanicalFaderProps {
   className?: string;
   label?: string;
   format?: (value: number) => string;
+  /** Altezza/larghezza fluida calcolata dal layout (consolle hardware). */
+  style?: CSSProperties;
 }
 
 function clamp(value: number, min: number, max: number) {
@@ -27,6 +29,7 @@ export default function MechanicalFader({
   className,
   label = 'Fader',
   format,
+  style,
 }: MechanicalFaderProps) {
   const trackRef = useRef<HTMLDivElement>(null);
   const pointerRef = useRef<number | null>(null);
@@ -149,6 +152,7 @@ export default function MechanicalFader({
       aria-valuenow={value}
       aria-valuetext={display}
       tabIndex={0}
+      style={style}
     >
       <div className="absolute inset-0 rounded-full overflow-hidden pointer-events-none">
         {/* Fessura profonda con guida metallica */}

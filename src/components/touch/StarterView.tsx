@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Music2, X } from 'lucide-react';
 import JogWheel from '@/components/dj/JogWheel';
 import PitchSlider from '@/components/dj/PitchSlider';
@@ -7,6 +7,7 @@ import TouchCrossfader from '@/components/touch/TouchCrossfader';
 import FxXYPad from '@/components/touch/FxXYPad';
 import { ClubFxEngine, type ClubFxId } from '@/engine/ClubFx';
 import { useLanguage } from '@/context/LanguageContext';
+import { useViewportZoom } from '@/context/ViewportZoomContext';
 import { cn } from '@/utils/cn';
 import type { DJEngine } from '@/engine/DJEngine';
 import type { DeckKey, DeckTrack, JogMode, ProDeckState } from '@/types';
@@ -71,12 +72,15 @@ export default function StarterView({
   className,
 }: StarterViewProps) {
   const { t } = useLanguage();
+  const { zoom } = useViewportZoom();
   const pair = deckKeys.slice(0, 2);
   const [selectedDeck, setSelectedDeck] = useState<DeckKey>(pair[0] ?? 'A');
   const [fxOpen, setFxOpen] = useState(false);
   const [fxTab, setFxTab] = useState<FxTab>('xy');
   const [tick, setTick] = useState(0);
-  const [jogSize, setJogSize] = useState(116);
+  const [jogSize, setJogSize] = useState(180);
+  const stageRef = useRef<HTMLDivElement>(null);
+  const deckRef = useRef<HTMLElement>(null);
   const bendRef = useRef<Record<string, number>>({ A: 0, B: 0 });
 
   const club = useMemo(() => new ClubFxEngine(engine), [engine]);
@@ -86,22 +90,40 @@ export default function StarterView({
     return () => window.clearInterval(id);
   }, []);
 
-  useEffect(() => {
+  // Auto-Tiling matematico dei due piatti: il diametro è l'85% dello spazio
+  // realmente disponibile nel deck (tra TopBar/barra inferiore e colonna
+  // slider), sempre senza tagli. Misura il box REALE del deck con
+  // ResizeObserver: funziona in orizzontale (2 colonne) e in verticale
+  // (deck impilati a piena larghezza su smartphone in portrait).
+  useLayoutEffect(() => {
+    const el = deckRef.current;
+    if (!el) return;
+
     const calc = () => {
-      const width = Math.min(window.innerWidth, 700);
-      const height = window.innerHeight;
-      const byWidth = Math.floor((width - 44) / 2) - 44;
-      const byHeight = height - 48 - 92 - 44;
-      setJogSize(Math.max(92, Math.min(172, byWidth, byHeight)));
+      const rect = el.getBoundingClientRect();
+      const cssWidth = rect.width / zoom;
+      const cssHeight = rect.height / zoom;
+      if (cssWidth < 40 || cssHeight < 40) return;
+
+      // Padding deck (6+6) + colonna slider (Pitch 30 + gap + Volume 28) + aria.
+      const byWidth = cssWidth - 12 - 52 - 10;
+      // Padding deck + header traccia + footer BPM/SYNC + gap.
+      const byHeight = cssHeight - 12 - 22 - 30 - 10;
+      const target = Math.min(byWidth, byHeight, cssHeight * 0.85);
+      setJogSize(Math.max(72, Math.round(target)));
     };
+
     calc();
+    const observer = new ResizeObserver(calc);
+    observer.observe(el);
     window.addEventListener('resize', calc);
     window.addEventListener('orientationchange', calc);
     return () => {
+      observer.disconnect();
       window.removeEventListener('resize', calc);
       window.removeEventListener('orientationchange', calc);
     };
-  }, []);
+  }, [zoom]);
 
   const playNote = (freq: number) => {
     try {
@@ -347,16 +369,41 @@ export default function StarterView({
         </div>
       )}
 
-      {/* Due piatti grandi + sliders */}
-      <div className="grid min-h-0 flex-1 grid-cols-2 gap-1.5">
-        {pair.map((deckKey) => {
+      {/* Due piatti grandi + sliders: il piatto è il protagonista assoluto.
+          Portrait stretto: deck impilati a piena larghezza (piatto ~2.4x). */}
+      <div ref={stageRef} className="grid min-h-0 flex-1 grid-cols-2 gap-1.5 max-[560px]:portrait:grid-cols-1" data-testid="starter-stage">
+        {pair.map((deckKey, index) => {
           const accent = deckAccent(deckKey);
           const state = states[deckKey];
           const active = selectedDeck === deckKey;
+          const pitchScale = Math.max(0.7, Math.min(1.35, jogSize / 420));
+          const faderHeight = Math.max(56, Math.min(132, Math.round(jogSize * 0.22)));
+          const sliderColumn = (
+            <div className="flex h-full shrink-0 flex-col items-center justify-center gap-1.5">
+              <PitchSlider
+                value={state.pitch}
+                onChange={(value) => onDeckChange(deckKey, { pitch: value })}
+                compact
+                scale={pitchScale}
+                className="shrink-0"
+              />
+              <MechanicalFader
+                value={state.volume}
+                min={0}
+                max={100}
+                onChange={(value) => onDeckChange(deckKey, { volume: value })}
+                className="w-7"
+                style={{ height: faderHeight }}
+                label={`${t('starter.volume')} ${deckKey}`}
+              />
+            </div>
+          );
           return (
             <section
               key={deckKey}
+              ref={index === 0 ? deckRef : undefined}
               data-deck-select={deckKey}
+              data-jog-size={jogSize}
               onClick={() => setSelectedDeck(deckKey)}
               className={cn(
                 'flex min-h-0 min-w-0 flex-col rounded-2xl border bg-black/35 p-1.5 transition-all',
@@ -376,7 +423,9 @@ export default function StarterView({
                 </span>
               </div>
 
-              <div className="flex min-h-0 flex-1 items-center justify-center gap-1 pt-1">
+              <div className="flex min-h-0 flex-1 items-center justify-center gap-1.5 pt-1">
+                {/* Slider sul lato esterno: A a sinistra, B a destra. */}
+                {index === 0 && sliderColumn}
                 <JogWheel
                   size={jogSize}
                   accent={accent}
@@ -386,22 +435,7 @@ export default function StarterView({
                   deckStatus={state.isPlaying ? 'playing' : state.isCue ? 'paused' : 'stopped'}
                   {...jogHandlers(deckKey)}
                 />
-                <div className="flex h-full shrink-0 flex-col items-center justify-center gap-1">
-                  <PitchSlider
-                    value={state.pitch}
-                    onChange={(value) => onDeckChange(deckKey, { pitch: value })}
-                    className="h-full"
-                    compact
-                  />
-                  <MechanicalFader
-                    value={state.volume}
-                    min={0}
-                    max={100}
-                    onChange={(value) => onDeckChange(deckKey, { volume: value })}
-                    className="h-20 w-7"
-                    label={`${t('starter.volume')} ${deckKey}`}
-                  />
-                </div>
+                {index === 1 && sliderColumn}
               </div>
 
               <div className="mt-1 flex shrink-0 items-center justify-center gap-1">

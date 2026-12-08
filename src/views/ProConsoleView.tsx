@@ -50,7 +50,7 @@ const ACTIVE_DECKS: DeckKey[] = ['A', 'B'];
 const FALLBACK_BPM = 128;
 const NEUTRAL_EQ = { low: 12, mid: 12, high: 12 };
 /** Diametro JogWheel dei due grandi deck DJ.NC.AY. */
-const JOG_SIZE_2_DECK = 240;
+const JOG_SIZE_2_DECK = 520;
 
 function createDeckState(): ProDeckState {
   return {

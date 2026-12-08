@@ -728,7 +728,7 @@ export default function VocalPanel({
                     ? 'NEURALE ATTIVO'
                     : 'ATTIVA MOTORE NEURALE'}
               </button>
-              <div className="flex-1 min-w-0 flex items-center gap-1 overflow-hidden">
+              <div className="flex-1 min-w-0 flex flex-wrap items-center gap-1">
                 {NEURAL_VOICES.map((option) => {
                   const selected = voice === option.id;
                   return (
@@ -737,7 +737,7 @@ export default function VocalPanel({
                       type="button"
                       onClick={() => setVoice(option.id)}
                       className={cn(
-                        'flex-1 min-w-0 min-h-7 rounded-md border px-1 text-xs font-black uppercase tracking-wider truncate transition-all active:scale-95',
+                        'flex-1 min-w-[44px] min-h-7 rounded-md border px-1 text-xs font-black uppercase tracking-wider truncate transition-all active:scale-95',
                         selected
                           ? 'text-black border-transparent'
                           : 'text-white/60 border-white/12 bg-black/40 hover:text-white/90',
@@ -938,7 +938,7 @@ export default function VocalPanel({
               />
               <span className="font-mono text-xs font-extrabold text-white/60 shrink-0 w-9 text-right">{vocalReverb}%</span>
             </div>
-            <div className="flex items-center gap-1.5 min-w-0">
+            <div className="flex flex-wrap items-center gap-1.5 min-w-0">
               <button
                 type="button"
                 onClick={() => setAcapellaLoop((value) => !value)}
@@ -964,7 +964,7 @@ export default function VocalPanel({
                 <Square size={12} />
                 STOP PAD
               </button>
-              <span className="ml-auto shrink-0 text-xs font-extrabold font-mono text-white/35 text-right">
+              <span className="ml-auto min-w-0 truncate text-xs font-extrabold font-mono text-white/35 text-right">
                 TIME-STRETCH {Math.round(bpm)}/{Math.round(padSources[0]?.sampleBpm ?? 128)} •{' '}
                 {acapella.isPitchLocked() ? 'PITCH LOCK' : 'VINYL PITCH'}
               </span>

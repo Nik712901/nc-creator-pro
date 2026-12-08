@@ -382,9 +382,9 @@ export default function ProMixer({
           {knobRows}
         </div>
 
-        <div className="flex-1 min-h-0 flex items-stretch justify-center gap-1 pt-0.5">
+        <div className="flex-1 min-h-0 flex items-center justify-center gap-1 pt-0.5">
           {deckKeys.map((deckKey) => (
-            <div key={`${deckKey}-slim-fader`} className="flex flex-col items-center gap-0.5 flex-1 min-w-0 min-h-0">
+            <div key={`${deckKey}-slim-fader`} className="flex flex-col items-center gap-0.5 flex-1 min-w-0">
               <span
                 className="text-[9px] font-black uppercase tracking-wider leading-none"
                 style={{ color: DECK_ACCENTS[deckKey] }}
@@ -396,7 +396,8 @@ export default function ProMixer({
                 min={0}
                 max={100}
                 onChange={(value) => onChannelChange(deckKey, { volume: value })}
-                className="flex-1 min-h-[72px] w-8"
+                className="w-8"
+                style={{ height: 'clamp(120px, 24vh, 200px)' }}
               />
               <span className="text-[9px] font-extrabold font-mono text-white/45 leading-none">
                 {Math.round(states[deckKey].volume)}
@@ -414,7 +415,7 @@ export default function ProMixer({
                 getLevelRight={() => engine.getMasterStereoLevel().right}
                 active={engine.isAnyPlaying()}
                 engine={engine}
-                className="flex-1 min-h-[72px]"
+                className="w-5 h-[clamp(120px,24vh,200px)]"
               />
               <span className="text-[8px] font-mono text-white/30 leading-none">L/R</span>
             </div>

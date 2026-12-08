@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { SlidersHorizontal, X } from 'lucide-react';
 import JogWheel from '@/components/dj/JogWheel';
 import PitchSlider from '@/components/dj/PitchSlider';
@@ -8,6 +8,7 @@ import FxXYPad from '@/components/touch/FxXYPad';
 import WaveformRow from '@/components/pro/WaveformRow';
 import { ClubFxEngine, type ClubFxId } from '@/engine/ClubFx';
 import { useLanguage } from '@/context/LanguageContext';
+import { useViewportZoom } from '@/context/ViewportZoomContext';
 import { cn } from '@/utils/cn';
 import type { DJEngine } from '@/engine/DJEngine';
 import type { DeckKey, DeckTrack, JogMode, ProDeckState } from '@/types';
@@ -82,6 +83,7 @@ export default function ClassicProView({
   className,
 }: ClassicProViewProps) {
   const { t } = useLanguage();
+  const { zoom } = useViewportZoom();
   const pair = deckKeys.slice(0, 2);
   const [centerTab, setCenterTab] = useState<CenterTab>('mixer');
   const [selectedDeck, setSelectedDeck] = useState<DeckKey>(pair[0] ?? 'A');
@@ -91,6 +93,7 @@ export default function ClassicProView({
   const [fxOpen, setFxOpen] = useState(false);
   const [tick, setTick] = useState(0);
   const [jogSize, setJogSize] = useState(220);
+  const deckRef = useRef<HTMLElement>(null);
   const bendRef = useRef<Record<string, number>>({ A: 0, B: 0 });
 
   const club = useMemo(() => new ClubFxEngine(engine), [engine]);
@@ -100,23 +103,38 @@ export default function ClassicProView({
     return () => window.clearInterval(id);
   }, []);
 
-  useEffect(() => {
+  // Piatti protagonisti: diametro calcolato sull'ingombro reale della colonna
+  // deck (ResizeObserver), non su valori fissi. 86% dell'altezza utile, sempre
+  // dentro la larghezza disponibile e mai tagliato da header o tasti trasporto.
+  useLayoutEffect(() => {
+    const el = deckRef.current;
+    if (!el) return;
+
     const calc = () => {
-      const width = window.innerWidth;
-      const height = window.innerHeight;
-      const center = Math.min(320, Math.max(220, width * 0.32));
-      const byWidth = Math.floor((width - center - 20) / 2) - 16;
-      const byHeight = height - 48 - 96 - 150;
-      setJogSize(Math.max(120, Math.min(280, byWidth, byHeight)));
+      const rect = el.getBoundingClientRect();
+      const cssWidth = rect.width / zoom;
+      const cssHeight = rect.height / zoom;
+      if (cssWidth < 60 || cssHeight < 60) return;
+
+      // Padding deck (6+6) + colonna Pitch/Volume (30 + gap + 28).
+      const byWidth = cssWidth - 12 - 50 - 10;
+      // Header traccia (20) + riga CUE/PLAY/SYNC/TOOLS (36) + gap.
+      const byHeight = cssHeight - 12 - 20 - 36 - 12;
+      const target = Math.min(byWidth, byHeight, cssHeight * 0.86);
+      setJogSize(Math.max(120, Math.min(700, Math.round(target))));
     };
+
     calc();
+    const observer = new ResizeObserver(calc);
+    observer.observe(el);
     window.addEventListener('resize', calc);
     window.addEventListener('orientationchange', calc);
     return () => {
+      observer.disconnect();
       window.removeEventListener('resize', calc);
       window.removeEventListener('orientationchange', calc);
     };
-  }, []);
+  }, [zoom]);
 
   // Crossfader FX: filtro/echo/riser/brake applicati ai due deck.
   useEffect(() => {
@@ -411,10 +429,14 @@ export default function ClassicProView({
     const accent = deckAccent(deckKey);
     const state = states[deckKey];
     const isFlipped = flippedDeck === deckKey;
+    const pitchScale = Math.max(0.8, Math.min(1.3, jogSize / 420));
+    const faderHeight = Math.max(64, Math.min(168, Math.round(jogSize * 0.22)));
     return (
       <section
+        ref={deckKey === pair[0] ? deckRef : undefined}
         className="flex min-h-0 min-w-0 flex-col rounded-2xl border border-white/10 bg-black/35 p-1.5"
         data-deck-column={deckKey}
+        data-jog-size={jogSize}
       >
         <div className="flex shrink-0 items-center gap-1">
           <span
@@ -435,7 +457,7 @@ export default function ClassicProView({
           <div className="mt-1 flex min-h-0 flex-1 flex-col">{renderFlipPanel(deckKey)}</div>
         ) : (
           <>
-            <div className="flex min-h-0 flex-1 items-center justify-center gap-1 pt-1">
+            <div className="flex min-h-0 flex-1 items-center justify-center gap-1.5 pt-1">
               <JogWheel
                 size={jogSize}
                 accent={accent}
@@ -445,19 +467,21 @@ export default function ClassicProView({
                 deckStatus={state.isPlaying ? 'playing' : state.isCue ? 'paused' : 'stopped'}
                 {...jogHandlers(deckKey)}
               />
-              <div className="flex h-full shrink-0 flex-col items-center justify-center gap-1">
+              <div className="flex h-full shrink-0 flex-col items-center justify-center gap-1.5">
                 <PitchSlider
                   value={state.pitch}
                   onChange={(value) => onDeckChange(deckKey, { pitch: value })}
-                  className="h-full"
                   compact
+                  scale={pitchScale}
+                  className="shrink-0"
                 />
                 <MechanicalFader
                   value={state.volume}
                   min={0}
                   max={100}
                   onChange={(value) => onDeckChange(deckKey, { volume: value })}
-                  className="h-16 w-7"
+                  className="w-8"
+                  style={{ height: faderHeight }}
                   label={`${t('starter.volume')} ${deckKey}`}
                 />
               </div>
@@ -816,7 +840,7 @@ export default function ClassicProView({
       data-testid="classic-pro-view"
       data-tick={tick}
     >
-      <div className="grid min-h-0 flex-1 grid-cols-[minmax(0,1fr)_clamp(220px,32vw,320px)_minmax(0,1fr)] gap-1.5 p-1.5">
+      <div className="grid min-h-0 flex-1 grid-cols-[minmax(0,1fr)_clamp(200px,24vw,290px)_minmax(0,1fr)] gap-1.5 p-1.5">
         {renderDeck(pair[0] ?? 'A')}
         {center}
         {renderDeck(pair[1] ?? 'B')}

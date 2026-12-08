@@ -51,7 +51,7 @@ function WindowShell({ title, children }: { title: string; children: React.React
           <X size={15} />
         </button>
       </header>
-      <div className="min-h-0 flex-1 overflow-auto overscroll-contain">{children}</div>
+      <div className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden overscroll-contain p-3">{children}</div>
       <footer className="shrink-0 border-t border-white/10 bg-black/30 px-2 py-1 text-[9px] font-bold uppercase tracking-widest text-white/30">
         {isElectronDesktop() ? 'Finestra desktop affiancabile' : 'Finestra modulo'} · DJ.NC.AY v2.0
       </footer>
@@ -61,7 +61,7 @@ function WindowShell({ title, children }: { title: string; children: React.React
 
 function PianoModule() {
   return (
-    <div className="min-w-[720px] p-2">
+    <div className="min-w-0">
       <PianoSynthBar />
     </div>
   );
@@ -69,7 +69,7 @@ function PianoModule() {
 
 function VocalsModule() {
   return (
-    <div className="p-2">
+    <div className="min-w-0">
       <VocalPanel touch />
     </div>
   );
@@ -86,7 +86,7 @@ function FxStemsModule() {
   });
 
   return (
-    <div className="flex flex-col gap-3 p-2.5">
+    <div className="flex flex-col gap-3">
       <section>
         <h3 className="mb-1.5 text-[10px] font-black uppercase tracking-widest text-white/45">
           8 Pad Effetti Club
@@ -158,7 +158,7 @@ function VideoModule() {
   }, [src]);
 
   return (
-    <div className="flex h-full min-h-[420px] flex-col gap-2 p-2.5">
+    <div className="flex h-full min-h-[420px] flex-col gap-2">
       <button
         type="button"
         onClick={() => inputRef.current?.click()}
@@ -233,7 +233,7 @@ function LibraryModule() {
   };
 
   return (
-    <div className="flex flex-col gap-2 p-2.5">
+    <div className="flex flex-col gap-2">
       <button
         type="button"
         onClick={() => inputRef.current?.click()}

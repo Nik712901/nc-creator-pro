@@ -607,8 +607,8 @@ export default function ProDeck({
                     <PitchSlider
                       value={state.pitch}
                       onChange={(value) => onStateChange(deckKey, { pitch: value })}
-                      compact={!tallDeck}
-                      scale={jogZoom}
+                      compact
+                      scale={Math.max(0.85, Math.min(1.25, fittedJogSize / 420))}
                     />
                   </div>
                 )}
