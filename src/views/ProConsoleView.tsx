@@ -16,10 +16,15 @@ import AiCopilotBar from '@/components/pro/AiCopilotBar';
 import ConsoleDock, { type DockTab } from '@/components/pro/ConsoleDock';
 import { FullBrowser } from '@/components/pro/BrowserContent';
 import VocalPanel from '@/components/pro/VocalPanel';
+import VocalDirectPanel from '@/components/pro/VocalDirectPanel';
+import FxXYPad from '@/components/touch/FxXYPad';
+import StudioSequencerPanel from '@/components/pro/StudioSequencerPanel';
+import ClubTranceFxPanel from '@/components/pro/ClubTranceFxPanel';
 import QuickLoadSheet from '@/components/pro/QuickLoadSheet';
 import TouchConsole from '@/components/touch/TouchConsole';
 import StarterView from '@/components/touch/StarterView';
 import ClassicProView from '@/components/touch/ClassicProView';
+import TouchKaraokeOverlay from '@/components/touch/TouchKaraokeOverlay';
 import Modal from '@/components/common/Modal';
 import { useDJEngine } from '@/context/DJEngineContext';
 import { useProject } from '@/context/ProjectContext';
@@ -34,6 +39,7 @@ import { NEUTRAL_EQ10 } from '@/utils/eq';
 import { getVocalSettings, replaceVocalSettings } from '@/engine/vocalSettingsStore';
 import type { NCProjectFile } from '@/utils/projectFile';
 import { WavRecorder, downloadBlob } from '@/engine/WavRecorder';
+import { getLiveVocalFx } from '@/engine/LiveVocalFx';
 import { cn } from '@/utils/cn';
 import type {
   AIDjVibe,
@@ -109,6 +115,7 @@ export default function ProConsoleView({ video = false, automix = false }: ProCo
 
   const [deckStates, setDeckStates] = useState<Record<DeckKey, ProDeckState>>(INITIAL_DECK_STATES);
   const [tracks, setTracks] = useState<Record<DeckKey, DeckTrack | null>>(INITIAL_TRACKS);
+  const [videoUrls, setVideoUrls] = useState<Record<DeckKey, string | null>>({ A: null, B: null, C: null, D: null });
   const [loadingDecks, setLoadingDecks] = useState<Record<DeckKey, boolean>>(INITIAL_LOADING);
   const [library, setLibrary] = useState<LibraryTrack[]>([]);
   const [targetDeck, setTargetDeck] = useState<DeckKey>('A');
@@ -117,6 +124,7 @@ export default function ProConsoleView({ video = false, automix = false }: ProCo
   const [videoTransition, setVideoTransition] = useState<VideoTransition>('dissolve');
   const [bpmEditorDeck, setBpmEditorDeck] = useState<DeckKey | null>(null);
   const [videoOutOpen, setVideoOutOpen] = useState(false);
+  const [touchKaraokeOpen, setTouchKaraokeOpen] = useState(false);
   const [videoPositions, setVideoPositions] = useState<Record<DeckKey, number>>({ A: 0, B: 0, C: 0, D: 0 });
   const [bpmOverrides, setBpmOverrides] = useState<Partial<Record<DeckKey, number>>>({});
   const [micLevel, setMicLevel] = useState(60);
@@ -139,6 +147,26 @@ export default function ProConsoleView({ video = false, automix = false }: ProCo
   const [transitionMode, setTransitionMode] = useState<TransitionMode>('bass-swap');
   const [transitionBeats, setTransitionBeats] = useState<8 | 16>(8);
   const [transitionProgress, setTransitionProgress] = useState(0);
+
+  // --- Desktop Concert Regia (4 dock perimetrali) ---
+  const [dockLeftOpen, setDockLeftOpen] = useState(true);
+  const [dockRightOpen, setDockRightOpen] = useState(true);
+  const [dockBottomOpen, setDockBottomOpen] = useState(true);
+  const [dockTopMode, setDockTopMode] = useState<'wave' | 'karaoke' | 'piano' | 'eq'>('wave');
+  const [karaokeFullscreen, setKaraokeFullscreen] = useState(false);
+  const [voiceAutoTune, setVoiceAutoTune] = useState(true);
+  const [voiceChanger, setVoiceChanger] = useState<'natural' | 'female' | 'male' | 'robot' | 'chipmunk' | 'demon' | 'arena' | 'megaphone'>('natural');
+  const [voiceFx, setVoiceFx] = useState({ compressor: true, oneTouch: true, level: 72 });
+  const liveVocalRef = useRef<ReturnType<typeof getLiveVocalFx> | null>(null);
+  const [micLive, setMicLive] = useState(false);
+  const [micBusy, setMicBusy] = useState(false);
+  const [micError, setMicError] = useState<string | null>(null);
+  const [micMeter, setMicMeter] = useState(0);
+  const [micNote, setMicNote] = useState<{ detected: string | null; target: string | null; cents: number }>({
+    detected: null,
+    target: null,
+    cents: 0,
+  });
   const recorderRef = useRef<WavRecorder | null>(null);
   const folderInputRef = useRef<HTMLInputElement | null>(null);
   const crossfaderRef = useRef(crossfader);
@@ -173,7 +201,7 @@ export default function ProConsoleView({ video = false, automix = false }: ProCo
     });
   }, [tracks]);
 
-  // La TopBar a 3 elementi (🎵 | ◉ NC | 🎵) apre il caricamento rapido sul deck.
+  // La TopBar a 3 elementi (ðŸŽµ | â—‰ NC | ðŸŽµ) apre il caricamento rapido sul deck.
   useEffect(
     () => registerQuickLoad({ openLibrary: (deck) => setQuickLoadDeck(deck) }),
     [],
@@ -323,7 +351,7 @@ export default function ProConsoleView({ video = false, automix = false }: ProCo
     setVideoOutOpen(true);
   }, []);
 
-  // Il pannello Impostazioni & Connettività può aprire lo schermo esterno
+  // Il pannello Impostazioni & ConnettivitÃ  puÃ² aprire lo schermo esterno
   // Karaoke/Video senza conoscere lo stato locale di questa vista.
   useEffect(() => {
     const openVideoOut = () => setVideoOutOpen(true);
@@ -402,7 +430,7 @@ export default function ProConsoleView({ video = false, automix = false }: ProCo
       } else if (action === 'sync') {
         handleSync(deckKey);
       } else if (action.startsWith('back')) {
-        // Salta all'indietro di N beat (⏮ −4X, ⏪ −2X, ◀ INDIETRO).
+        // Salta all'indietro di N beat (â® âˆ’4X, âª âˆ’2X, â—€ INDIETRO).
         const beats = Number(action.replace('back', ''));
         const beatSeconds = 60 / Math.max(1, engine.getBpm(deckKey) || 128);
         const target = Math.max(0, engine.getPosition(deckKey) - beats * beatSeconds);
@@ -412,7 +440,7 @@ export default function ProConsoleView({ video = false, automix = false }: ProCo
           if (started) handleDeckChange(deckKey, { isPlaying: true, isCue: false });
         }
       } else if (action.startsWith('fwd')) {
-        // Salta in avanti di N beat (▶ AVANTI, ⏩ +2X, ⏭ +4X).
+        // Salta in avanti di N beat (â–¶ AVANTI, â© +2X, â­ +4X).
         const beats = Number(action.replace('fwd', ''));
         const beatSeconds = 60 / Math.max(1, engine.getBpm(deckKey) || 128);
         const duration = engine.getDuration(deckKey);
@@ -501,7 +529,7 @@ export default function ProConsoleView({ video = false, automix = false }: ProCo
     const outgoing: DeckKey = crossfaderRef.current >= 0 ? rightDeck : leftDeck;
     const incoming: DeckKey = outgoing === leftDeck ? rightDeck : leftDeck;
 
-    // Effetto di transizione coerente con la modalità scelta nell'AI DJ panel.
+    // Effetto di transizione coerente con la modalitÃ  scelta nell'AI DJ panel.
     if (transitionMode === 'filter') {
       engine.setFilter(outgoing, 62);
       engine.setFilter(incoming, 0);
@@ -559,6 +587,7 @@ export default function ProConsoleView({ video = false, automix = false }: ProCo
     async (deckKey: DeckKey, track: LibraryTrack) => {
       setLoadingDecks((prev) => ({ ...prev, [deckKey]: true }));
       try {
+        const isVideo = track.file.type.startsWith('video/') || /\.(mp4|mov|m4v|webm|mkv|avi)$/i.test(track.file.name);
         await engine.loadFile(deckKey, track.file);
         const state = deckStatesRef.current[deckKey];
         engine.setVolume(deckKey, state.volume);
@@ -580,6 +609,11 @@ export default function ProConsoleView({ video = false, automix = false }: ProCo
             key: track.key,
           },
         }));
+        setVideoUrls((prev) => {
+          const old = prev[deckKey];
+          if (old && old.startsWith('blob:')) URL.revokeObjectURL(old);
+          return { ...prev, [deckKey]: isVideo ? URL.createObjectURL(track.file) : null };
+        });
         setDeckStates((prev) => ({
           ...prev,
           [deckKey]: {
@@ -802,6 +836,79 @@ export default function ProConsoleView({ video = false, automix = false }: ProCo
     'A';
   const performanceKey = tracks[performanceDeck]?.key ?? '08A';
   const performanceBpm = bpmFor(performanceDeck);
+
+  // ── Live vocal DSP: microfono reale -> Auto-Tune + voice changer ──
+  useEffect(() => {
+    const live = getLiveVocalFx(engine);
+    liveVocalRef.current = live;
+    live.setPreset(voiceChanger);
+  }, [engine, voiceChanger]);
+
+  useEffect(() => {
+    liveVocalRef.current?.setAutoTune(voiceAutoTune);
+  }, [voiceAutoTune]);
+
+  useEffect(() => {
+    liveVocalRef.current?.setScale(performanceKey);
+  }, [performanceKey]);
+
+  useEffect(() => {
+    liveVocalRef.current?.setInputLevel(voiceFx.level);
+  }, [voiceFx.level]);
+
+  useEffect(() => {
+    liveVocalRef.current?.setDelay(vocalDelay);
+  }, [vocalDelay]);
+
+  useEffect(() => {
+    liveVocalRef.current?.setReverb(vocalReverb);
+  }, [vocalReverb]);
+
+  useEffect(() => {
+    if (!micLive) {
+      setMicMeter(0);
+      setMicNote({ detected: null, target: null, cents: 0 });
+      return;
+    }
+    const timer = window.setInterval(() => {
+      const live = liveVocalRef.current;
+      if (!live) return;
+      const snap = live.getSnapshot();
+      setMicMeter(snap.level);
+      setMicNote({ detected: snap.detectedNote, target: snap.targetNote, cents: snap.cents });
+    }, 90);
+    return () => window.clearInterval(timer);
+  }, [micLive]);
+
+  const toggleMicLive = useCallback(async () => {
+    const live = liveVocalRef.current ?? getLiveVocalFx(engine);
+    liveVocalRef.current = live;
+    if (micLive) {
+      live.stop();
+      setMicLive(false);
+      setMicError(null);
+      return;
+    }
+    setMicBusy(true);
+    setMicError(null);
+    live.setPreset(voiceChanger);
+    live.setAutoTune(voiceAutoTune);
+    live.setScale(performanceKey);
+    live.setInputLevel(voiceFx.level);
+    live.setDelay(vocalDelay);
+    live.setReverb(vocalReverb);
+    const ok = await live.start();
+    setMicBusy(false);
+    setMicLive(ok);
+    if (!ok) setMicError(live.error);
+  }, [engine, micLive, voiceChanger, voiceAutoTune, performanceKey, voiceFx.level, vocalDelay, vocalReverb]);
+
+  useEffect(() => {
+    return () => {
+      liveVocalRef.current?.stop();
+    };
+  }, []);
+
   const loadedTitles = new Set(
     activeKeys.map((k) => tracks[k]?.title).filter((t): t is string => Boolean(t)),
   );
@@ -811,8 +918,8 @@ export default function ProConsoleView({ video = false, automix = false }: ProCo
     new Set(library.filter((t) => loadedTitles.has(t.title)).map((t) => t.id)),
   );
   const aiAdvice = aiSuggestion
-    ? `Consiglio AI: ${aiSuggestion.track.title} (${aiSuggestion.track.bpm.toFixed(0)} BPM · ${aiSuggestion.track.key}) · match ${Math.round(aiSuggestion.score * 100)}%`
-    : `AI Live: analisi armonica su ${performanceKey} · ${performanceBpm.toFixed(1)} BPM`;
+    ? `Consiglio AI: ${aiSuggestion.track.title} (${aiSuggestion.track.bpm.toFixed(0)} BPM Â· ${aiSuggestion.track.key}) Â· match ${Math.round(aiSuggestion.score * 100)}%`
+    : `AI Live: analisi armonica su ${performanceKey} Â· ${performanceBpm.toFixed(1)} BPM`;
 
   // Deck comando attivo per il MASTER VIDEO OUT (crossfader video: -1 = A, +1 = B).
   const videoCommandDeck: DeckKey = videoCrossfader < 0 ? 'A' : 'B';
@@ -950,7 +1057,7 @@ export default function ProConsoleView({ video = false, automix = false }: ProCo
       />
 
       {/* EQ 10-BAND in modale */}
-      <Modal open={eqOpen} onClose={() => setEqOpen(false)} title="🎚️ EQ 10-BAND">
+      <Modal open={eqOpen} onClose={() => setEqOpen(false)} title="ðŸŽšï¸ EQ 10-BAND">
         <EQ10Panel
           deckKeys={activeKeys}
           activeDeck={eqDeck}
@@ -961,7 +1068,7 @@ export default function ProConsoleView({ video = false, automix = false }: ProCo
       </Modal>
 
       {/* VOCAL & EPIC SOUND DESIGN in modale */}
-      <Modal open={vocalOpen} onClose={() => setVocalOpen(false)} title="🌌 VOCAL & EPIC SOUND DESIGN" className="max-w-2xl">
+      <Modal open={vocalOpen} onClose={() => setVocalOpen(false)} title="ðŸŒŒ VOCAL & EPIC SOUND DESIGN" className="max-w-2xl">
         <VocalPanel musicalKey={performanceKey} bpm={performanceBpm} />
       </Modal>
 
@@ -1040,6 +1147,26 @@ export default function ProConsoleView({ video = false, automix = false }: ProCo
             </div>
           </div>
         </div>
+        <button
+          type="button"
+          onClick={() => setTouchKaraokeOpen(true)}
+          className="fixed bottom-4 right-4 z-[120] flex h-14 items-center gap-2 rounded-full border-2 border-amber-300/70 bg-gradient-to-br from-amber-400 to-rose-500 px-5 text-xs font-black uppercase tracking-widest text-black shadow-[0_10px_40px_rgba(251,191,36,0.5)] active:scale-95"
+          data-testid="video-karaoke-live-button"
+        >
+          📺 KARAOKE LIVE
+        </button>
+        <TouchKaraokeOverlay
+          open={touchKaraokeOpen}
+          onClose={() => setTouchKaraokeOpen(false)}
+          engine={engine}
+          deckKeys={activeKeys}
+          states={deckStates}
+          tracks={tracks}
+          bpmFor={bpmFor}
+          videoUrls={videoUrls}
+          musicalKey={performanceKey}
+          onLoadFile={handleLoadFromFile}
+        />
         {overlays}
       </>
     );
@@ -1064,6 +1191,9 @@ export default function ProConsoleView({ video = false, automix = false }: ProCo
             onSync={handleSync}
             crossfader={crossfader}
             onCrossfaderChange={handleCrossfaderChange}
+            videoUrls={videoUrls}
+            musicalKey={performanceKey}
+            onLoadFile={handleLoadFromFile}
           />
           {overlays}
         </>
@@ -1085,6 +1215,9 @@ export default function ProConsoleView({ video = false, automix = false }: ProCo
             onCrossfaderChange={handleCrossfaderChange}
             masterVolume={masterVolume}
             onMasterVolumeChange={handleMasterVolumeChange}
+            videoUrls={videoUrls}
+            musicalKey={performanceKey}
+            onLoadFile={handleLoadFromFile}
           />
           {overlays}
         </>
@@ -1173,144 +1306,262 @@ export default function ProConsoleView({ video = false, automix = false }: ProCo
     );
   }
 
+  const regiaButton = (label: string, active: boolean, onClick: () => void, accent = '#00f3ff') => (
+    <button
+      type="button"
+      onClick={onClick}
+      className={cn(
+        'h-8 px-2 rounded-md border text-[10px] font-black uppercase tracking-wider transition-all active:scale-95',
+        active ? 'text-black border-transparent shadow-[0_0_12px_rgba(0,243,255,0.25)]' : 'text-white/60 border-white/12 bg-black/35 hover:text-white',
+      )}
+      style={active ? { background: accent } : undefined}
+      aria-pressed={active}
+    >
+      {label}
+    </button>
+  );
+
+  const leftDock = (
+    <aside className={cn('min-h-0 min-w-0 overflow-hidden rounded-xl border border-white/10 bg-black/35 p-2 transition-all', dockLeftOpen ? 'w-full' : 'w-10')}>
+      {dockLeftOpen ? (
+        <div className="h-full min-h-0 flex flex-col gap-2">
+          <div className="flex items-center justify-between gap-2 shrink-0">
+            <span className="text-[10px] font-black uppercase tracking-widest text-white/70">🎤 Voice / Mic Regia</span>
+            <button type="button" onClick={() => setDockLeftOpen(false)} className="h-6 px-2 rounded border border-white/10 text-[9px] font-black text-white/55">HIDE</button>
+          </div>
+          <div className="rounded-lg border border-emerald-400/30 bg-emerald-500/10 p-2">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-[10px] font-black uppercase tracking-wider text-emerald-100">🎙️ Microfono Live</span>
+              <button
+                type="button"
+                onClick={() => void toggleMicLive()}
+                disabled={micBusy}
+                className={cn(
+                  'h-7 px-2.5 rounded border text-[9px] font-black uppercase tracking-wide disabled:opacity-60',
+                  micLive ? 'bg-rose-500 text-white border-rose-300' : 'bg-emerald-400 text-black border-emerald-300',
+                )}
+              >
+                {micBusy ? '…' : micLive ? 'STOP' : 'MIC ON'}
+              </button>
+            </div>
+            <div className="mt-2 h-2.5 rounded-full bg-black/40 overflow-hidden border border-white/10">
+              <div
+                className="h-full rounded-full transition-[width] duration-75"
+                style={{
+                  width: `${Math.round(micMeter * 100)}%`,
+                  background: 'linear-gradient(90deg, #22c55e, #facc15, #ef4444)',
+                }}
+              />
+            </div>
+            <div className="mt-1 flex items-center justify-between gap-2 text-[9px] font-mono text-white/55">
+              <span>LIVE {Math.round(micMeter * 100)}%</span>
+              <span className="truncate">
+                {micNote.detected
+                  ? `${micNote.detected}${micNote.cents >= 0 ? '+' : ''}${micNote.cents}¢${micNote.target ? ` → ${micNote.target}` : ''}`
+                  : micLive
+                    ? 'in ascolto…'
+                    : 'mic off'}
+              </span>
+            </div>
+            {micError && <p className="mt-1 text-[9px] font-bold text-rose-300 leading-tight">{micError}</p>}
+          </div>
+          <div className="rounded-lg border border-fuchsia-400/25 bg-fuchsia-500/10 p-2">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-[10px] font-black uppercase tracking-wider text-fuchsia-100">🎤 Auto-Tune Live</span>
+              <button type="button" onClick={() => setVoiceAutoTune((v) => !v)} className={cn('h-7 px-2 rounded border text-[9px] font-black', voiceAutoTune ? 'bg-emerald-400 text-black border-emerald-300' : 'text-white/55 border-white/15 bg-black/30')}>{voiceAutoTune ? 'ON' : 'OFF'}</button>
+            </div>
+            <p className="mt-1 text-[9px] font-mono text-white/45">Pitch correction su scala <span className="text-white/80">{performanceKey}</span> · {voiceAutoTune ? 'quantizzata' : 'bypass'}.</p>
+          </div>
+          <div className="rounded-lg border border-cyan-400/20 bg-cyan-500/5 p-2 min-h-0">
+            <div className="text-[10px] font-black uppercase tracking-wider text-cyan-100 mb-1">🎭 Live Voice Changer</div>
+            <div className="grid grid-cols-2 gap-1">
+              {([
+                ['natural', 'Natural'],
+                ['female', 'Donna / Acuto'],
+                ['male', 'Uomo / Profondo'],
+                ['robot', 'Robot'],
+                ['chipmunk', 'Chipmunk'],
+                ['demon', 'Demone'],
+                ['arena', 'Eco Arena'],
+                ['megaphone', 'Megafono'],
+              ] as const).map(([id, label]) => (
+                <button key={id} type="button" onClick={() => setVoiceChanger(id)} className={cn('min-h-8 rounded border px-1 text-[9px] font-black uppercase tracking-wide', voiceChanger === id ? 'bg-cyan-300 text-black border-cyan-200' : 'text-white/60 border-white/10 bg-black/30')}>{label}</button>
+              ))}
+            </div>
+          </div>
+          <div className="rounded-lg border border-white/10 bg-black/25 p-2 space-y-2">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-[10px] font-black uppercase tracking-wider text-white/70">Voice Compressor</span>
+              <button type="button" onClick={() => setVoiceFx((s) => ({ ...s, compressor: !s.compressor }))} className={cn('h-7 px-2 rounded border text-[9px] font-black', voiceFx.compressor ? 'bg-amber-300 text-black border-amber-200' : 'text-white/55 border-white/15')}>{voiceFx.compressor ? 'ON' : 'OFF'}</button>
+            </div>
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-[10px] font-black uppercase tracking-wider text-white/70">1-Touch Vocals</span>
+              <button type="button" onClick={() => setVoiceFx((s) => ({ ...s, oneTouch: !s.oneTouch }))} className={cn('h-7 px-2 rounded border text-[9px] font-black', voiceFx.oneTouch ? 'bg-emerald-400 text-black border-emerald-300' : 'text-white/55 border-white/15')}>{voiceFx.oneTouch ? 'ON' : 'OFF'}</button>
+            </div>
+            <label className="block">
+              <div className="flex items-center justify-between text-[9px] font-mono text-white/45"><span>MIC LEVEL</span><span>{voiceFx.level}%</span></div>
+              <input type="range" min={0} max={100} value={voiceFx.level} onChange={(e) => setVoiceFx((s) => ({ ...s, level: Number(e.target.value) }))} className="w-full accent-cyan-400" />
+            </label>
+          </div>
+          <div className="flex-1 min-h-0 overflow-auto">
+            <VocalDirectPanel musicalKey={performanceKey} bpm={performanceBpm} className="h-full" />
+          </div>
+        </div>
+      ) : (
+        <button type="button" onClick={() => setDockLeftOpen(true)} className="h-full w-full rounded-md border border-white/10 bg-black/30 text-[10px] font-black uppercase tracking-widest text-white/60" style={{ writingMode: 'vertical-rl', transform: 'rotate(180deg)' }}>VOICE REGIA</button>
+      )}
+    </aside>
+  );
+
+  const rightDock = (
+    <aside className={cn('min-h-0 min-w-0 overflow-hidden rounded-xl border border-white/10 bg-black/35 p-2 transition-all', dockRightOpen ? 'w-full' : 'w-10')}>
+      {dockRightOpen ? (
+        <div className="h-full min-h-0 flex flex-col gap-2">
+          <div className="flex items-center justify-between gap-2 shrink-0">
+            <span className="text-[10px] font-black uppercase tracking-widest text-white/70">FX / Stems / Arrangement</span>
+            <button type="button" onClick={() => setDockRightOpen(false)} className="h-6 px-2 rounded border border-white/10 text-[9px] font-black text-white/55">HIDE</button>
+          </div>
+          <div className="shrink-0 min-h-[160px]">
+            <FxXYPad engine={engine} deckKey={targetDeck} className="h-full min-h-[160px]" />
+          </div>
+          <div className="shrink-0">
+            <StudioSequencerPanel engine={engine} compact className="h-[170px]" />
+          </div>
+          <div className="flex-1 min-h-0 overflow-auto rounded-lg border border-white/10 bg-black/20 p-1">
+            <div className="text-[9px] font-black uppercase tracking-widest text-white/45 px-1 py-1">20 Club &amp; Trance Effects</div>
+            <ClubTranceFxPanel engine={engine} className="h-auto" />
+          </div>
+          <div className="shrink-0 rounded-lg border border-white/10 bg-black/25 p-2">
+            <div className="text-[9px] font-black uppercase tracking-widest text-white/45 mb-1">Stems Isolation (Deck {eqDeck})</div>
+            <div className="grid grid-cols-4 gap-1">
+              {(['vocal','kick','bass','instr'] as const).map((stem) => {
+                const active = Boolean(deckStates[eqDeck].stems[stem]);
+                const label = stem === 'vocal' ? 'Voce' : stem === 'kick' ? 'Batteria' : stem === 'bass' ? 'Basso' : 'Strumenti';
+                return (
+                  <button key={stem} type="button" onClick={() => handleDeckChange(eqDeck, { stems: { ...deckStates[eqDeck].stems, [stem]: !active } })} className={cn('min-h-8 rounded border text-[9px] font-black uppercase', active ? 'bg-emerald-400 text-black border-emerald-300' : 'text-white/55 border-white/10 bg-black/30')}>{label}</button>
+                );
+              })}
+            </div>
+          </div>
+        </div>
+      ) : (
+        <button type="button" onClick={() => setDockRightOpen(true)} className="h-full w-full rounded-md border border-white/10 bg-black/30 text-[10px] font-black uppercase tracking-widest text-white/60" style={{ writingMode: 'vertical-rl' }}>FX / STEMS</button>
+      )}
+    </aside>
+  );
+
+  const topDock = (
+    <div className="shrink rounded-xl border border-white/10 bg-black/35 p-2 min-h-0 max-h-[34%] overflow-auto">
+      <div className="flex items-center gap-1.5 flex-wrap mb-2">
+        <span className="text-[10px] font-black uppercase tracking-widest text-white/45 mr-1">Top Dock</span>
+        {regiaButton('2 Waveform + Magic Cue', dockTopMode === 'wave', () => setDockTopMode('wave'), '#00f3ff')}
+        {regiaButton('Karaoke & Video', dockTopMode === 'karaoke', () => setDockTopMode('karaoke'), '#f59e0b')}
+        {regiaButton('Piano / Synth 2 Oct', dockTopMode === 'piano', () => setDockTopMode('piano'), '#bc13fe')}
+        {regiaButton('EQ Grafico 10-Band', dockTopMode === 'eq', () => setDockTopMode('eq'), '#10b981')}
+        <div className="ml-auto flex items-center gap-1">
+          {regiaButton('LEFT', dockLeftOpen, () => setDockLeftOpen((v) => !v), '#f472b6')}
+          {regiaButton('RIGHT', dockRightOpen, () => setDockRightOpen((v) => !v), '#38bdf8')}
+          {regiaButton('BOTTOM', dockBottomOpen, () => setDockBottomOpen((v) => !v), '#a3e635')}
+          {dockTopMode === 'karaoke' && regiaButton('⛶ FULLSCREEN', karaokeFullscreen, () => setKaraokeFullscreen((v) => !v), '#f59e0b')}
+        </div>
+      </div>
+      {dockTopMode === 'wave' && <div className="min-h-0">{waveformStrip}</div>}
+      {dockTopMode === 'karaoke' && (
+        <div className={cn('grid grid-cols-1 md:grid-cols-2 gap-2', karaokeFullscreen ? 'fixed inset-2 z-[120] bg-[#050914] p-2 rounded-xl border border-amber-300/30' : '')}>
+          {karaokeFullscreen && (
+            <div className="md:col-span-2 flex items-center justify-between gap-2">
+              <span className="text-xs font-black uppercase tracking-widest text-amber-200">📺 Karaoke &amp; Video - Schermo Centrale</span>
+              <button type="button" onClick={() => setKaraokeFullscreen(false)} className="h-8 px-3 rounded-md border border-amber-300/40 bg-amber-400/10 text-[10px] font-black uppercase text-amber-100">Chiudi Fullscreen</button>
+            </div>
+          )}
+          <VideoDeckScreen deckKey="A" accent={DECK_ACCENTS.A} title={tracks.A?.title ?? null} artist={null} bpm={bpmFor('A')} isPlaying={deckStates.A.isPlaying} position={videoPositions.A} duration={tracks.A?.duration ?? engine.getDuration('A')} mediaSrc={videoUrls.A} onOpenExternal={handleOpenVideoOut} className={cn('min-h-[180px]', karaokeFullscreen ? 'min-h-[38vh]' : '')} />
+          <VideoDeckScreen deckKey="B" accent={DECK_ACCENTS.B} title={tracks.B?.title ?? null} artist={null} bpm={bpmFor('B')} isPlaying={deckStates.B.isPlaying} position={videoPositions.B} duration={tracks.B?.duration ?? engine.getDuration('B')} mediaSrc={videoUrls.B} onOpenExternal={handleOpenVideoOut} className={cn('min-h-[180px]', karaokeFullscreen ? 'min-h-[38vh]' : '')} />
+          <div className="md:col-span-2">
+            <VideoCommandPanel deckKey={videoCommandDeck} isPlaying={deckStates[videoCommandDeck].isPlaying} isCue={deckStates[videoCommandDeck].isCue} vocalMuted={Boolean(deckStates[videoCommandDeck].stems.vocal)} micLevel={micLevel} vocalDelay={vocalDelay} vocalReverb={vocalReverb} harmonizer={harmonizer} onCommand={handleVideoCommand} onKeyShift={handleKeyShift} onSpeedChange={handleSpeedAdjust} onVocalMute={handleVocalMute} onMicChange={handleMicChange} onVocalDelayChange={handleVocalDelayChange} onVocalReverbChange={handleVocalReverbChange} onHarmonizerChange={handleHarmonizerChange} onOpenVideoOut={handleOpenVideoOut} onAutoMix={handleAutoMix} onCuePad={handleVideoCuePad} />
+          </div>
+        </div>
+      )}
+      {dockTopMode === 'piano' && <PianoSynthBar className="shrink-0" />}
+      {dockTopMode === 'eq' && <EQ10Panel deckKeys={activeKeys} activeDeck={eqDeck} onActiveDeckChange={setEqDeck} states={deckStates} onEQChange={handleEQChange} className="max-h-[260px] overflow-auto" />}
+    </div>
+  );
+
+  const bottomDock = (
+    <div className={cn('shrink-0 rounded-xl border border-white/10 bg-black/35 p-1.5 min-h-0', dockBottomOpen ? 'h-[clamp(150px,23%,250px)]' : 'h-10')}>
+      {dockBottomOpen ? (
+        <div className="h-full min-h-0 flex flex-col gap-1">
+          <div className="flex items-center justify-between gap-2 px-1">
+            <span className="text-[10px] font-black uppercase tracking-widest text-white/55">Library / Regia Master</span>
+            <div className="flex items-center gap-1">
+              <button type="button" onClick={handleToggleRecord} className={cn('h-7 px-2 rounded border text-[9px] font-black uppercase', recording ? 'bg-red-500 text-white border-red-300' : 'text-white/65 border-white/10 bg-black/30')}>{recording ? `REC ${recordSeconds.toFixed(1)}s` : 'REC'}</button>
+              <button type="button" onClick={() => setDockBottomOpen(false)} className="h-7 px-2 rounded border border-white/10 text-[9px] font-black text-white/55">HIDE</button>
+            </div>
+          </div>
+          <ConsoleDock
+            activeTab={dockTab}
+            onTabChange={setDockTab}
+            engine={engine}
+            deckKeys={activeKeys}
+            activeDeck={eqDeck}
+            onActiveDeckChange={setEqDeck}
+            states={deckStates}
+            onEQChange={handleEQChange}
+            onDeckChange={handleDeckChange}
+            library={library}
+            targetDeck={targetDeck}
+            onTargetDeckChange={setTargetDeck}
+            onAddFiles={(files) => { void handleAddFiles(files); }}
+            onLoadTrack={(deckKey, track) => { void loadTrack(deckKey, track); }}
+            favorites={favorites}
+            onToggleFavorite={handleToggleFavorite}
+            musicalKey={performanceKey}
+            bpm={performanceBpm}
+            ai={{ enabled: aiDjEnabled, onToggle: handleAiDjToggle, vibe, onVibeChange: setVibe, transitionMode, onTransitionModeChange: setTransitionMode, transitionBeats, onTransitionBeatsChange: setTransitionBeats, progress: transitionProgress, onMixNow: handleAutoMix, onTakeOver: handleTakeOver, advice: aiAdvice }}
+            className="flex-1 min-h-0 h-full w-full"
+          />
+        </div>
+      ) : (
+        <button type="button" onClick={() => setDockBottomOpen(true)} className="h-full w-full rounded-md border border-white/10 bg-black/30 text-[10px] font-black uppercase tracking-widest text-white/60">LIBRARY / REGIA MASTER</button>
+      )}
+    </div>
+  );
+
   return (
     <>
       <AutoFitStage enabled>
-        <div className="console-fit">
-          {/* BANDA 1 — Pianoforte & synth: 62px, tastiera reale centrata. */}
-          <div data-guide="piano" className="shrink-0">
-            <PianoSynthBar className="shrink-0" />
-          </div>
-
-          {/* BANDA 2 - Due waveform parallele ad alta risoluzione con marcatori. Nascoste nella vista VIDEO per guadagnare spazio. */}
-          {!video && waveformStrip}
-
-          {/* BANDA 3 — Due grandi deck DJ.NC.AY: Deck A | mixer | Deck B. */}
-          <div className="flex-1 min-h-0 flex gap-[clamp(3px,0.5vw,6px)] overflow-hidden">
-            {video ? (
-              <div className="flex-1 min-w-0 min-h-0 flex gap-[clamp(3px,0.5vw,6px)]" data-guide="video">
-                <VideoDeckScreen
-                  deckKey="A"
-                  accent={DECK_ACCENTS.A}
-                  title={tracks.A?.title ?? null}
-                  artist={null}
-                  bpm={bpmOverrides.A ?? ((tracks.A?.bpm ?? 128) * (1 + deckStates.A.pitch / 100))}
-                  isPlaying={deckStates.A.isPlaying}
-                  position={videoPositions.A}
-                  duration={tracks.A?.duration ?? engine.getDuration('A')}
-                  mediaSrc={null}
-                  onOpenExternal={handleOpenVideoOut}
-                  className="flex-1 min-h-[240px]"
-                />
-                <div className="shrink-0 w-[clamp(300px,20vw,350px)] min-h-0">{mixer}</div>
-                <VideoDeckScreen
-                  deckKey="B"
-                  accent={DECK_ACCENTS.B}
-                  title={tracks.B?.title ?? null}
-                  artist={null}
-                  bpm={bpmOverrides.B ?? ((tracks.B?.bpm ?? 128) * (1 + deckStates.B.pitch / 100))}
-                  isPlaying={deckStates.B.isPlaying}
-                  position={videoPositions.B}
-                  duration={tracks.B?.duration ?? engine.getDuration('B')}
-                  mediaSrc={null}
-                  onOpenExternal={handleOpenVideoOut}
-                  className="flex-1 min-h-[240px]"
-                />
-              </div>
-            ) : (
-              <div className="flex-1 min-w-0 min-h-0 flex gap-[clamp(3px,0.5vw,6px)]">
-                <ProDeck
-                  {...deckProps('A')}
-                  video={video}
-                  jogSize={jogSizeLarge}
-                  consoleMode
-                  onOpenBpmPoi={(deckKey) => setBpmEditorDeck(deckKey)}
-                  className="flex-1 min-w-0 min-h-0"
-                />
-                <div className="shrink-0 w-[clamp(300px,20vw,350px)] min-h-0">{mixer}</div>
-                <ProDeck
-                  {...deckProps('B')}
-                  video={video}
-                  jogSize={jogSizeLarge}
-                  consoleMode
-                  onOpenBpmPoi={(deckKey) => setBpmEditorDeck(deckKey)}
-                  className="flex-1 min-w-0 min-h-0"
-                />
-              </div>
-            )}
-          </div>
-
-          {/* Controlli video compatti solo nella vista VIDEO (2 Deck). */}
-          {video ? (
-            <div className="shrink-0">
-              <VideoCommandPanel
-                deckKey={videoCommandDeck}
-                isPlaying={deckStates[videoCommandDeck].isPlaying}
-                isCue={deckStates[videoCommandDeck].isCue}
-                vocalMuted={Boolean(deckStates[videoCommandDeck].stems.vocal)}
-                micLevel={micLevel}
-                vocalDelay={vocalDelay}
-                vocalReverb={vocalReverb}
-                harmonizer={harmonizer}
-                onCommand={handleVideoCommand}
-                onKeyShift={handleKeyShift}
-                onSpeedChange={handleSpeedAdjust}
-                onVocalMute={handleVocalMute}
-                onMicChange={handleMicChange}
-                onVocalDelayChange={handleVocalDelayChange}
-                onVocalReverbChange={handleVocalReverbChange}
-                onHarmonizerChange={handleHarmonizerChange}
-                onOpenVideoOut={handleOpenVideoOut}
-                onAutoMix={handleAutoMix}
-                onCuePad={handleVideoCuePad}
-              />
+        <div className="console-fit gap-[clamp(4px,0.6vh,8px)]">
+          <div className="shrink-0 flex items-center gap-1.5 flex-wrap rounded-xl border border-white/10 bg-black/40 px-2 py-1.5">
+            <span className="text-[10px] font-black uppercase tracking-[0.18em] text-spatial-cyan mr-1">CONCERT REGIA</span>
+            {regiaButton('TOP:WAVE', dockTopMode === 'wave', () => setDockTopMode('wave'))}
+            {regiaButton('TOP:KARAOKE', dockTopMode === 'karaoke', () => setDockTopMode('karaoke'), '#f59e0b')}
+            {regiaButton('TOP:PIANO', dockTopMode === 'piano', () => setDockTopMode('piano'), '#bc13fe')}
+            {regiaButton('TOP:EQ10', dockTopMode === 'eq', () => setDockTopMode('eq'), '#10b981')}
+            <div className="ml-auto flex items-center gap-1">
+              {regiaButton(dockLeftOpen ? 'VOICE ON' : 'VOICE OFF', dockLeftOpen, () => setDockLeftOpen((v) => !v), '#f472b6')}
+              {regiaButton(dockRightOpen ? 'FX ON' : 'FX OFF', dockRightOpen, () => setDockRightOpen((v) => !v), '#38bdf8')}
+              {regiaButton(dockBottomOpen ? 'LIB ON' : 'LIB OFF', dockBottomOpen, () => setDockBottomOpen((v) => !v), '#a3e635')}
             </div>
-          ) : null}
-
-          {/* BANDA 4 - Dock inferiore a schede grandi. */}
-          <div data-guide="dock" className="shrink-0 h-[clamp(168px,22vh,232px)]">
-            <ConsoleDock
-              activeTab={dockTab}
-              onTabChange={setDockTab}
-              engine={engine}
-              deckKeys={activeKeys}
-              activeDeck={eqDeck}
-              onActiveDeckChange={setEqDeck}
-              states={deckStates}
-              onEQChange={handleEQChange}
-              onDeckChange={handleDeckChange}
-              library={library}
-              targetDeck={targetDeck}
-              onTargetDeckChange={setTargetDeck}
-              onAddFiles={(files) => {
-                void handleAddFiles(files);
-              }}
-              onLoadTrack={(deckKey, track) => {
-                void loadTrack(deckKey, track);
-              }}
-              favorites={favorites}
-              onToggleFavorite={handleToggleFavorite}
-              musicalKey={performanceKey}
-              bpm={performanceBpm}
-              ai={{
-                enabled: aiDjEnabled,
-                onToggle: handleAiDjToggle,
-                vibe,
-                onVibeChange: setVibe,
-                transitionMode,
-                onTransitionModeChange: setTransitionMode,
-                transitionBeats,
-                onTransitionBeatsChange: setTransitionBeats,
-                progress: transitionProgress,
-                onMixNow: handleAutoMix,
-                onTakeOver: handleTakeOver,
-                advice: aiAdvice,
-              }}
-              className="h-full w-full"
-            />
           </div>
 
-          {/* AI CO-PILOT: barra compatta in flusso, mai absolute/fixed, sempre in fondo. */}
+          {topDock}
+
+          <div
+            className="flex-1 min-h-0 grid overflow-hidden gap-[clamp(4px,0.5vw,8px)]"
+            style={{
+              gridTemplateColumns: `${dockLeftOpen ? 'clamp(190px, 17%, 300px)' : '40px'} minmax(0, 1fr) ${dockRightOpen ? 'clamp(220px, 20%, 340px)' : '40px'}`,
+            }}
+          >
+            {leftDock}
+            <div className="min-w-0 min-h-0 flex gap-[clamp(3px,0.5vw,6px)] overflow-hidden">
+              <ProDeck {...deckProps('A')} video={video} jogSize={jogSizeLarge} consoleMode onOpenBpmPoi={(deckKey) => setBpmEditorDeck(deckKey)} className="flex-1 min-w-0 min-h-0" />
+              <div className="shrink-0 w-[clamp(260px,23%,340px)] min-h-0">{mixer}</div>
+              <ProDeck {...deckProps('B')} video={video} jogSize={jogSizeLarge} consoleMode onOpenBpmPoi={(deckKey) => setBpmEditorDeck(deckKey)} className="flex-1 min-w-0 min-h-0" />
+            </div>
+            {rightDock}
+          </div>
+
+          {bottomDock}
+
           <AiCopilotBar
             libraryCount={library.length}
             favoritesCount={favorites.length}
@@ -1325,13 +1576,13 @@ export default function ProConsoleView({ video = false, automix = false }: ProCo
         <input
           ref={folderInputRef}
           type="file"
-          accept="audio/*,.mp3,.wav,.ogg,.flac,.aac,.m4a"
+          accept="audio/*,.mp3,.wav,.ogg,.flac,.aac,.m4a,video/*,.mp4,.mov,.m4v,.webm,.mkv,.avi"
           multiple
           {...({ webkitdirectory: '', directory: '' } as Record<string, string>)}
           className="hidden"
           onChange={(e) => {
             const files = Array.from(e.target.files ?? []).filter(
-              (file) => file.type.startsWith('audio/') || /\.(mp3|wav|ogg|flac|aac|m4a)$/i.test(file.name),
+              (file) => file.type.startsWith('audio/') || file.type.startsWith('video/') || /\.(mp3|wav|ogg|flac|aac|m4a|mp4|mov|m4v|webm|mkv|avi)$/i.test(file.name),
             );
             if (files.length > 0) void handleAddFiles(files);
             e.target.value = '';
@@ -1342,3 +1593,7 @@ export default function ProConsoleView({ video = false, automix = false }: ProCo
     </>
   );
 }
+
+
+
+

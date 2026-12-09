@@ -218,6 +218,9 @@ export default function VideoDeckScreen({
           className={cn('absolute inset-0 w-full h-full object-contain', mediaSrc ? 'opacity-80' : 'opacity-0')}
           muted
           playsInline
+          autoPlay
+          preload="auto"
+          {...({ 'webkit-playsinline': 'true' } as any)}
         />
 
         {/* overlay info */}

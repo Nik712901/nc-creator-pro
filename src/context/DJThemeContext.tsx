@@ -9,17 +9,35 @@ interface DJThemeContextValue {
 const DJThemeContext = createContext<DJThemeContextValue | null>(null);
 
 const DEFAULT_SKIN: SkinId = 'pro';
+const STORAGE_KEY = 'nc-creator-pro:skin';
+const VALID_SKINS = new Set<string>(SKIN_OPTIONS.map((option) => option.id));
+
+function readSkin(): SkinId {
+  if (typeof window === 'undefined') return DEFAULT_SKIN;
+  try {
+    const raw = window.localStorage.getItem(STORAGE_KEY);
+    return raw && VALID_SKINS.has(raw) ? (raw as SkinId) : DEFAULT_SKIN;
+  } catch {
+    return DEFAULT_SKIN;
+  }
+}
 
 export function DJThemeProvider({ children }: { children: ReactNode }) {
   const [skin, setSkin] = useState<SkinId>(() => {
-    // Applica subito il tema iniziale su <html> (CSS puro, niente flash/remount).
-    document.documentElement.dataset.theme = DEFAULT_SKIN;
-    return DEFAULT_SKIN;
+    // Applica subito il tema salvato su <html> (CSS puro, niente flash/remount).
+    const initial = readSkin();
+    if (typeof document !== 'undefined') document.documentElement.dataset.theme = initial;
+    return initial;
   });
 
   useEffect(() => {
     // Cambio tema solo via attributo data-theme su <html> (CSS puro, nessun remount).
     document.documentElement.dataset.theme = skin;
+    try {
+      window.localStorage.setItem(STORAGE_KEY, skin);
+    } catch {
+      // Storage non disponibile: il tema resta attivo per la sessione.
+    }
   }, [skin]);
 
   return <DJThemeContext.Provider value={{ skin, setSkin }}>{children}</DJThemeContext.Provider>;

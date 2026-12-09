@@ -1,12 +1,15 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { SlidersHorizontal, X } from 'lucide-react';
+import { Box, SlidersHorizontal, Tv2, X } from 'lucide-react';
 import JogWheel from '@/components/dj/JogWheel';
 import PitchSlider from '@/components/dj/PitchSlider';
 import MechanicalFader from '@/components/common/MechanicalFader';
 import TouchCrossfader from '@/components/touch/TouchCrossfader';
 import FxXYPad from '@/components/touch/FxXYPad';
 import WaveformRow from '@/components/pro/WaveformRow';
+import EQ10Panel from '@/components/pro/EQ10Panel';
+import TouchKaraokeOverlay from '@/components/touch/TouchKaraokeOverlay';
 import { ClubFxEngine, type ClubFxId } from '@/engine/ClubFx';
+import { SamplerEngine, type SamplerId } from '@/engine/Sampler';
 import { useLanguage } from '@/context/LanguageContext';
 import { useViewportZoom } from '@/context/ViewportZoomContext';
 import { cn } from '@/utils/cn';
@@ -25,12 +28,26 @@ interface ClassicProViewProps {
   onCrossfaderChange: (value: number) => void;
   masterVolume: number;
   onMasterVolumeChange: (value: number) => void;
+  videoUrls?: Record<DeckKey, string | null>;
+  musicalKey?: string;
+  onLoadFile?: (deckKey: DeckKey, file: File) => void;
   className?: string;
 }
 
 type CenterTab = 'mixer' | 'waveforms' | 'pads';
-type FlipMode = 'stems' | 'cues' | 'magic' | 'xy' | 'eq';
+type FlipMode = 'stems' | 'cues' | 'magic' | 'xy' | 'eq' | 'sampler';
 type CrossfaderFx = 'off' | 'filter' | 'echo' | 'riser' | 'brake';
+
+const SAMPLER_PADS: Array<{ id: SamplerId; label: string; color: string }> = [
+  { id: 'kick', label: 'KICK', color: '#38bdf8' },
+  { id: 'clap', label: 'CLAP', color: '#f59e0b' },
+  { id: 'hihat1', label: 'HAT', color: '#a3e635' },
+  { id: 'vox', label: 'VOX', color: '#e879f9' },
+  { id: 'siren', label: 'SIREN', color: '#fb7185' },
+  { id: 'riser', label: 'RISER', color: '#00f3ff' },
+  { id: 'drop', label: 'DROP', color: '#bc13fe' },
+  { id: 'laser', label: 'LASER', color: '#22d3ee' },
+];
 
 const MAGIC_CUES = [
   { label: 'INTRO', color: '#22d3ee' },
@@ -80,6 +97,9 @@ export default function ClassicProView({
   onCrossfaderChange,
   masterVolume,
   onMasterVolumeChange,
+  videoUrls,
+  musicalKey = '08A',
+  onLoadFile,
   className,
 }: ClassicProViewProps) {
   const { t } = useLanguage();
@@ -91,12 +111,17 @@ export default function ClassicProView({
   const [flipMode, setFlipMode] = useState<FlipMode>('stems');
   const [crossfaderFx, setCrossfaderFx] = useState<CrossfaderFx>('off');
   const [fxOpen, setFxOpen] = useState(false);
+  const [eqOpen, setEqOpen] = useState(false);
+  const [eqDeck, setEqDeck] = useState<DeckKey>(pair[0] ?? 'A');
+  const [karaokeOpen, setKaraokeOpen] = useState(false);
+  const [is3d, setIs3d] = useState(false);
   const [tick, setTick] = useState(0);
   const [jogSize, setJogSize] = useState(220);
   const deckRef = useRef<HTMLElement>(null);
   const bendRef = useRef<Record<string, number>>({ A: 0, B: 0 });
 
   const club = useMemo(() => new ClubFxEngine(engine), [engine]);
+  const sampler = useMemo(() => new SamplerEngine(engine), [engine]);
 
   useEffect(() => {
     const id = window.setInterval(() => setTick((value) => value + 1), 220);
@@ -288,6 +313,7 @@ export default function ClassicProView({
               { id: 'magic', label: t('classic.magicCue') },
               { id: 'xy', label: t('classic.padXy') },
               { id: 'eq', label: t('classic.eq') },
+              { id: 'sampler', label: 'SAMPLER' },
             ] as Array<{ id: FlipMode; label: string }>
           ).map((mode) => (
             <button
@@ -417,6 +443,29 @@ export default function ClassicProView({
                   </span>
                   <span className="font-mono text-[8px] text-spatial-cyan">{state.eq[item.band]}</span>
                 </div>
+              ))}
+            </div>
+          )}
+
+          {flipMode === 'sampler' && (
+            <div className="grid grid-cols-2 gap-1" data-testid={`deck-sampler-${deckKey}`}>
+              {SAMPLER_PADS.map((pad) => (
+                <button
+                  key={pad.id}
+                  type="button"
+                  onPointerDown={(event) => {
+                    event.preventDefault();
+                    sampler.play(pad.id);
+                  }}
+                  className="min-h-11 rounded-lg border text-[9px] font-black uppercase tracking-wider active:scale-95"
+                  style={{
+                    borderColor: `${pad.color}77`,
+                    background: `linear-gradient(160deg, ${pad.color}22, rgba(0,0,0,0.55))`,
+                    color: pad.color,
+                  }}
+                >
+                  {pad.label}
+                </button>
               ))}
             </div>
           )}
@@ -834,13 +883,97 @@ export default function ClassicProView({
   return (
     <div
       className={cn(
-        'touch-console flex h-full w-full min-h-0 flex-col overflow-hidden',
+        'touch-console relative flex h-full w-full min-h-0 flex-col overflow-hidden',
         className,
       )}
       data-testid="classic-pro-view"
       data-tick={tick}
     >
-      <div className="grid min-h-0 flex-1 grid-cols-[minmax(0,1fr)_clamp(200px,24vw,290px)_minmax(0,1fr)] gap-1.5 p-1.5">
+      <div className="relative z-20 flex shrink-0 items-center gap-1 px-1.5 pt-1.5">
+        <button
+          type="button"
+          onClick={() => setEqOpen((value) => !value)}
+          aria-expanded={eqOpen}
+          className={cn(
+            'flex h-8 flex-1 items-center justify-center gap-1 rounded-lg border text-[9px] font-black uppercase tracking-wider active:scale-95',
+            eqOpen
+              ? 'border-emerald-300 bg-emerald-400/20 text-emerald-100'
+              : 'border-white/12 bg-white/5 text-white/60',
+          )}
+          data-testid="classic-eq-button"
+        >
+          <SlidersHorizontal size={13} />
+          EQ 10
+        </button>
+        <button
+          type="button"
+          onClick={() => setIs3d((value) => !value)}
+          aria-pressed={is3d}
+          className={cn(
+            'flex h-8 flex-1 items-center justify-center gap-1 rounded-lg border text-[9px] font-black uppercase tracking-wider active:scale-95',
+            is3d
+              ? 'border-spatial-purple/60 bg-spatial-purple/20 text-fuchsia-200'
+              : 'border-white/12 bg-white/5 text-white/60',
+          )}
+          data-testid="classic-3d-button"
+        >
+          <Box size={13} />
+          3D VIEW
+        </button>
+        <button
+          type="button"
+          onClick={() => setKaraokeOpen(true)}
+          className="flex h-8 flex-1 items-center justify-center gap-1 rounded-lg border border-amber-300/50 bg-amber-400/15 text-[9px] font-black uppercase tracking-wider text-amber-100 active:scale-95"
+          data-testid="classic-karaoke-button"
+        >
+          <Tv2 size={13} />
+          KARAOKE
+        </button>
+      </div>
+
+      {eqOpen && (
+        <div
+          className="absolute inset-x-1 top-10 z-40 flex max-h-[70%] flex-col overflow-hidden rounded-2xl border-2 border-emerald-300/40 bg-[#0a0f1d] shadow-[0_24px_80px_rgba(0,0,0,0.85)]"
+          data-testid="classic-eq-drawer"
+        >
+          <div className="flex shrink-0 items-center gap-1 border-b border-white/10 p-1.5">
+            <span className="flex flex-1 items-center gap-1 text-[10px] font-black uppercase tracking-wider text-emerald-200">
+              <SlidersHorizontal size={13} /> EQ GRAFICO 10 BAND
+            </span>
+            <button
+              type="button"
+              onClick={() => setEqOpen(false)}
+              className="flex h-9 w-9 items-center justify-center rounded-lg border border-white/15 bg-white/5 text-white/70 active:scale-95"
+              aria-label={t('classic.close')}
+            >
+              <X size={15} />
+            </button>
+          </div>
+          <div className="min-h-0 flex-1 overflow-y-auto p-2">
+            <EQ10Panel
+              deckKeys={pair}
+              activeDeck={eqDeck}
+              onActiveDeckChange={setEqDeck}
+              states={states}
+              onEQChange={(deckKey, gains) => {
+                engine.setEQ10(deckKey, gains);
+                onDeckChange(deckKey, { eq10: gains });
+              }}
+              className="max-h-[55vh] overflow-auto"
+            />
+          </div>
+        </div>
+      )}
+
+      <div
+        className="grid min-h-0 flex-1 grid-cols-[minmax(0,1fr)_clamp(200px,24vw,290px)_minmax(0,1fr)] gap-1.5 p-1.5 transition-transform duration-300"
+        style={
+          is3d
+            ? { transform: 'perspective(1500px) rotateX(5deg)', transformStyle: 'preserve-3d' }
+            : undefined
+        }
+        data-testid="classic-stage"
+      >
         {renderDeck(pair[0] ?? 'A')}
         {center}
         {renderDeck(pair[1] ?? 'B')}
@@ -860,6 +993,19 @@ export default function ClassicProView({
           <span className="font-mono text-[10px] font-black text-spatial-cyan">{Math.round(masterVolume)}</span>
         </div>
       </div>
+
+      <TouchKaraokeOverlay
+        open={karaokeOpen}
+        onClose={() => setKaraokeOpen(false)}
+        engine={engine}
+        deckKeys={pair}
+        states={states}
+        tracks={tracks}
+        bpmFor={bpmFor}
+        videoUrls={videoUrls ?? { A: null, B: null, C: null, D: null }}
+        musicalKey={musicalKey}
+        onLoadFile={onLoadFile}
+      />
     </div>
   );
 }

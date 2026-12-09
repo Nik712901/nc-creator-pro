@@ -1,8 +1,10 @@
-import { Disc3, Minus, Plus, RotateCcw, Scaling, Type } from 'lucide-react';
+import { Disc3, Minus, Palette, Plus, RotateCcw, Scaling, Type } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { JOG_ZOOM_MAX, JOG_ZOOM_MIN, useJogZoom } from '@/context/JogZoomContext';
 import { TEXT_SCALE_LEVELS, useTextScale } from '@/context/TextScaleContext';
 import { useLanguage } from '@/context/LanguageContext';
+import { useDJTheme } from '@/context/DJThemeContext';
+import { SKIN_OPTIONS } from '@/utils/theme';
 import { cn } from '@/utils/cn';
 
 function ControlCard({
@@ -34,6 +36,7 @@ function ControlCard({
 
 export default function DisplayTab() {
   const { t } = useLanguage();
+  const { skin, setSkin } = useDJTheme();
   const { percent: jogPercent, setZoom, zoomIn, zoomOut, canZoomIn, canZoomOut } = useJogZoom();
   const { percent: textPercent, setScale, increase, decrease, canIncrease, canDecrease, resetTo100 } =
     useTextScale();
@@ -103,6 +106,37 @@ export default function DisplayTab() {
           </div>
         </div>
       </div>
+
+      <ControlCard
+        icon={<Palette size={18} />}
+        title={t('skin.title')}
+        description={t('skin.changeTitle')}
+      >
+        <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-4">
+          {SKIN_OPTIONS.map((option) => {
+            const active = skin === option.id;
+            return (
+              <button
+                key={option.id}
+                type="button"
+                onClick={() => setSkin(option.id)}
+                aria-pressed={active}
+                className={cn(
+                  'min-h-[46px] rounded-xl border px-2 py-1.5 text-left text-[10px] font-black uppercase tracking-wide transition-all active:scale-95',
+                  active
+                    ? 'border-spatial-cyan/60 bg-spatial-cyan/15 text-white shadow-[0_0_14px_rgba(0,243,255,0.18)]'
+                    : 'border-white/10 bg-white/[0.04] text-white/55 hover:text-white/85',
+                )}
+              >
+                <span className="block truncate">{option.label}</span>
+                <span className="mt-0.5 block truncate text-[8px] font-mono font-normal normal-case tracking-normal text-white/35">
+                  {option.tagline}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+      </ControlCard>
 
       <div className="grid gap-3 lg:grid-cols-2">
         <ControlCard

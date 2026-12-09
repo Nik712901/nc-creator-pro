@@ -1,11 +1,14 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { Music2, X } from 'lucide-react';
+import { Box, Music2, SlidersHorizontal, Tv2, X } from 'lucide-react';
 import JogWheel from '@/components/dj/JogWheel';
 import PitchSlider from '@/components/dj/PitchSlider';
 import MechanicalFader from '@/components/common/MechanicalFader';
 import TouchCrossfader from '@/components/touch/TouchCrossfader';
 import FxXYPad from '@/components/touch/FxXYPad';
+import EQ10Panel from '@/components/pro/EQ10Panel';
+import TouchKaraokeOverlay from '@/components/touch/TouchKaraokeOverlay';
 import { ClubFxEngine, type ClubFxId } from '@/engine/ClubFx';
+import { SamplerEngine, type SamplerId } from '@/engine/Sampler';
 import { useLanguage } from '@/context/LanguageContext';
 import { useViewportZoom } from '@/context/ViewportZoomContext';
 import { cn } from '@/utils/cn';
@@ -22,10 +25,13 @@ interface StarterViewProps {
   onSync: (deckKey: DeckKey) => void;
   crossfader: number;
   onCrossfaderChange: (value: number) => void;
+  videoUrls?: Record<DeckKey, string | null>;
+  musicalKey?: string;
+  onLoadFile?: (deckKey: DeckKey, file: File) => void;
   className?: string;
 }
 
-type FxTab = 'xy' | 'club' | 'vocals';
+type FxTab = 'xy' | 'club' | 'vocals' | 'sampler';
 
 const CLUB_PADS: Array<{ kind: 'club'; id: ClubFxId; label: string; color: string }> = [
   { kind: 'club', id: 'trance-riser', label: 'RISER', color: '#00f3ff' },
@@ -52,6 +58,17 @@ const PIANO_NOTES: Array<{ label: string; freq: number }> = [
   { label: 'G', freq: 392.0 },
 ];
 
+const SAMPLER_PADS: Array<{ id: SamplerId; label: string; color: string }> = [
+  { id: 'kick', label: 'KICK', color: '#38bdf8' },
+  { id: 'clap', label: 'CLAP', color: '#f59e0b' },
+  { id: 'hihat1', label: 'HAT', color: '#a3e635' },
+  { id: 'vox', label: 'VOX', color: '#e879f9' },
+  { id: 'siren', label: 'SIREN', color: '#fb7185' },
+  { id: 'riser', label: 'RISER', color: '#00f3ff' },
+  { id: 'drop', label: 'DROP', color: '#bc13fe' },
+  { id: 'laser', label: 'LASER', color: '#22d3ee' },
+];
+
 function deckAccent(deckKey: DeckKey): string {
   if (deckKey === 'A') return '#00f3ff';
   if (deckKey === 'B') return '#bc13fe';
@@ -69,6 +86,9 @@ export default function StarterView({
   onSync,
   crossfader,
   onCrossfaderChange,
+  videoUrls,
+  musicalKey = '08A',
+  onLoadFile,
   className,
 }: StarterViewProps) {
   const { t } = useLanguage();
@@ -77,6 +97,10 @@ export default function StarterView({
   const [selectedDeck, setSelectedDeck] = useState<DeckKey>(pair[0] ?? 'A');
   const [fxOpen, setFxOpen] = useState(false);
   const [fxTab, setFxTab] = useState<FxTab>('xy');
+  const [eqOpen, setEqOpen] = useState(false);
+  const [eqDeck, setEqDeck] = useState<DeckKey>(pair[0] ?? 'A');
+  const [karaokeOpen, setKaraokeOpen] = useState(false);
+  const [is3d, setIs3d] = useState(false);
   const [tick, setTick] = useState(0);
   const [jogSize, setJogSize] = useState(180);
   const stageRef = useRef<HTMLDivElement>(null);
@@ -84,6 +108,7 @@ export default function StarterView({
   const bendRef = useRef<Record<string, number>>({ A: 0, B: 0 });
 
   const club = useMemo(() => new ClubFxEngine(engine), [engine]);
+  const sampler = useMemo(() => new SamplerEngine(engine), [engine]);
 
   useEffect(() => {
     const id = window.setInterval(() => setTick((value) => value + 1), 220);
@@ -244,7 +269,86 @@ export default function StarterView({
         setFxOpen(false);
       }}
     >
-      {/* Pannello FX a 3 schede sopra i piatti */}
+      {/* Barra strumenti touch: EQ 10 bande, vista 3D, Karaoke */}
+      <div className="relative z-20 mb-1 flex shrink-0 items-center gap-1" data-starter-bar>
+        <button
+          type="button"
+          onClick={() => setEqOpen((value) => !value)}
+          aria-expanded={eqOpen}
+          className={cn(
+            'flex h-8 flex-1 items-center justify-center gap-1 rounded-lg border text-[9px] font-black uppercase tracking-wider active:scale-95',
+            eqOpen
+              ? 'border-emerald-300 bg-emerald-400/20 text-emerald-100'
+              : 'border-white/12 bg-white/5 text-white/60',
+          )}
+          data-testid="starter-eq-button"
+        >
+          <SlidersHorizontal size={13} />
+          EQ 10
+        </button>
+        <button
+          type="button"
+          onClick={() => setIs3d((value) => !value)}
+          aria-pressed={is3d}
+          className={cn(
+            'flex h-8 flex-1 items-center justify-center gap-1 rounded-lg border text-[9px] font-black uppercase tracking-wider active:scale-95',
+            is3d
+              ? 'border-spatial-purple/60 bg-spatial-purple/20 text-fuchsia-200'
+              : 'border-white/12 bg-white/5 text-white/60',
+          )}
+          data-testid="starter-3d-button"
+        >
+          <Box size={13} />
+          3D VIEW
+        </button>
+        <button
+          type="button"
+          onClick={() => setKaraokeOpen(true)}
+          className="flex h-8 flex-1 items-center justify-center gap-1 rounded-lg border border-amber-300/50 bg-amber-400/15 text-[9px] font-black uppercase tracking-wider text-amber-100 active:scale-95"
+          data-testid="starter-karaoke-button"
+        >
+          <Tv2 size={13} />
+          KARAOKE
+        </button>
+      </div>
+
+      {/* Drawer EQ 10 bande a scomparsa dall'alto */}
+      {eqOpen && (
+        <div
+          data-fx-panel
+          className="absolute inset-x-1 top-1 z-40 flex max-h-[72%] flex-col overflow-hidden rounded-2xl border-2 border-emerald-300/40 bg-[#0a0f1d] shadow-[0_24px_80px_rgba(0,0,0,0.85)]"
+          data-testid="starter-eq-drawer"
+        >
+          <div className="flex shrink-0 items-center gap-1 border-b border-white/10 p-1.5">
+            <span className="flex flex-1 items-center gap-1 text-[10px] font-black uppercase tracking-wider text-emerald-200">
+              <SlidersHorizontal size={13} /> EQ GRAFICO 10 BAND
+            </span>
+            <button
+              type="button"
+              onClick={() => setEqOpen(false)}
+              className="flex h-9 w-9 items-center justify-center rounded-lg border border-white/15 bg-white/5 text-white/70 active:scale-95"
+              aria-label={t('starter.close')}
+            >
+              <X size={15} />
+            </button>
+          </div>
+          <div className="min-h-0 flex-1 overflow-y-auto p-2">
+            <EQ10Panel
+              deckKeys={pair}
+              activeDeck={eqDeck}
+              onActiveDeckChange={setEqDeck}
+              states={states}
+              onEQChange={(deckKey, gains) => {
+                engine.setEQ10(deckKey, gains);
+                onDeckChange(deckKey, { eq10: gains });
+              }}
+              className="max-h-[56vh] overflow-auto"
+            />
+          </div>
+        </div>
+      )}
+
+      {/* Pannello FX / SAMPLER a 3 schede sopra i piatti */}
       {fxOpen && (
         <div
           data-fx-panel
@@ -256,6 +360,7 @@ export default function StarterView({
                 { id: 'xy', label: t('starter.xyPad') },
                 { id: 'club', label: t('starter.clubFx') },
                 { id: 'vocals', label: t('starter.oneTouch') },
+                { id: 'sampler', label: 'SAMPLER' },
               ] as Array<{ id: FxTab; label: string }>
             ).map((tab) => (
               <button
@@ -365,13 +470,52 @@ export default function StarterView({
                 </button>
               </div>
             )}
+
+            {fxTab === 'sampler' && (
+              <div className="relative" data-testid="starter-sampler">
+                <div className="grid grid-cols-4 grid-rows-2 gap-1.5">
+                  {SAMPLER_PADS.map((pad) => (
+                    <button
+                      key={pad.id}
+                      type="button"
+                      onPointerDown={(event) => {
+                        event.preventDefault();
+                        sampler.play(pad.id);
+                      }}
+                      className="flex min-h-[54px] items-center justify-center rounded-lg border text-[9px] font-black uppercase tracking-wider active:scale-95"
+                      style={{
+                        borderColor: `${pad.color}77`,
+                        background: `linear-gradient(160deg, ${pad.color}22, rgba(0,0,0,0.55))`,
+                        color: pad.color,
+                      }}
+                    >
+                      {pad.label}
+                    </button>
+                  ))}
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setFxOpen(false)}
+                  className="absolute left-1/2 top-1/2 z-10 flex h-9 w-9 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border-2 border-white/40 bg-black/85 text-white shadow-[0_0_18px_rgba(0,0,0,0.9)] active:scale-90"
+                  aria-label={t('starter.close')}
+                >
+                  <X size={15} />
+                </button>
+              </div>
+            )}
           </div>
         </div>
       )}
-
-      {/* Due piatti grandi + sliders: il piatto è il protagonista assoluto.
-          Portrait stretto: deck impilati a piena larghezza (piatto ~2.4x). */}
-      <div ref={stageRef} className="grid min-h-0 flex-1 grid-cols-2 gap-1.5 max-[560px]:portrait:grid-cols-1" data-testid="starter-stage">
+      <div
+        ref={stageRef}
+        style={
+          is3d
+            ? { transform: 'perspective(1400px) rotateX(6deg)', transformStyle: 'preserve-3d' }
+            : undefined
+        }
+        className="grid min-h-0 flex-1 grid-cols-2 gap-1.5 transition-transform duration-300 max-[560px]:portrait:grid-cols-1"
+        data-testid="starter-stage"
+      >
         {pair.map((deckKey, index) => {
           const accent = deckAccent(deckKey);
           const state = states[deckKey];
@@ -518,6 +662,19 @@ export default function StarterView({
           <Music2 size={14} />
         </div>
       </div>
+
+      <TouchKaraokeOverlay
+        open={karaokeOpen}
+        onClose={() => setKaraokeOpen(false)}
+        engine={engine}
+        deckKeys={pair}
+        states={states}
+        tracks={tracks}
+        bpmFor={bpmFor}
+        videoUrls={videoUrls ?? { A: null, B: null, C: null, D: null }}
+        musicalKey={musicalKey}
+        onLoadFile={onLoadFile}
+      />
     </div>
   );
 }
