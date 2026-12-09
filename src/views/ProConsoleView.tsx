@@ -1543,14 +1543,14 @@ export default function ProConsoleView({ video = false, automix = false }: ProCo
   );
 
   const leftDock = (
-    <aside className={cn('min-h-0 min-w-0 overflow-hidden rounded-xl border border-white/10 bg-black/35 p-2 transition-all', dockLeftOpen ? 'w-full' : 'w-10')}>
+    <aside className={cn('min-h-0 min-w-0 overflow-hidden rounded-xl border border-white/10 bg-black/35 p-2 transition-all', dockLeftOpen ? 'w-72' : 'w-7')}>
       {dockLeftOpen ? (
         <div className="h-full min-h-0 flex flex-col gap-2">
           <div className="flex flex-wrap items-center justify-between gap-1.5 shrink-0">
             <span className="text-[10px] font-black uppercase tracking-widest text-white/70">🎤 Voice / Mic Regia</span>
             <div className="flex items-center gap-1.5">
               <button type="button" onClick={() => detachDock('vocals')} className="rounded-lg border border-spatial-cyan/40 bg-spatial-cyan/10 px-2.5 py-1.5 text-[10px] font-bold whitespace-nowrap text-spatial-cyan active:scale-95" title="Apri Vocali in una finestra separata">↗ STACCA FINESTRA</button>
-              <button type="button" onClick={() => setDockLeftOpen(false)} className="rounded-lg border border-white/10 px-2.5 py-1.5 text-[10px] font-bold whitespace-nowrap text-white/55 active:scale-95">HIDE</button>
+              <button type="button" onClick={() => setDockLeftOpen(false)} className="rounded-lg border border-white/10 px-2.5 py-1.5 text-[10px] font-bold whitespace-nowrap text-white/55 active:scale-95">▼ HIDE</button>
             </div>
           </div>
           <div className="rounded-lg border border-emerald-400/30 bg-emerald-500/10 p-2">
@@ -1638,14 +1638,14 @@ export default function ProConsoleView({ video = false, automix = false }: ProCo
   );
 
   const rightDock = (
-    <aside className={cn('min-h-0 min-w-0 overflow-hidden rounded-xl border border-white/10 bg-black/35 p-2 transition-all', dockRightOpen ? 'w-full' : 'w-10')}>
+    <aside className={cn('min-h-0 min-w-0 overflow-hidden rounded-xl border border-white/10 bg-black/35 p-2 transition-all', dockRightOpen ? 'w-88' : 'w-7')}>
       {dockRightOpen ? (
         <div className="h-full min-h-0 flex flex-col gap-2">
           <div className="flex flex-wrap items-center justify-between gap-1.5 shrink-0">
             <span className="text-[10px] font-black uppercase tracking-widest text-white/70">FX / Stems / Arrangement</span>
             <div className="flex items-center gap-1.5">
               <button type="button" onClick={() => detachDock('fx')} className="rounded-lg border border-spatial-cyan/40 bg-spatial-cyan/10 px-2.5 py-1.5 text-[10px] font-bold whitespace-nowrap text-spatial-cyan active:scale-95" title="Apri Effetti & Stems in una finestra separata">↗ STACCA FINESTRA</button>
-              <button type="button" onClick={() => setDockRightOpen(false)} className="rounded-lg border border-white/10 px-2.5 py-1.5 text-[10px] font-bold whitespace-nowrap text-white/55 active:scale-95">HIDE</button>
+              <button type="button" onClick={() => setDockRightOpen(false)} className="rounded-lg border border-white/10 px-2.5 py-1.5 text-[10px] font-bold whitespace-nowrap text-white/55 active:scale-95">► HIDE</button>
             </div>
           </div>
           <div className="shrink-0 min-h-[160px]">
@@ -1679,21 +1679,21 @@ export default function ProConsoleView({ video = false, automix = false }: ProCo
 
   const topDock = (
     <div className="shrink rounded-xl border border-white/10 bg-black/35 p-2 min-h-0 max-h-[34%] overflow-auto">
-      <div className="flex items-center gap-1.5 flex-wrap mb-2">
-        <span className="text-[10px] font-black uppercase tracking-widest text-white/45 mr-1">Top Dock</span>
-        {regiaButton('2 Waveform + Magic Cue', dockTopMode === 'wave', () => setDockTopMode('wave'), '#00f3ff')}
-        {regiaButton('Karaoke & Video', dockTopMode === 'karaoke', () => setDockTopMode('karaoke'), '#f59e0b')}
-        {regiaButton('Piano / Synth 2 Oct', dockTopMode === 'piano', () => setDockTopMode('piano'), '#bc13fe')}
-        {regiaButton('EQ Grafico 10-Band', dockTopMode === 'eq', () => setDockTopMode('eq'), '#10b981')}
-        <div className="ml-auto flex items-center gap-1 flex-wrap">
-          {(dockTopMode === 'piano' || dockTopMode === 'karaoke') && (
-            <button type="button" onClick={() => detachDock(dockTopMode === 'karaoke' ? 'video' : 'piano')} className="rounded-lg border border-spatial-cyan/40 bg-spatial-cyan/10 px-2.5 py-1.5 text-[10px] font-bold whitespace-nowrap text-spatial-cyan active:scale-95" title="Apri il modulo in una finestra separata">↗ STACCA FINESTRA</button>
-          )}
-          {regiaButton('LEFT', dockLeftOpen, () => setDockLeftOpen((v) => !v), '#f472b6')}
-          {regiaButton('RIGHT', dockRightOpen, () => setDockRightOpen((v) => !v), '#38bdf8')}
-          {regiaButton('BOTTOM', dockBottomOpen, () => setDockBottomOpen((v) => !v), '#a3e635')}
-          {dockTopMode === 'karaoke' && regiaButton('⛶ FULLSCREEN', karaokeFullscreen, () => setKaraokeFullscreen((v) => !v), '#f59e0b')}
-        </div>
+        <div className="flex items-center gap-1.5 flex-wrap mb-2">
+          <span className="text-[10px] font-black uppercase tracking-widest text-white/45 mr-1">Top Dock</span>
+          {regiaButton('2 Waveform + Magic Cue', dockTopMode === 'wave', () => setDockTopMode('wave'), '#00f3ff')}
+          {regiaButton('Karaoke & Video', dockTopMode === 'karaoke', () => setDockTopMode('karaoke'), '#f59e0b')}
+          {regiaButton('Piano / Synth 2 Oct', dockTopMode === 'piano', () => setDockTopMode('piano'), '#bc13fe')}
+          {regiaButton('EQ Grafico 10-Band', dockTopMode === 'eq', () => setDockTopMode('eq'), '#10b981')}
+          <div className="flex items-center gap-1">
+            {(dockTopMode === 'piano' || dockTopMode === 'karaoke') && (
+              <button type="button" onClick={() => detachDock(dockTopMode === 'karaoke' ? 'video' : 'piano')} className="rounded-lg border border-spatial-cyan/40 bg-spatial-cyan/10 px-2.5 py-1.5 text-[10px] font-bold whitespace-nowrap text-spatial-cyan active:scale-95" title="Apri il modulo in una finestra separata">↗ STACCA FINESTRA</button>
+            )}
+            {dockTopMode === 'wave' && <button type="button" onClick={() => setDockTopMode('karaoke')} className="rounded-lg border border-spatial-cyan/40 bg-spatial-cyan/10 px-2.5 py-1.5 text-[10px] font-bold whitespace-nowrap text-spatial-cyan active:scale-95" title="Nascondi dock superiore">▲ HIDE</button>}
+            {dockTopMode === 'karaoke' && <button type="button" onClick={() => setDockTopMode('wave')} className="rounded-lg border border-spatial-cyan/40 bg-spatial-cyan/10 px-2.5 py-1.5 text-[10px] font-bold whitespace-nowrap text-spatial-cyan active:scale-95" title="Nascondi dock superiore">▲ HIDE</button>}
+            {dockTopMode === 'piano' && <button type="button" onClick={() => setDockTopMode('wave')} className="rounded-lg border border-spatial-cyan/40 bg-spatial-cyan/10 px-2.5 py-1.5 text-[10px] font-bold whitespace-nowrap text-spatial-cyan active:scale-95" title="Nascondi dock superiore">▲ HIDE</button>}
+            {dockTopMode === 'eq' && <button type="button" onClick={() => setDockTopMode('wave')} className="rounded-lg border border-spatial-cyan/40 bg-spatial-cyan/10 px-2.5 py-1.5 text-[10px] font-bold whitespace-nowrap text-spatial-cyan active:scale-95" title="Nascondi dock superiore">▲ HIDE</button>}
+          </div>
       </div>
       {dockTopMode === 'wave' && <div className="min-h-0">{waveformStrip}</div>}
       {dockTopMode === 'karaoke' && (
