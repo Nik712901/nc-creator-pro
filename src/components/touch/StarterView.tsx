@@ -134,7 +134,12 @@ export default function StarterView({
       const byWidth = cssWidth - 12 - 52 - 10;
       // Padding deck + header traccia + footer BPM/SYNC + gap.
       const byHeight = cssHeight - 12 - 22 - 30 - 10;
-      const target = Math.min(byWidth, byHeight, cssHeight * 0.85);
+      // Su desktop limita a min(44vh, 330px) per proporzioni hardware realistiche;
+      // su tablet/smartphone il vinile resta grande per il tocco.
+      const desktopCap = typeof window !== 'undefined' && window.innerWidth > 1180
+        ? Math.min(window.innerHeight * 0.44, 330)
+        : 680;
+      const target = Math.min(byWidth, byHeight, cssHeight * 0.85, desktopCap);
       setJogSize(Math.max(72, Math.round(target)));
     };
 
@@ -304,7 +309,7 @@ export default function StarterView({
         <button
           type="button"
           onClick={() => setKaraokeOpen(true)}
-          className="flex h-8 flex-1 items-center justify-center gap-1 rounded-lg border border-amber-300/50 bg-amber-400/15 text-[9px] font-black uppercase tracking-wider text-amber-100 active:scale-95"
+                        className="rounded-lg border px-2.5 py-1.5 text-xs font-bold whitespace-nowrap text-amber-200 active:scale-95"
           data-testid="starter-karaoke-button"
         >
           <Tv2 size={13} />
@@ -369,7 +374,7 @@ export default function StarterView({
                 onClick={() => setFxTab(tab.id)}
                 aria-pressed={fxTab === tab.id}
                 className={cn(
-                  'min-h-9 flex-1 rounded-lg border px-1 text-[9px] font-black uppercase tracking-wider active:scale-95',
+                  'rounded-lg border px-2.5 py-1.5 text-xs font-bold whitespace-nowrap transition-all active:scale-95',
                   fxTab === tab.id
                     ? 'border-spatial-cyan/60 bg-spatial-cyan/15 text-spatial-cyan'
                     : 'border-white/10 bg-white/5 text-white/55',
@@ -403,7 +408,7 @@ export default function StarterView({
                       event.preventDefault();
                       void club.play(pad.id);
                     }}
-                    className="flex min-h-[54px] items-center justify-center rounded-lg border text-[9px] font-black uppercase tracking-wider active:scale-95"
+                                  className="rounded-lg border px-2.5 py-1.5 text-xs font-bold whitespace-nowrap text-white/60 active:scale-95"
                     style={{
                       borderColor: `${pad.color}77`,
                       background: `linear-gradient(160deg, ${pad.color}22, rgba(0,0,0,0.55))`,
@@ -482,7 +487,7 @@ export default function StarterView({
                         event.preventDefault();
                         sampler.play(pad.id);
                       }}
-                      className="flex min-h-[54px] items-center justify-center rounded-lg border text-[9px] font-black uppercase tracking-wider active:scale-95"
+                                    className="rounded-lg border px-2.5 py-1.5 text-xs font-bold whitespace-nowrap text-white/60 active:scale-95"
                       style={{
                         borderColor: `${pad.color}77`,
                         background: `linear-gradient(160deg, ${pad.color}22, rgba(0,0,0,0.55))`,
@@ -562,7 +567,7 @@ export default function StarterView({
                 >
                   {deckKey}
                 </span>
-                <span className="min-w-0 flex-1 truncate text-[9px] font-black uppercase tracking-wider text-white/70">
+                <span className="rounded-lg border px-2.5 py-1.5 text-xs font-bold whitespace-nowrap text-white/60 active:scale-95">
                   {tracks[deckKey]?.title ?? t('starter.noTrack')}
                 </span>
               </div>
@@ -637,7 +642,7 @@ export default function StarterView({
         <button
           type="button"
           onClick={() => handleCue(selectedDeck)}
-          className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border border-amber-300/50 bg-amber-400/15 text-[9px] font-black uppercase text-amber-200 active:scale-95"
+          className="rounded-lg border px-2.5 py-1.5 text-xs font-bold whitespace-nowrap text-amber-200 active:scale-95"
           aria-label={t('starter.cue')}
         >
           {selected.isCue ? t('starter.cueSet') : t('starter.cue')}

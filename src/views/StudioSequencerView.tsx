@@ -561,7 +561,7 @@ export default function StudioSequencerView({ onBack }: StudioSequencerViewProps
 
   return (
     <AutoFitStage enabled>
-      <div className="h-full flex flex-col overflow-hidden">
+      <div className="h-full flex flex-col overflow-hidden pt-14">
         <div className="flex shrink-0 flex-wrap items-center justify-between gap-3 mb-4">
         <div className="flex items-center gap-3">
           <button type="button" onClick={onBack} className="btn-spatial p-2.5 rounded-xl" aria-label="Torna alla console DJ">

@@ -15,8 +15,7 @@ import { usePerformanceMode, type PerformanceMode } from '@/context/PerformanceM
 import { useLanguage } from '@/context/LanguageContext';
 import { useInterfaceMode, isAndroidOrIPadPlatform } from '@/context/InterfaceModeContext';
 import { useLicense } from '@/licensing/LicenseContext';
-import { openDetachedModule, isElectronDesktop, type DetachedModuleId } from '@/utils/detachedWindows';
-import { requestQuickLoad } from '@/utils/quickLoadBus';
+import { isElectronDesktop, type DetachedModuleId } from '@/utils/detachedWindows';
 import SkinSwitcher from './SkinSwitcher';
 import { cn } from '@/utils/cn';
 
@@ -84,21 +83,9 @@ export default function NCProMenu({
 
   const handleModule = (id: DetachedModuleId) => {
     onClose();
-    if (id === 'library') {
-      if (isDesktop) openDetachedModule('library');
-      else requestQuickLoad('A');
-      return;
-    }
-    if (isDesktop) {
-      openDetachedModule(id);
-      return;
-    }
-    if (id === 'video') {
-      setMode('video');
-      return;
-    }
-    // Su telefono/tablet piano, vocali e FX vivono dentro CLASSIC PRO.
-    setMode('classic');
+    // Regia/console: apri il dock integrato (desktop) o il modale interno (touch/web).
+    // La finestra esterna resta disponibile solo dal pulsante "↗ STACCA FINESTRA".
+    window.dispatchEvent(new CustomEvent('nc:open-module', { detail: { id } }));
   };
 
   const toggleFullscreen = () => {
@@ -250,7 +237,7 @@ export default function NCProMenu({
                     {t(item.labelKey)}
                   </span>
                   <span className="mt-0.5 block break-words text-[9px] font-medium leading-snug text-white/35">
-                    {isDesktop ? t('menu.module.detached') : t(item.hintKey)}
+                    {t(item.hintKey)}
                   </span>
                 </span>
               </button>

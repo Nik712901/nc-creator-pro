@@ -145,8 +145,13 @@ export default function ClassicProView({
       const byWidth = cssWidth - 12 - 50 - 10;
       // Header traccia (20) + riga CUE/PLAY/SYNC/TOOLS (36) + gap.
       const byHeight = cssHeight - 12 - 20 - 36 - 12;
-      const target = Math.min(byWidth, byHeight, cssHeight * 0.86);
-      setJogSize(Math.max(120, Math.min(700, Math.round(target))));
+      // Su desktop limita a min(44vh, 330px) per proporzioni hardware realistiche;
+      // su tablet/smartphone il vinile resta grande per il tocco.
+      const desktopCap = typeof window !== 'undefined' && window.innerWidth > 1180
+        ? Math.min(window.innerHeight * 0.44, 330)
+        : 700;
+      const target = Math.min(byWidth, byHeight, cssHeight * 0.86, desktopCap);
+      setJogSize(Math.max(120, Math.round(target)));
     };
 
     calc();
@@ -290,7 +295,7 @@ export default function ClassicProView({
         data-testid={`deck-flip-panel-${deckKey}`}
       >
         <div className="flex shrink-0 items-center gap-1">
-          <span className="flex min-w-0 flex-1 items-center gap-1 text-[9px] font-black uppercase tracking-wider text-white/60">
+                            <span className="rounded-lg border px-2.5 py-1.5 text-xs font-bold whitespace-nowrap text-spatial-cyan/20 text-white/45">
             <SlidersHorizontal size={12} className="shrink-0 text-spatial-cyan" />
             <span className="truncate">{t('classic.deckTools')} {deckKey}</span>
           </span>
@@ -394,7 +399,7 @@ export default function ClassicProView({
                     key={cue.label}
                     type="button"
                     onClick={() => jumpToCue(deckKey, index)}
-                    className="min-h-11 rounded-lg border text-[8px] font-black uppercase tracking-wider active:scale-95"
+                    className="rounded-lg border px-2.5 py-1.5 text-xs font-bold whitespace-nowrap text-spatial-cyan active:scale-95"
                     style={{
                       borderColor: `${cue.color}66`,
                       background: set ? `${cue.color}33` : 'rgba(255,255,255,0.04)',
@@ -457,7 +462,7 @@ export default function ClassicProView({
                     event.preventDefault();
                     sampler.play(pad.id);
                   }}
-                  className="min-h-11 rounded-lg border text-[9px] font-black uppercase tracking-wider active:scale-95"
+                  className="rounded-lg border px-2.5 py-1.5 text-xs font-bold whitespace-nowrap text-spatial-cyan active:scale-95"
                   style={{
                     borderColor: `${pad.color}77`,
                     background: `linear-gradient(160deg, ${pad.color}22, rgba(0,0,0,0.55))`,
@@ -552,14 +557,14 @@ export default function ClassicProView({
               <button
                 type="button"
                 onClick={() => handleCue(deckKey)}
-                className="min-h-9 rounded-lg border border-amber-300/45 bg-amber-400/10 text-[9px] font-black uppercase text-amber-200 active:scale-95"
+                className="rounded-lg border px-2.5 py-1.5 text-xs font-bold whitespace-nowrap text-amber-200 active:scale-95"
               >
                 {t('starter.cue')}
               </button>
               <button
                 type="button"
                 onClick={() => onSync(deckKey)}
-                className="min-h-9 rounded-lg border border-white/15 bg-white/5 text-[9px] font-black uppercase text-white/65 active:scale-95"
+                className="rounded-lg border px-2.5 py-1.5 text-xs font-bold whitespace-nowrap text-white/65 active:scale-95"
               >
                 {t('starter.sync')}
               </button>

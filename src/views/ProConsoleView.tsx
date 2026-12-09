@@ -40,6 +40,12 @@ import { getVocalSettings, replaceVocalSettings } from '@/engine/vocalSettingsSt
 import type { NCProjectFile } from '@/utils/projectFile';
 import { WavRecorder, downloadBlob } from '@/engine/WavRecorder';
 import { getLiveVocalFx } from '@/engine/LiveVocalFx';
+import {
+  detachedModuleTitle,
+  isElectronDesktop,
+  openDetachedModule,
+  type DetachedModuleId,
+} from '@/utils/detachedWindows';
 import { cn } from '@/utils/cn';
 import type {
   AIDjVibe,
@@ -55,8 +61,6 @@ import type {
 const ACTIVE_DECKS: DeckKey[] = ['A', 'B'];
 const FALLBACK_BPM = 128;
 const NEUTRAL_EQ = { low: 12, mid: 12, high: 12 };
-/** Diametro JogWheel dei due grandi deck DJ.NC.AY. */
-const JOG_SIZE_2_DECK = 520;
 
 function createDeckState(): ProDeckState {
   return {
@@ -154,6 +158,13 @@ export default function ProConsoleView({ video = false, automix = false }: ProCo
   const [dockBottomOpen, setDockBottomOpen] = useState(true);
   const [dockTopMode, setDockTopMode] = useState<'wave' | 'karaoke' | 'piano' | 'eq'>('wave');
   const [karaokeFullscreen, setKaraokeFullscreen] = useState(false);
+  const [detachedDocks, setDetachedDocks] = useState<{ left: boolean; right: boolean; bottom: boolean; top: boolean }>({
+    left: false,
+    right: false,
+    bottom: false,
+    top: false,
+  });
+  const [touchModule, setTouchModule] = useState<'piano' | 'vocals' | 'fx' | 'video' | 'library' | null>(null);
   const [voiceAutoTune, setVoiceAutoTune] = useState(true);
   const [voiceChanger, setVoiceChanger] = useState<'natural' | 'female' | 'male' | 'robot' | 'chipmunk' | 'demon' | 'arena' | 'megaphone'>('natural');
   const [voiceFx, setVoiceFx] = useState({ compressor: true, oneTouch: true, level: 72 });
@@ -357,6 +368,62 @@ export default function ProConsoleView({ video = false, automix = false }: ProCo
     const openVideoOut = () => setVideoOutOpen(true);
     window.addEventListener('nc:open-video-out', openVideoOut);
     return () => window.removeEventListener('nc:open-video-out', openVideoOut);
+  }, []);
+
+  // ── Menu NC: un solo comportamento per modulo ──────────────────────────
+  // Desktop nativo (Electron): attiva il dock integrato della Regia Concerto.
+  // Web / iPad / tablet / Android: apre il modulo a tutto schermo interno.
+  const openModule = useCallback((id: DetachedModuleId) => {
+    if (isElectronDesktop()) {
+      if (id === 'piano') {
+        setDockTopMode('piano');
+        return;
+      }
+      if (id === 'video') {
+        setDockTopMode('karaoke');
+        return;
+      }
+      if (id === 'vocals') {
+        setDetachedDocks((d) => ({ ...d, left: false }));
+        setDockLeftOpen(true);
+        return;
+      }
+      if (id === 'fx') {
+        setDetachedDocks((d) => ({ ...d, right: false }));
+        setDockRightOpen(true);
+        return;
+      }
+      setDetachedDocks((d) => ({ ...d, bottom: false }));
+      setDockBottomOpen(true);
+      setDockTab('library');
+      return;
+    }
+    setTouchModule(id);
+  }, []);
+
+  useEffect(() => {
+    const handler = (event: Event) => {
+      const id = (event as CustomEvent<{ id?: DetachedModuleId }>).detail?.id;
+      if (id) openModule(id);
+    };
+    window.addEventListener('nc:open-module', handler as EventListener);
+    return () => window.removeEventListener('nc:open-module', handler as EventListener);
+  }, [openModule]);
+
+  // “↗ STACCA FINESTRA”: nasconde il dock interno e usa la finestra separata.
+  const detachDock = useCallback((id: DetachedModuleId) => {
+    const opened = openDetachedModule(id);
+    if (!opened) return;
+    if (id === 'vocals') {
+      setDetachedDocks((d) => ({ ...d, left: true }));
+      setDockLeftOpen(false);
+    } else if (id === 'fx') {
+      setDetachedDocks((d) => ({ ...d, right: true }));
+      setDockRightOpen(false);
+    } else if (id === 'library') {
+      setDetachedDocks((d) => ({ ...d, bottom: true }));
+      setDockBottomOpen(false);
+    }
   }, []);
 
   useEffect(() => {
@@ -965,8 +1032,11 @@ export default function ProConsoleView({ video = false, automix = false }: ProCo
     </div>
   );
 
-  // Jog-wheel a piena dimensione: niente calcolo responsive che li restringe.
-  const jogSizeLarge = JOG_SIZE_2_DECK;
+  // Jog-wheel proporzionato per la Regia Concerto: riempie i box deck senza
+  // diventare "disco volante" su monitor grandi (max 38vh / 290px).
+  const jogSizeLarge = Math.round(
+    typeof window !== 'undefined' ? Math.min(window.innerHeight * 0.38, 290) : 290,
+  );
 
   const mixer = (
     <ProMixer
@@ -989,6 +1059,21 @@ export default function ProConsoleView({ video = false, automix = false }: ProCo
       className={cn(isFullConsole ? 'h-full w-full min-w-0' : 'min-h-[300px]')}
     />
   );
+
+  const aiDockState = {
+    enabled: aiDjEnabled,
+    onToggle: handleAiDjToggle,
+    vibe,
+    onVibeChange: setVibe,
+    transitionMode,
+    onTransitionModeChange: setTransitionMode,
+    transitionBeats,
+    onTransitionBeatsChange: setTransitionBeats,
+    progress: transitionProgress,
+    onMixNow: handleAutoMix,
+    onTakeOver: handleTakeOver,
+    advice: aiAdvice,
+  };
 
   const bottom = (
     <div
@@ -1098,6 +1183,142 @@ export default function ProConsoleView({ video = false, automix = false }: ProCo
         title={tracks.A?.title ?? tracks.B?.title ?? null}
         transition={videoTransition}
       />
+
+      {/* Moduli NC a tutto schermo interno (Web / iPad / tablet / Android APK).
+          Su desktop Electron il menu attiva invece i dock della Regia. */}
+      {touchModule && (
+        <div
+          className="fixed inset-0 z-[300] flex flex-col bg-[#0a0f1d] text-white"
+          role="dialog"
+          aria-modal="true"
+          data-testid="pro-module-modal"
+          data-module={touchModule}
+        >
+          <div className="flex shrink-0 items-center justify-between gap-3 border-b border-white/10 bg-black/50 px-3 py-2">
+            <span className="min-w-0 truncate text-sm font-black uppercase tracking-widest sm:text-base">
+              {detachedModuleTitle(touchModule)}
+            </span>
+            <button
+              type="button"
+              onClick={() => setTouchModule(null)}
+              className="flex min-h-11 shrink-0 items-center gap-2 rounded-xl border-2 border-rose-300/60 bg-rose-500/20 px-4 text-xs font-black uppercase tracking-widest text-rose-100 active:scale-95"
+              data-testid="pro-module-close"
+            >
+              ✕ CHIUDI
+            </button>
+          </div>
+          <div className="min-h-0 flex-1 overflow-auto overscroll-contain p-2 sm:p-3">
+            {touchModule === 'piano' && (
+              <div className="min-w-[680px]">
+                <PianoSynthBar className="w-full" />
+              </div>
+            )}
+
+            {touchModule === 'vocals' && (
+              <VocalDirectPanel
+                musicalKey={performanceKey}
+                bpm={performanceBpm}
+                className="mx-auto max-w-4xl"
+              />
+            )}
+
+            {touchModule === 'fx' && (
+              <div className="grid gap-2 lg:grid-cols-2">
+                <div className="rounded-xl border border-white/10 bg-black/30 p-2">
+                  <div className="mb-1 text-[10px] font-black uppercase tracking-widest text-white/45">
+                    FX XY · Deck {eqDeck}
+                  </div>
+                  <FxXYPad engine={engine} deckKey={eqDeck} className="h-[240px]" />
+                </div>
+                <div className="rounded-xl border border-white/10 bg-black/30 p-2">
+                  <div className="mb-1 text-[10px] font-black uppercase tracking-widest text-white/45">
+                    20 Club &amp; Trance Effects
+                  </div>
+                  <ClubTranceFxPanel engine={engine} className="h-auto" />
+                </div>
+                <div className="rounded-xl border border-white/10 bg-black/30 p-2 lg:col-span-2">
+                  <div className="mb-1.5 text-[10px] font-black uppercase tracking-widest text-white/45">
+                    Stems Isolation (Deck {eqDeck})
+                  </div>
+                  <div className="flex flex-wrap gap-1.5">
+                    {(['vocal', 'kick', 'bass', 'instr'] as const).map((stem) => {
+                      const active = Boolean(deckStates[eqDeck].stems[stem]);
+                      const label =
+                        stem === 'vocal'
+                          ? 'Voce'
+                          : stem === 'kick'
+                            ? 'Batteria'
+                            : stem === 'bass'
+                              ? 'Basso'
+                              : 'Strumenti';
+                      return (
+                        <button
+                          key={stem}
+                          type="button"
+                          onClick={() =>
+                            handleDeckChange(eqDeck, {
+                              stems: { ...deckStates[eqDeck].stems, [stem]: !active },
+                            })
+                          }
+                          className={cn(
+                            'rounded-lg border px-2.5 py-1.5 text-xs font-bold whitespace-nowrap active:scale-95',
+                            active
+                              ? 'border-emerald-300 bg-emerald-400 text-black'
+                              : 'border-white/15 bg-black/30 text-white/75',
+                          )}
+                        >
+                          {label}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {touchModule === 'video' && (
+              <div className="grid grid-cols-1 gap-2 md:grid-cols-2">
+                <VideoDeckScreen deckKey="A" accent={DECK_ACCENTS.A} title={tracks.A?.title ?? null} artist={null} bpm={bpmFor('A')} isPlaying={deckStates.A.isPlaying} position={videoPositions.A} duration={tracks.A?.duration ?? engine.getDuration('A')} mediaSrc={videoUrls.A} onOpenExternal={handleOpenVideoOut} className="min-h-[220px]" />
+                <VideoDeckScreen deckKey="B" accent={DECK_ACCENTS.B} title={tracks.B?.title ?? null} artist={null} bpm={bpmFor('B')} isPlaying={deckStates.B.isPlaying} position={videoPositions.B} duration={tracks.B?.duration ?? engine.getDuration('B')} mediaSrc={videoUrls.B} onOpenExternal={handleOpenVideoOut} className="min-h-[220px]" />
+                <div className="md:col-span-2">
+                  <VideoCommandPanel deckKey={videoCommandDeck} isPlaying={deckStates[videoCommandDeck].isPlaying} isCue={deckStates[videoCommandDeck].isCue} vocalMuted={Boolean(deckStates[videoCommandDeck].stems.vocal)} micLevel={micLevel} vocalDelay={vocalDelay} vocalReverb={vocalReverb} harmonizer={harmonizer} onCommand={handleVideoCommand} onKeyShift={handleKeyShift} onSpeedChange={handleSpeedAdjust} onVocalMute={handleVocalMute} onMicChange={handleMicChange} onVocalDelayChange={handleVocalDelayChange} onVocalReverbChange={handleVocalReverbChange} onHarmonizerChange={handleHarmonizerChange} onOpenVideoOut={handleOpenVideoOut} onAutoMix={handleAutoMix} onCuePad={handleVideoCuePad} />
+                </div>
+              </div>
+            )}
+
+            {touchModule === 'library' && (
+              <div className="h-[calc(100dvh-116px)] min-h-[420px]">
+                <ConsoleDock
+                  activeTab={dockTab}
+                  onTabChange={setDockTab}
+                  engine={engine}
+                  deckKeys={activeKeys}
+                  activeDeck={eqDeck}
+                  onActiveDeckChange={setEqDeck}
+                  states={deckStates}
+                  onEQChange={handleEQChange}
+                  onDeckChange={handleDeckChange}
+                  library={library}
+                  targetDeck={targetDeck}
+                  onTargetDeckChange={setTargetDeck}
+                  onAddFiles={(files) => {
+                    void handleAddFiles(files);
+                  }}
+                  onLoadTrack={(deckKey, track) => {
+                    void loadTrack(deckKey, track);
+                  }}
+                  favorites={favorites}
+                  onToggleFavorite={handleToggleFavorite}
+                  musicalKey={performanceKey}
+                  bpm={performanceBpm}
+                  ai={aiDockState}
+                  className="h-full w-full"
+                />
+              </div>
+            )}
+          </div>
+        </div>
+      )}
     </>
   );
 
@@ -1325,9 +1546,12 @@ export default function ProConsoleView({ video = false, automix = false }: ProCo
     <aside className={cn('min-h-0 min-w-0 overflow-hidden rounded-xl border border-white/10 bg-black/35 p-2 transition-all', dockLeftOpen ? 'w-full' : 'w-10')}>
       {dockLeftOpen ? (
         <div className="h-full min-h-0 flex flex-col gap-2">
-          <div className="flex items-center justify-between gap-2 shrink-0">
+          <div className="flex flex-wrap items-center justify-between gap-1.5 shrink-0">
             <span className="text-[10px] font-black uppercase tracking-widest text-white/70">🎤 Voice / Mic Regia</span>
-            <button type="button" onClick={() => setDockLeftOpen(false)} className="h-6 px-2 rounded border border-white/10 text-[9px] font-black text-white/55">HIDE</button>
+            <div className="flex items-center gap-1.5">
+              <button type="button" onClick={() => detachDock('vocals')} className="rounded-lg border border-spatial-cyan/40 bg-spatial-cyan/10 px-2.5 py-1.5 text-[10px] font-bold whitespace-nowrap text-spatial-cyan active:scale-95" title="Apri Vocali in una finestra separata">↗ STACCA FINESTRA</button>
+              <button type="button" onClick={() => setDockLeftOpen(false)} className="rounded-lg border border-white/10 px-2.5 py-1.5 text-[10px] font-bold whitespace-nowrap text-white/55 active:scale-95">HIDE</button>
+            </div>
           </div>
           <div className="rounded-lg border border-emerald-400/30 bg-emerald-500/10 p-2">
             <div className="flex items-center justify-between gap-2">
@@ -1374,7 +1598,7 @@ export default function ProConsoleView({ video = false, automix = false }: ProCo
           </div>
           <div className="rounded-lg border border-cyan-400/20 bg-cyan-500/5 p-2 min-h-0">
             <div className="text-[10px] font-black uppercase tracking-wider text-cyan-100 mb-1">🎭 Live Voice Changer</div>
-            <div className="grid grid-cols-2 gap-1">
+            <div className="flex flex-wrap gap-1.5">
               {([
                 ['natural', 'Natural'],
                 ['female', 'Donna / Acuto'],
@@ -1385,7 +1609,7 @@ export default function ProConsoleView({ video = false, automix = false }: ProCo
                 ['arena', 'Eco Arena'],
                 ['megaphone', 'Megafono'],
               ] as const).map(([id, label]) => (
-                <button key={id} type="button" onClick={() => setVoiceChanger(id)} className={cn('min-h-8 rounded border px-1 text-[9px] font-black uppercase tracking-wide', voiceChanger === id ? 'bg-cyan-300 text-black border-cyan-200' : 'text-white/60 border-white/10 bg-black/30')}>{label}</button>
+                <button key={id} type="button" onClick={() => setVoiceChanger(id)} className={cn('rounded-lg border px-2.5 py-1.5 text-xs font-bold whitespace-nowrap active:scale-95', voiceChanger === id ? 'bg-cyan-300 text-black border-cyan-200' : 'text-white/70 border-white/10 bg-black/30')}>{label}</button>
               ))}
             </div>
           </div>
@@ -1408,7 +1632,7 @@ export default function ProConsoleView({ video = false, automix = false }: ProCo
           </div>
         </div>
       ) : (
-        <button type="button" onClick={() => setDockLeftOpen(true)} className="h-full w-full rounded-md border border-white/10 bg-black/30 text-[10px] font-black uppercase tracking-widest text-white/60" style={{ writingMode: 'vertical-rl', transform: 'rotate(180deg)' }}>VOICE REGIA</button>
+        <button type="button" onClick={() => { setDockLeftOpen(true); setDetachedDocks((d) => ({ ...d, left: false })); }} className="h-full w-full rounded-md border border-white/10 bg-black/30 text-[10px] font-black uppercase tracking-widest text-white/60" style={{ writingMode: 'vertical-rl', transform: 'rotate(180deg)' }}>{detachedDocks.left ? '↩ RIATTACCA' : 'VOICE REGIA'}</button>
       )}
     </aside>
   );
@@ -1417,9 +1641,12 @@ export default function ProConsoleView({ video = false, automix = false }: ProCo
     <aside className={cn('min-h-0 min-w-0 overflow-hidden rounded-xl border border-white/10 bg-black/35 p-2 transition-all', dockRightOpen ? 'w-full' : 'w-10')}>
       {dockRightOpen ? (
         <div className="h-full min-h-0 flex flex-col gap-2">
-          <div className="flex items-center justify-between gap-2 shrink-0">
+          <div className="flex flex-wrap items-center justify-between gap-1.5 shrink-0">
             <span className="text-[10px] font-black uppercase tracking-widest text-white/70">FX / Stems / Arrangement</span>
-            <button type="button" onClick={() => setDockRightOpen(false)} className="h-6 px-2 rounded border border-white/10 text-[9px] font-black text-white/55">HIDE</button>
+            <div className="flex items-center gap-1.5">
+              <button type="button" onClick={() => detachDock('fx')} className="rounded-lg border border-spatial-cyan/40 bg-spatial-cyan/10 px-2.5 py-1.5 text-[10px] font-bold whitespace-nowrap text-spatial-cyan active:scale-95" title="Apri Effetti & Stems in una finestra separata">↗ STACCA FINESTRA</button>
+              <button type="button" onClick={() => setDockRightOpen(false)} className="rounded-lg border border-white/10 px-2.5 py-1.5 text-[10px] font-bold whitespace-nowrap text-white/55 active:scale-95">HIDE</button>
+            </div>
           </div>
           <div className="shrink-0 min-h-[160px]">
             <FxXYPad engine={engine} deckKey={targetDeck} className="h-full min-h-[160px]" />
@@ -1433,19 +1660,19 @@ export default function ProConsoleView({ video = false, automix = false }: ProCo
           </div>
           <div className="shrink-0 rounded-lg border border-white/10 bg-black/25 p-2">
             <div className="text-[9px] font-black uppercase tracking-widest text-white/45 mb-1">Stems Isolation (Deck {eqDeck})</div>
-            <div className="grid grid-cols-4 gap-1">
+            <div className="flex flex-wrap gap-1.5">
               {(['vocal','kick','bass','instr'] as const).map((stem) => {
                 const active = Boolean(deckStates[eqDeck].stems[stem]);
                 const label = stem === 'vocal' ? 'Voce' : stem === 'kick' ? 'Batteria' : stem === 'bass' ? 'Basso' : 'Strumenti';
                 return (
-                  <button key={stem} type="button" onClick={() => handleDeckChange(eqDeck, { stems: { ...deckStates[eqDeck].stems, [stem]: !active } })} className={cn('min-h-8 rounded border text-[9px] font-black uppercase', active ? 'bg-emerald-400 text-black border-emerald-300' : 'text-white/55 border-white/10 bg-black/30')}>{label}</button>
+                  <button key={stem} type="button" onClick={() => handleDeckChange(eqDeck, { stems: { ...deckStates[eqDeck].stems, [stem]: !active } })} className={cn('rounded-lg border px-2.5 py-1.5 text-xs font-bold whitespace-nowrap active:scale-95', active ? 'bg-emerald-400 text-black border-emerald-300' : 'text-white/70 border-white/10 bg-black/30')}>{label}</button>
                 );
               })}
             </div>
           </div>
         </div>
       ) : (
-        <button type="button" onClick={() => setDockRightOpen(true)} className="h-full w-full rounded-md border border-white/10 bg-black/30 text-[10px] font-black uppercase tracking-widest text-white/60" style={{ writingMode: 'vertical-rl' }}>FX / STEMS</button>
+        <button type="button" onClick={() => { setDockRightOpen(true); setDetachedDocks((d) => ({ ...d, right: false })); }} className="h-full w-full rounded-md border border-white/10 bg-black/30 text-[10px] font-black uppercase tracking-widest text-white/60" style={{ writingMode: 'vertical-rl' }}>{detachedDocks.right ? '↩ RIATTACCA' : 'FX / STEMS'}</button>
       )}
     </aside>
   );
@@ -1458,7 +1685,10 @@ export default function ProConsoleView({ video = false, automix = false }: ProCo
         {regiaButton('Karaoke & Video', dockTopMode === 'karaoke', () => setDockTopMode('karaoke'), '#f59e0b')}
         {regiaButton('Piano / Synth 2 Oct', dockTopMode === 'piano', () => setDockTopMode('piano'), '#bc13fe')}
         {regiaButton('EQ Grafico 10-Band', dockTopMode === 'eq', () => setDockTopMode('eq'), '#10b981')}
-        <div className="ml-auto flex items-center gap-1">
+        <div className="ml-auto flex items-center gap-1 flex-wrap">
+          {(dockTopMode === 'piano' || dockTopMode === 'karaoke') && (
+            <button type="button" onClick={() => detachDock(dockTopMode === 'karaoke' ? 'video' : 'piano')} className="rounded-lg border border-spatial-cyan/40 bg-spatial-cyan/10 px-2.5 py-1.5 text-[10px] font-bold whitespace-nowrap text-spatial-cyan active:scale-95" title="Apri il modulo in una finestra separata">↗ STACCA FINESTRA</button>
+          )}
           {regiaButton('LEFT', dockLeftOpen, () => setDockLeftOpen((v) => !v), '#f472b6')}
           {regiaButton('RIGHT', dockRightOpen, () => setDockRightOpen((v) => !v), '#38bdf8')}
           {regiaButton('BOTTOM', dockBottomOpen, () => setDockBottomOpen((v) => !v), '#a3e635')}
@@ -1490,11 +1720,12 @@ export default function ProConsoleView({ video = false, automix = false }: ProCo
     <div className={cn('shrink-0 rounded-xl border border-white/10 bg-black/35 p-1.5 min-h-0', dockBottomOpen ? 'h-[clamp(150px,23%,250px)]' : 'h-10')}>
       {dockBottomOpen ? (
         <div className="h-full min-h-0 flex flex-col gap-1">
-          <div className="flex items-center justify-between gap-2 px-1">
+          <div className="flex flex-wrap items-center justify-between gap-1.5 px-1">
             <span className="text-[10px] font-black uppercase tracking-widest text-white/55">Library / Regia Master</span>
-            <div className="flex items-center gap-1">
-              <button type="button" onClick={handleToggleRecord} className={cn('h-7 px-2 rounded border text-[9px] font-black uppercase', recording ? 'bg-red-500 text-white border-red-300' : 'text-white/65 border-white/10 bg-black/30')}>{recording ? `REC ${recordSeconds.toFixed(1)}s` : 'REC'}</button>
-              <button type="button" onClick={() => setDockBottomOpen(false)} className="h-7 px-2 rounded border border-white/10 text-[9px] font-black text-white/55">HIDE</button>
+            <div className="flex items-center gap-1.5">
+              <button type="button" onClick={handleToggleRecord} className={cn('rounded-lg border px-2.5 py-1.5 text-[10px] font-bold whitespace-nowrap', recording ? 'bg-red-500 text-white border-red-300' : 'text-white/65 border-white/10 bg-black/30')}>{recording ? `REC ${recordSeconds.toFixed(1)}s` : 'REC'}</button>
+              <button type="button" onClick={() => detachDock('library')} className="rounded-lg border border-spatial-cyan/40 bg-spatial-cyan/10 px-2.5 py-1.5 text-[10px] font-bold whitespace-nowrap text-spatial-cyan active:scale-95" title="Apri la Libreria in una finestra separata">↗ STACCA FINESTRA</button>
+              <button type="button" onClick={() => setDockBottomOpen(false)} className="rounded-lg border border-white/10 px-2.5 py-1.5 text-[10px] font-bold whitespace-nowrap text-white/55 active:scale-95">HIDE</button>
             </div>
           </div>
           <ConsoleDock
@@ -1516,12 +1747,12 @@ export default function ProConsoleView({ video = false, automix = false }: ProCo
             onToggleFavorite={handleToggleFavorite}
             musicalKey={performanceKey}
             bpm={performanceBpm}
-            ai={{ enabled: aiDjEnabled, onToggle: handleAiDjToggle, vibe, onVibeChange: setVibe, transitionMode, onTransitionModeChange: setTransitionMode, transitionBeats, onTransitionBeatsChange: setTransitionBeats, progress: transitionProgress, onMixNow: handleAutoMix, onTakeOver: handleTakeOver, advice: aiAdvice }}
+            ai={aiDockState}
             className="flex-1 min-h-0 h-full w-full"
           />
         </div>
       ) : (
-        <button type="button" onClick={() => setDockBottomOpen(true)} className="h-full w-full rounded-md border border-white/10 bg-black/30 text-[10px] font-black uppercase tracking-widest text-white/60">LIBRARY / REGIA MASTER</button>
+        <button type="button" onClick={() => { setDockBottomOpen(true); setDetachedDocks((d) => ({ ...d, bottom: false })); setDockTab('library'); }} className="h-full w-full rounded-md border border-white/10 bg-black/30 text-[10px] font-black uppercase tracking-widest text-white/60">{detachedDocks.bottom ? '↩ RIATTACCA LIBRERIA' : 'LIBRARY / REGIA MASTER'}</button>
       )}
     </div>
   );

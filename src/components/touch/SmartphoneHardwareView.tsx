@@ -383,7 +383,7 @@ export default function SmartphoneHardwareView({
     return (
       <div className="flex flex-col gap-2 min-h-0">
         {showPiano ? (
-          <PianoSynthBar className="h-[62px] w-full shrink-0" />
+          <PianoSynthBar className="w-full shrink-0" />
         ) : (
           <div className="shrink-0 h-[62px] rounded-xl border border-white/12 bg-black/45 flex items-center justify-center">
             <span className="text-[10px] font-black uppercase tracking-widest text-white/45">{t('hardware.pianoPro')}</span>

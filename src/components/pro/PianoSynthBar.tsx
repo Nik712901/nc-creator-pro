@@ -304,7 +304,8 @@ export default function PianoSynthBar({ className }: PianoSynthBarProps) {
     };
   }, [noteOff, noteOn, pcMap]);
 
-  const controlBtn = 'min-h-[17px] px-1 rounded border text-[9px] font-extrabold uppercase tracking-wide transition-all active:scale-95';
+  const controlBtn =
+    'rounded-lg border px-2.5 py-1.5 text-xs font-bold whitespace-nowrap transition-all active:scale-95';
 
   if (!hasFeature('piano.synth')) {
     return (
@@ -321,131 +322,128 @@ export default function PianoSynthBar({ className }: PianoSynthBarProps) {
   return (
     <div
       className={cn(
-        'piano-synth-bar relative z-10 w-full h-[62px] shrink-0 rounded-xl border border-cyan-400/25 bg-gradient-to-r from-black/75 via-slate-950/70 to-black/75 px-2 py-0.5 flex items-stretch gap-1.5 overflow-hidden',
+        'piano-synth-bar relative z-10 w-full shrink-0 rounded-xl border border-cyan-400/25 bg-gradient-to-r from-black/75 via-slate-950/70 to-black/75 p-2 flex flex-col gap-2',
         className,
       )}
     >
-      {/* ZONA 1 - SINISTRA: Strumenti (griglia 5x2, 10 strumenti). */}
-      <div className="w-[26%] shrink-0 flex flex-col justify-center gap-0.5 min-w-0">
-        <div className="text-[10px] font-extrabold uppercase tracking-widest text-cyan-200/90 leading-none px-0.5">STRUMENTI</div>
-        <div className="grid grid-cols-5 gap-0.5">
-          {INSTRUMENTS.map((ins) => {
-            const active = instrument === ins.id;
-            return (
-              <button
-                key={ins.id}
-                type="button"
-                onClick={() => setInstrument(ins.id)}
-                className={cn(
-                  'min-h-[17px] rounded border text-[9px] font-extrabold uppercase tracking-tight leading-none transition-all active:scale-95 truncate px-0.5',
-                  active
-                    ? 'bg-cyan-400 text-black border-cyan-200 shadow-[0_0_10px_rgba(34,211,238,0.55)]'
-                    : 'bg-white/5 text-white/85 border-white/20 hover:bg-white/15 hover:text-white',
-                )}
-                aria-pressed={active}
-                title={ins.label}
-              >
-                {ins.short ?? ins.label}
-              </button>
-            );
-          })}
-        </div>
+      {/* ZONA 1 — STRUMENTI: pulsanti larghi, etichette intere, nessun taglio. */}
+      <div className="flex flex-wrap items-center gap-1.5">
+        <span className="whitespace-nowrap px-0.5 text-[10px] font-extrabold uppercase tracking-widest text-cyan-200/90">
+          STRUMENTI
+        </span>
+        {INSTRUMENTS.map((ins) => {
+          const active = instrument === ins.id;
+          return (
+            <button
+              key={ins.id}
+              type="button"
+              onClick={() => setInstrument(ins.id)}
+              className={cn(
+                'rounded-lg border px-2.5 py-1.5 text-xs font-bold whitespace-nowrap transition-all active:scale-95',
+                active
+                  ? 'border-cyan-200 bg-cyan-400 text-black shadow-[0_0_10px_rgba(34,211,238,0.55)]'
+                  : 'border-white/20 bg-white/5 text-white/85 hover:bg-white/15 hover:text-white',
+              )}
+              aria-pressed={active}
+            >
+              {ins.label}
+            </button>
+          );
+        })}
       </div>
 
-      {/* ZONA 2 - CENTRO: Tastiera 2 ottave, tasti bianchi e neri reali. */}
-      <div className="flex-1 min-w-0 flex flex-col justify-center">
-        <div className="piano-keyboard-frame relative h-[44px] rounded-md border border-white/20 bg-black/40 overflow-hidden select-none">
-          <div className="absolute inset-0 flex">
-            {whiteKeys.map((k) => {
-              const active = activeKeys.has(k.midi);
-              return (
-                <button
-                  key={k.midi}
-                  type="button"
-                  onPointerDown={(e) => { if (e.pointerType === 'touch') return; e.preventDefault(); noteOn(k.midi); }}
-                  onPointerUp={(e) => { if (e.pointerType === 'touch') return; e.preventDefault(); noteOff(k.midi); }}
-                  onPointerCancel={() => noteOff(k.midi)}
-                  onPointerLeave={(e) => { if (e.pointerType === 'touch') return; if (e.buttons === 1) noteOff(k.midi); }}
-                  onTouchStart={(e) => { e.preventDefault(); noteOn(k.midi); }}
-                  onTouchEnd={(e) => { e.preventDefault(); noteOff(k.midi); }}
-                  onTouchCancel={() => noteOff(k.midi)}
-                  className={cn(
-                    'flex-1 h-full w-full border-x border-b border-gray-400/80 rounded-b-[3px] relative transition-colors bg-white',
-                    active ? 'bg-cyan-200 shadow-[inset_0_0_12px_rgba(34,211,238,0.9)]' : 'bg-white hover:bg-gray-200',
-                  )}
-                  aria-label={NOTE_NAMES[k.midi % 12] + Math.floor(k.midi / 12 - 1)}
-                >
-                  <span className="absolute bottom-0.5 left-1/2 -translate-x-1/2 text-[9px] font-extrabold text-gray-700 pointer-events-none">
-                    {NOTE_NAMES[k.midi % 12]}
-                  </span>
-                </button>
-              );
-            })}
-          </div>
-          {blackKeys.map((k) => {
+      {/* ZONA 2 — Tastiera 2 ottave, tasti bianchi e neri reali. */}
+      <div className="piano-keyboard-frame relative h-[64px] rounded-md border border-white/20 bg-black/40 overflow-hidden select-none">
+        <div className="absolute inset-0 flex">
+          {whiteKeys.map((k) => {
             const active = activeKeys.has(k.midi);
             return (
               <button
                 key={k.midi}
                 type="button"
-                onPointerDown={(e) => { if (e.pointerType === 'touch') return; e.preventDefault(); e.stopPropagation(); noteOn(k.midi); }}
-                onPointerUp={(e) => { if (e.pointerType === 'touch') return; e.preventDefault(); e.stopPropagation(); noteOff(k.midi); }}
+                onPointerDown={(e) => { if (e.pointerType === 'touch') return; e.preventDefault(); noteOn(k.midi); }}
+                onPointerUp={(e) => { if (e.pointerType === 'touch') return; e.preventDefault(); noteOff(k.midi); }}
                 onPointerCancel={() => noteOff(k.midi)}
                 onPointerLeave={(e) => { if (e.pointerType === 'touch') return; if (e.buttons === 1) noteOff(k.midi); }}
-                onTouchStart={(e) => { e.preventDefault(); e.stopPropagation(); noteOn(k.midi); }}
-                onTouchEnd={(e) => { e.preventDefault(); e.stopPropagation(); noteOff(k.midi); }}
+                onTouchStart={(e) => { e.preventDefault(); noteOn(k.midi); }}
+                onTouchEnd={(e) => { e.preventDefault(); noteOff(k.midi); }}
                 onTouchCancel={() => noteOff(k.midi)}
                 className={cn(
-                  'absolute top-0 z-20 h-[60%] w-[calc(100%/14*0.6)] -translate-x-1/2 rounded-b-[3px] border border-black/80 shadow-[0_2px_4px_rgba(0,0,0,0.7)] transition-colors',
-                  active ? 'bg-cyan-400 shadow-[0_0_10px_rgba(34,211,238,0.95)]' : 'bg-zinc-950 hover:bg-zinc-800',
+                  'flex-1 h-full w-full border-x border-b border-gray-400/80 rounded-b-[3px] relative transition-colors bg-white',
+                  active ? 'bg-cyan-200 shadow-[inset_0_0_12px_rgba(34,211,238,0.9)]' : 'bg-white hover:bg-gray-200',
                 )}
-                style={{ left: `${k.leftPct}%` }}
                 aria-label={NOTE_NAMES[k.midi % 12] + Math.floor(k.midi / 12 - 1)}
-              />
+              >
+                <span className="absolute bottom-0.5 left-1/2 -translate-x-1/2 text-[9px] font-extrabold text-gray-700 pointer-events-none">
+                  {NOTE_NAMES[k.midi % 12]}
+                </span>
+              </button>
             );
           })}
         </div>
+        {blackKeys.map((k) => {
+          const active = activeKeys.has(k.midi);
+          return (
+            <button
+              key={k.midi}
+              type="button"
+              onPointerDown={(e) => { if (e.pointerType === 'touch') return; e.preventDefault(); e.stopPropagation(); noteOn(k.midi); }}
+              onPointerUp={(e) => { if (e.pointerType === 'touch') return; e.preventDefault(); e.stopPropagation(); noteOff(k.midi); }}
+              onPointerCancel={() => noteOff(k.midi)}
+              onPointerLeave={(e) => { if (e.pointerType === 'touch') return; if (e.buttons === 1) noteOff(k.midi); }}
+              onTouchStart={(e) => { e.preventDefault(); e.stopPropagation(); noteOn(k.midi); }}
+              onTouchEnd={(e) => { e.preventDefault(); e.stopPropagation(); noteOff(k.midi); }}
+              onTouchCancel={() => noteOff(k.midi)}
+              className={cn(
+                'absolute top-0 z-20 h-[60%] w-[calc(100%/14*0.6)] -translate-x-1/2 rounded-b-[3px] border border-black/80 shadow-[0_2px_4px_rgba(0,0,0,0.7)] transition-colors',
+                active ? 'bg-cyan-400 shadow-[0_0_10px_rgba(34,211,238,0.95)]' : 'bg-zinc-950 hover:bg-zinc-800',
+              )}
+              style={{ left: `${k.leftPct}%` }}
+              aria-label={NOTE_NAMES[k.midi % 12] + Math.floor(k.midi / 12 - 1)}
+            />
+          );
+        })}
       </div>
 
-      {/* ZONA 3 - DESTRA: Controlli suono (4×2 celle compatte, nessuna sovrapposizione). */}
-      <div className="w-[28%] shrink-0 flex flex-col justify-center gap-0.5 min-w-0">
-        <div className="text-[10px] font-extrabold uppercase tracking-widest text-fuchsia-200/90 leading-none px-0.5 truncate">SUONO &amp; FX</div>
-        <div className="grid grid-cols-4 grid-rows-2 gap-0.5 min-w-0">
-          <button type="button" onClick={() => setOctaveShift((v) => Math.max(-2, v - 1))} className={cn(controlBtn, 'bg-white/10 border-white/25 text-white truncate')}>OCT −</button>
-          <button type="button" onClick={() => setOctaveShift((v) => Math.min(2, v + 1))} className={cn(controlBtn, 'bg-white/10 border-white/25 text-white truncate')}>OCT +</button>
-          <label className="flex min-w-0 items-center gap-0.5 px-0.5">
-            <span className="shrink-0 text-[8px] font-extrabold leading-none tracking-tight text-white/85">CUTOFF</span>
-            <input type="range" min={200} max={8000} value={cutoff} onChange={(e) => setCutoff(Number(e.target.value))} className="h-1 min-w-0 flex-1 accent-cyan-400" />
-          </label>
-          <label className="flex min-w-0 items-center gap-0.5 px-0.5">
-            <span className="shrink-0 text-[8px] font-extrabold leading-none tracking-tight text-white/85">RESO</span>
-            <input type="range" min={0.1} max={20} step={0.1} value={resonance} onChange={(e) => setResonance(Number(e.target.value))} className="h-1 min-w-0 flex-1 accent-cyan-400" />
-          </label>
-          <label className="flex min-w-0 items-center gap-0.5 px-0.5">
-            <span className="shrink-0 text-[8px] font-extrabold leading-none tracking-tight text-white/85">REVERB</span>
-            <input type="range" min={0} max={100} value={reverb} onChange={(e) => setReverb(Number(e.target.value))} className="h-1 min-w-0 flex-1 accent-fuchsia-400" />
-          </label>
-          <label className="flex min-w-0 items-center gap-0.5 px-0.5">
-            <span className="shrink-0 text-[8px] font-extrabold leading-none tracking-tight text-white/85">CHORUS</span>
-            <input type="range" min={0} max={100} value={chorus} onChange={(e) => setChorus(Number(e.target.value))} className="h-1 min-w-0 flex-1 accent-fuchsia-400" />
-          </label>
-          <button
-            type="button"
-            onClick={() => setArpOn((v) => !v)}
-            className={cn(controlBtn, 'truncate', arpOn ? 'bg-fuchsia-500/35 border-fuchsia-300 text-fuchsia-100 shadow-[0_0_10px_rgba(217,70,239,0.45)]' : 'bg-white/10 border-white/25 text-white')}
-            aria-pressed={arpOn}
-          >
-            ARP
-          </button>
-          <button
-            type="button"
-            onClick={() => setSustain((v) => !v)}
-            className={cn(controlBtn, 'truncate', sustain ? 'bg-amber-400/35 border-amber-300 text-amber-100 shadow-[0_0_10px_rgba(251,191,36,0.45)]' : 'bg-white/10 border-white/25 text-white')}
-            aria-pressed={sustain}
-          >
-            SUSTAIN
-          </button>
-        </div>
+      {/* ZONA 3 — SUONO & FX: comandi distanziati, etichette leggibili. */}
+      <div className="flex flex-wrap items-center gap-1.5">
+        <span className="whitespace-nowrap px-0.5 text-[10px] font-extrabold uppercase tracking-widest text-fuchsia-200/90">
+          SUONO &amp; FX
+        </span>
+        <button type="button" onClick={() => setOctaveShift((v) => Math.max(-2, v - 1))} className={cn(controlBtn, 'border-white/25 bg-white/10 text-white')}>OCT −</button>
+        <button type="button" onClick={() => setOctaveShift((v) => Math.min(2, v + 1))} className={cn(controlBtn, 'border-white/25 bg-white/10 text-white')}>OCT +</button>
+        <label className="flex items-center gap-1.5 rounded-lg border border-white/15 bg-white/5 px-2.5 py-1.5">
+          <span className="text-xs font-bold whitespace-nowrap text-white/85">CUTOFF</span>
+          <input type="range" min={200} max={8000} value={cutoff} onChange={(e) => setCutoff(Number(e.target.value))} className="h-1 w-16 accent-cyan-400" />
+        </label>
+        <label className="flex items-center gap-1.5 rounded-lg border border-white/15 bg-white/5 px-2.5 py-1.5">
+          <span className="text-xs font-bold whitespace-nowrap text-white/85">RESO</span>
+          <input type="range" min={0.1} max={20} step={0.1} value={resonance} onChange={(e) => setResonance(Number(e.target.value))} className="h-1 w-16 accent-cyan-400" />
+        </label>
+        <label className="flex items-center gap-1.5 rounded-lg border border-white/15 bg-white/5 px-2.5 py-1.5">
+          <span className="text-xs font-bold whitespace-nowrap text-white/85">REVERB</span>
+          <input type="range" min={0} max={100} value={reverb} onChange={(e) => setReverb(Number(e.target.value))} className="h-1 w-16 accent-fuchsia-400" />
+        </label>
+        <label className="flex items-center gap-1.5 rounded-lg border border-white/15 bg-white/5 px-2.5 py-1.5">
+          <span className="text-xs font-bold whitespace-nowrap text-white/85">CHORUS</span>
+          <input type="range" min={0} max={100} value={chorus} onChange={(e) => setChorus(Number(e.target.value))} className="h-1 w-16 accent-fuchsia-400" />
+        </label>
+        <button
+          type="button"
+          onClick={() => setArpOn((v) => !v)}
+          className={cn(controlBtn, arpOn ? 'border-fuchsia-300 bg-fuchsia-500/35 text-fuchsia-100 shadow-[0_0_10px_rgba(217,70,239,0.45)]' : 'border-white/25 bg-white/10 text-white')}
+          aria-pressed={arpOn}
+        >
+          ARP
+        </button>
+        <button
+          type="button"
+          onClick={() => setSustain((v) => !v)}
+          className={cn(controlBtn, sustain ? 'border-amber-300 bg-amber-400/35 text-amber-100 shadow-[0_0_10px_rgba(251,191,36,0.45)]' : 'border-white/25 bg-white/10 text-white')}
+          aria-pressed={sustain}
+        >
+          SUSTAIN
+        </button>
       </div>
     </div>
   );
