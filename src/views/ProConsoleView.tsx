@@ -1543,14 +1543,14 @@ export default function ProConsoleView({ video = false, automix = false }: ProCo
   );
 
   const leftDock = (
-    <aside className={cn('min-h-0 min-w-0 overflow-hidden rounded-xl border border-white/10 bg-black/35 p-2 transition-all', dockLeftOpen ? 'w-72' : 'w-7')}>
+    <aside className={cn('min-h-0 min-w-0 overflow-hidden rounded-xl border border-white/10 bg-black/35 p-2 transition-all', dockLeftOpen ? 'w-[290px]' : 'w-7')}>
       {dockLeftOpen ? (
         <div className="h-full min-h-0 flex flex-col gap-2">
           <div className="flex flex-wrap items-center justify-between gap-1.5 shrink-0">
             <span className="text-[10px] font-black uppercase tracking-widest text-white/70">🎤 Voice / Mic Regia</span>
             <div className="flex items-center gap-1.5">
               <button type="button" onClick={() => detachDock('vocals')} className="rounded-lg border border-spatial-cyan/40 bg-spatial-cyan/10 px-2.5 py-1.5 text-[10px] font-bold whitespace-nowrap text-spatial-cyan active:scale-95" title="Apri Vocali in una finestra separata">↗ STACCA FINESTRA</button>
-              <button type="button" onClick={() => setDockLeftOpen(false)} className="rounded-lg border border-white/10 px-2.5 py-1.5 text-[10px] font-bold whitespace-nowrap text-white/55 active:scale-95">▼ HIDE</button>
+              <button type="button" onClick={() => setDockLeftOpen(false)} className="rounded-lg border border-white/10 px-2.5 py-1.5 text-[10px] font-bold whitespace-nowrap text-white/55 active:scale-95">◀ NASCONDI</button>
             </div>
           </div>
           <div className="rounded-lg border border-emerald-400/30 bg-emerald-500/10 p-2">
@@ -1632,20 +1632,22 @@ export default function ProConsoleView({ video = false, automix = false }: ProCo
           </div>
         </div>
       ) : (
-        <button type="button" onClick={() => { setDockLeftOpen(true); setDetachedDocks((d) => ({ ...d, left: false })); }} className="h-full w-full rounded-md border border-white/10 bg-black/30 text-[10px] font-black uppercase tracking-widest text-white/60" style={{ writingMode: 'vertical-rl', transform: 'rotate(180deg)' }}>{detachedDocks.left ? '↩ RIATTACCA' : 'VOICE REGIA'}</button>
+        !automix ? (
+          <button type="button" onClick={() => { setDockLeftOpen(true); setDetachedDocks((d) => ({ ...d, left: false })); }} className="h-full w-full rounded-md border border-white/10 bg-black/30 text-[10px] font-black uppercase tracking-widest text-white/60" style={{ writingMode: 'vertical-rl', transform: 'rotate(180deg)' }}>{detachedDocks.left ? '↩ RIATTACCA' : 'VOICE REGIA'}</button>
+        ) : null
       )}
     </aside>
   );
 
   const rightDock = (
-    <aside className={cn('min-h-0 min-w-0 overflow-hidden rounded-xl border border-white/10 bg-black/35 p-2 transition-all', dockRightOpen ? 'w-88' : 'w-7')}>
+    <aside className={cn('min-h-0 min-w-0 overflow-hidden rounded-xl border border-white/10 bg-black/35 p-2 transition-all', dockRightOpen ? 'w-[290px]' : 'w-7')}>
       {dockRightOpen ? (
         <div className="h-full min-h-0 flex flex-col gap-2">
           <div className="flex flex-wrap items-center justify-between gap-1.5 shrink-0">
             <span className="text-[10px] font-black uppercase tracking-widest text-white/70">FX / Stems / Arrangement</span>
             <div className="flex items-center gap-1.5">
               <button type="button" onClick={() => detachDock('fx')} className="rounded-lg border border-spatial-cyan/40 bg-spatial-cyan/10 px-2.5 py-1.5 text-[10px] font-bold whitespace-nowrap text-spatial-cyan active:scale-95" title="Apri Effetti & Stems in una finestra separata">↗ STACCA FINESTRA</button>
-              <button type="button" onClick={() => setDockRightOpen(false)} className="rounded-lg border border-white/10 px-2.5 py-1.5 text-[10px] font-bold whitespace-nowrap text-white/55 active:scale-95">► HIDE</button>
+              <button type="button" onClick={() => setDockRightOpen(false)} className="rounded-lg border border-white/10 px-2.5 py-1.5 text-[10px] font-bold whitespace-nowrap text-white/55 active:scale-95">NASCONDI ▶</button>
             </div>
           </div>
           <div className="shrink-0 min-h-[160px]">
@@ -1672,7 +1674,9 @@ export default function ProConsoleView({ video = false, automix = false }: ProCo
           </div>
         </div>
       ) : (
-        <button type="button" onClick={() => { setDockRightOpen(true); setDetachedDocks((d) => ({ ...d, right: false })); }} className="h-full w-full rounded-md border border-white/10 bg-black/30 text-[10px] font-black uppercase tracking-widest text-white/60" style={{ writingMode: 'vertical-rl' }}>{detachedDocks.right ? '↩ RIATTACCA' : 'FX / STEMS'}</button>
+        !automix ? (
+          <button type="button" onClick={() => { setDockRightOpen(true); setDetachedDocks((d) => ({ ...d, right: false })); }} className="h-full w-full rounded-md border border-white/10 bg-black/30 text-[10px] font-black uppercase tracking-widest text-white/60" style={{ writingMode: 'vertical-rl' }}>{detachedDocks.right ? '↩ RIATTACCA' : 'FX / STEMS'}</button>
+        ) : null
       )}
     </aside>
   );
@@ -1689,10 +1693,10 @@ export default function ProConsoleView({ video = false, automix = false }: ProCo
             {(dockTopMode === 'piano' || dockTopMode === 'karaoke') && (
               <button type="button" onClick={() => detachDock(dockTopMode === 'karaoke' ? 'video' : 'piano')} className="rounded-lg border border-spatial-cyan/40 bg-spatial-cyan/10 px-2.5 py-1.5 text-[10px] font-bold whitespace-nowrap text-spatial-cyan active:scale-95" title="Apri il modulo in una finestra separata">↗ STACCA FINESTRA</button>
             )}
-            {dockTopMode === 'wave' && <button type="button" onClick={() => setDockTopMode('karaoke')} className="rounded-lg border border-spatial-cyan/40 bg-spatial-cyan/10 px-2.5 py-1.5 text-[10px] font-bold whitespace-nowrap text-spatial-cyan active:scale-95" title="Nascondi dock superiore">▲ HIDE</button>}
-            {dockTopMode === 'karaoke' && <button type="button" onClick={() => setDockTopMode('wave')} className="rounded-lg border border-spatial-cyan/40 bg-spatial-cyan/10 px-2.5 py-1.5 text-[10px] font-bold whitespace-nowrap text-spatial-cyan active:scale-95" title="Nascondi dock superiore">▲ HIDE</button>}
-            {dockTopMode === 'piano' && <button type="button" onClick={() => setDockTopMode('wave')} className="rounded-lg border border-spatial-cyan/40 bg-spatial-cyan/10 px-2.5 py-1.5 text-[10px] font-bold whitespace-nowrap text-spatial-cyan active:scale-95" title="Nascondi dock superiore">▲ HIDE</button>}
-            {dockTopMode === 'eq' && <button type="button" onClick={() => setDockTopMode('wave')} className="rounded-lg border border-spatial-cyan/40 bg-spatial-cyan/10 px-2.5 py-1.5 text-[10px] font-bold whitespace-nowrap text-spatial-cyan active:scale-95" title="Nascondi dock superiore">▲ HIDE</button>}
+            {dockTopMode === 'wave' && <button type="button" onClick={() => setDockTopMode('karaoke')} className="rounded-lg border border-spatial-cyan/40 bg-spatial-cyan/10 px-2.5 py-1.5 text-[10px] font-bold whitespace-nowrap text-spatial-cyan active:scale-95" title="Nascondi dock superiore">▲ NASCONDI</button>}
+            {dockTopMode === 'karaoke' && <button type="button" onClick={() => setDockTopMode('wave')} className="rounded-lg border border-spatial-cyan/40 bg-spatial-cyan/10 px-2.5 py-1.5 text-[10px] font-bold whitespace-nowrap text-spatial-cyan active:scale-95" title="Nascondi dock superiore">▲ NASCONDI</button>}
+            {dockTopMode === 'piano' && <button type="button" onClick={() => setDockTopMode('wave')} className="rounded-lg border border-spatial-cyan/40 bg-spatial-cyan/10 px-2.5 py-1.5 text-[10px] font-bold whitespace-nowrap text-spatial-cyan active:scale-95" title="Nascondi dock superiore">▲ NASCONDI</button>}
+            {dockTopMode === 'eq' && <button type="button" onClick={() => setDockTopMode('wave')} className="rounded-lg border border-spatial-cyan/40 bg-spatial-cyan/10 px-2.5 py-1.5 text-[10px] font-bold whitespace-nowrap text-spatial-cyan active:scale-95" title="Nascondi dock superiore">▲ NASCONDI</button>}
           </div>
       </div>
       {dockTopMode === 'wave' && <div className="min-h-0">{waveformStrip}</div>}
@@ -1725,7 +1729,7 @@ export default function ProConsoleView({ video = false, automix = false }: ProCo
             <div className="flex items-center gap-1.5">
               <button type="button" onClick={handleToggleRecord} className={cn('rounded-lg border px-2.5 py-1.5 text-[10px] font-bold whitespace-nowrap', recording ? 'bg-red-500 text-white border-red-300' : 'text-white/65 border-white/10 bg-black/30')}>{recording ? `REC ${recordSeconds.toFixed(1)}s` : 'REC'}</button>
               <button type="button" onClick={() => detachDock('library')} className="rounded-lg border border-spatial-cyan/40 bg-spatial-cyan/10 px-2.5 py-1.5 text-[10px] font-bold whitespace-nowrap text-spatial-cyan active:scale-95" title="Apri la Libreria in una finestra separata">↗ STACCA FINESTRA</button>
-              <button type="button" onClick={() => setDockBottomOpen(false)} className="rounded-lg border border-white/10 px-2.5 py-1.5 text-[10px] font-bold whitespace-nowrap text-white/55 active:scale-95">HIDE</button>
+              <button type="button" onClick={() => setDockBottomOpen(false)} className="rounded-lg border border-white/10 px-2.5 py-1.5 text-[10px] font-bold whitespace-nowrap text-white/55 active:scale-95">▼ NASCONDI</button>
             </div>
           </div>
           <ConsoleDock
@@ -1779,7 +1783,7 @@ export default function ProConsoleView({ video = false, automix = false }: ProCo
           <div
             className="flex-1 min-h-0 grid overflow-hidden gap-[clamp(4px,0.5vw,8px)]"
             style={{
-              gridTemplateColumns: `${dockLeftOpen ? 'clamp(190px, 17%, 300px)' : '40px'} minmax(0, 1fr) ${dockRightOpen ? 'clamp(220px, 20%, 340px)' : '40px'}`,
+              gridTemplateColumns: `${dockLeftOpen ? '290px' : '7px'} minmax(0, 1fr) ${dockRightOpen ? '290px' : '7px'}`,
             }}
           >
             {leftDock}

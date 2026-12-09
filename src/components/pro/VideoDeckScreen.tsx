@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { MonitorPlay, Tv } from 'lucide-react';
+import { MonitorPlay, Tv, Play, Pause, Volume2, VolumeX } from 'lucide-react';
 import { cn } from '@/utils/cn';
 import type { DeckKey } from '@/types';
 
@@ -50,6 +50,22 @@ export default function VideoDeckScreen({
   const posRafRef = useRef<number | null>(null);
   const canvasRafRef = useRef<number | null>(null);
   const [localPos, setLocalPos] = useState(position);
+  const [videoVolume, setVideoVolume] = useState(0.8);
+  const [videoMuted, setVideoMuted] = useState(false);
+  const [videoReady, setVideoReady] = useState(false);
+  const [showControls, setShowControls] = useState(true);
+  const controlsTimeoutRef = useRef<number | null>(null);
+
+  // Auto-play video when mediaSrc is available and video is ready
+  useEffect(() => {
+    const v = videoRef.current;
+    if (!v || !mediaSrc) return;
+    v.volume = videoVolume;
+    v.muted = videoMuted;
+    v.play().catch(() => {
+      // Autoplay was prevented, user interaction needed
+    });
+  }, [mediaSrc, videoVolume, videoMuted]);
 
   // Keep a smooth local progress while playing.
   useEffect(() => {
@@ -111,6 +127,23 @@ export default function VideoDeckScreen({
       }
     }
   }, [localPos, mediaSrc]);
+
+  // Show/hide controls on hover
+  const handleMouseEnter = () => {
+    setShowControls(true);
+    if (controlsTimeoutRef.current) window.clearTimeout(controlsTimeoutRef.current);
+  };
+  const handleMouseLeave = () => {
+    controlsTimeoutRef.current = window.setTimeout(() => setShowControls(false), 2000);
+  };
+
+  // Video event handlers
+  const handleLoadedData = () => setVideoReady(true);
+  const handleVideoError = () => setVideoReady(false);
+  const handleTimeUpdate = () => {
+    const v = videoRef.current;
+    if (v && mediaSrc) setLocalPos(v.currentTime);
+  };
 
   // Animated canvas visual (live preview always on).
   useEffect(() => {
@@ -210,24 +243,34 @@ export default function VideoDeckScreen({
       </div>
 
       {/* Screen */}
-      <div className="relative flex-1 min-h-[240px] bg-black overflow-hidden">
+      <div
+        className="relative flex-1 min-h-[240px] bg-black overflow-hidden"
+        onMouseEnter={handleMouseEnter}
+        onMouseLeave={handleMouseLeave}
+      >
         <canvas ref={canvasRef} className="absolute inset-0 w-full h-full" />
         {/* video layer (shows when a real video source is available) */}
         <video
           ref={videoRef}
-          className={cn('absolute inset-0 w-full h-full object-contain', mediaSrc ? 'opacity-80' : 'opacity-0')}
-          muted
+          className={cn('absolute inset-0 w-full h-full object-contain', videoReady ? 'opacity-100' : 'opacity-0')}
           playsInline
-          autoPlay
+          webkit-playsinline="true"
           preload="auto"
-          {...({ 'webkit-playsinline': 'true' } as any)}
+          onLoadedData={handleLoadedData}
+          onError={handleVideoError}
+          onTimeUpdate={handleTimeUpdate}
+          onClick={() => {
+            const v = videoRef.current;
+            if (v) v.paused ? v.play() : v.pause();
+          }}
         />
 
-        {/* overlay info */}
-        <div className="absolute inset-0 flex flex-col items-center justify-center px-4 text-center pointer-events-none">
-          <span className="text-[10px] font-extrabold uppercase tracking-[0.35em] text-white/50 mb-2">
-            KARAOKE / VIDEO HD
-          </span>
+        {/* overlay info - hidden when video is ready */}
+        {!videoReady && (
+          <div className="absolute inset-0 flex flex-col items-center justify-center px-4 text-center pointer-events-none">
+            <span className="text-[10px] font-extrabold uppercase tracking-[0.35em] text-white/50 mb-2">
+              KARAOKE / VIDEO HD
+            </span>
           <div className="text-2xl md:text-3xl lg:text-4xl font-black leading-tight drop-shadow-[0_2px_12px_rgba(0,0,0,0.95)]">
             {lineWords.length > 0 ? (
               lineWords.map((w, i) => (
@@ -252,6 +295,7 @@ export default function VideoDeckScreen({
           </div>
           {artist && <div className="mt-3 text-sm font-bold text-white/70 tracking-wide">{artist}</div>}
         </div>
+        )}
 
         {/* corner badges */}
         <span className="absolute left-2 top-2 px-1.5 py-0.5 rounded bg-black/60 border border-white/10 text-[9px] font-extrabold font-mono text-white/60">
@@ -291,6 +335,61 @@ export default function VideoDeckScreen({
           <span className="text-[9px] font-mono text-white/40">-{formatTime(Math.max(0, duration - localPos))}</span>
         </div>
       </div>
+
+      {/* Video Controls: Play/Pause, Timeline, Volume */}
+      {mediaSrc && (
+        <div className={cn('px-3 py-2 bg-black/60 border-t border-white/10 shrink-0', showControls ? 'opacity-100' : 'opacity-0 transition-opacity duration-300')}>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => {
+                const v = videoRef.current;
+                if (v) v.paused ? v.play() : v.pause();
+              }}
+              className="inline-flex items-center justify-center w-9 h-9 rounded-lg border border-white/15 bg-white/5 text-white/80 hover:bg-white/10 active:scale-95 transition-all"
+              aria-label="Play/Pause Video"
+              title="Play/Pause Video"
+            >
+              {videoRef.current?.paused ? <Play size={18} /> : <Pause size={18} />}
+            </button>
+            <div className="flex-1 min-w-0">
+              <input
+                type="range"
+                min={0}
+                max={duration > 0 ? duration : 100}
+                value={localPos}
+                onChange={(e) => {
+                  const v = videoRef.current;
+                  if (v) v.currentTime = Number(e.target.value);
+                }}
+                className="w-full h-1.5 rounded-full bg-white/10 accent-cyan-400 appearance-none cursor-pointer"
+                aria-label="Video timeline"
+              />
+            </div>
+            <div className="flex items-center gap-1.5">
+              <button
+                type="button"
+                onClick={() => setVideoMuted((m) => !m)}
+                className="inline-flex items-center justify-center w-8 h-8 rounded-lg border border-white/15 bg-white/5 text-white/70 hover:bg-white/10 active:scale-95 transition-all"
+                aria-label={videoMuted ? 'Unmute' : 'Mute'}
+                title={videoMuted ? 'Unmute' : 'Mute'}
+              >
+                {videoMuted ? <VolumeX size={16} /> : <Volume2 size={16} />}
+              </button>
+              <input
+                type="range"
+                min={0}
+                max={1}
+                step={0.05}
+                value={videoVolume}
+                onChange={(e) => setVideoVolume(Number(e.target.value))}
+                className="w-20 h-1.5 rounded-full bg-white/10 accent-cyan-400 appearance-none cursor-pointer"
+                aria-label="Video volume"
+              />
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
