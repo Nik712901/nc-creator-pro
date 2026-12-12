@@ -15,8 +15,15 @@ const MODULE_TITLES = {
 };
 
 let mainWindow = null;
+let karaokeWindow = null;
 const moduleWindows = new Map();
 let tilingScheduled = false;
+let dockInsets = { left: 0, right: 0, top: 0, bottom: 0 };
+let dockBaseBounds = null;
+
+function insetsAreZero(value) {
+  return !value.left && !value.right && !value.top && !value.bottom;
+}
 
 function livingModuleWindows() {
   return MODULE_ORDER
@@ -49,6 +56,11 @@ function applyStudioTiling() {
 
   restoreNormal(mainWindow);
   mainWindow.setBounds(layout.main, false);
+
+  // Il tiling è autoritativo sui bordi: gli eventuali inset dei dock
+  // ripartono dal nuovo rettangolo della finestra principale.
+  dockInsets = { left: 0, right: 0, top: 0, bottom: 0 };
+  dockBaseBounds = null;
 
   moduleEntries.forEach(([, win], index) => {
     const bounds = layout.modules[index];
@@ -231,6 +243,60 @@ function createModuleWindow(moduleId, parent) {
   return win;
 }
 
+/**
+ * Second screen Karaoke / Video: finestra nativa dedicata, NON entra nel
+ * tiling dei moduli (serve libera per TV/proiettore) e supporta il fullscreen.
+ */
+function createKaraokeWindow() {
+  if (karaokeWindow && !karaokeWindow.isDestroyed()) {
+    karaokeWindow.focus();
+    return karaokeWindow;
+  }
+
+  const workArea = screen.getPrimaryDisplay().workArea;
+  const width = Math.min(1440, Math.max(960, Math.round(workArea.width * 0.82)));
+  const height = Math.min(900, Math.max(640, Math.round(workArea.height * 0.82)));
+  const win = new BrowserWindow({
+    width,
+    height,
+    x: workArea.x + Math.round((workArea.width - width) / 2),
+    y: workArea.y + Math.round((workArea.height - height) / 2),
+    minWidth: 720,
+    minHeight: 480,
+    show: false,
+    backgroundColor: '#000000',
+    resizable: true,
+    maximizable: true,
+    fullscreenable: true,
+    frame: true,
+    autoHideMenuBar: true,
+    title: MODULE_TITLES.video || 'Video / Karaoke',
+    icon: path.join(__dirname, '..', 'build', 'icons', 'icon.png'),
+    webPreferences: {
+      contextIsolation: true,
+      nodeIntegration: false,
+      sandbox: true,
+      spellcheck: false,
+      devTools: !app.isPackaged,
+      backgroundThrottling: false,
+      preload: path.join(__dirname, 'preload.cjs'),
+    },
+  });
+
+  hardenWebContents(win.webContents);
+  if (app.isPackaged) win.setMenuBarVisibility(false);
+  win.once('ready-to-show', () => {
+    if (!win.isDestroyed()) win.show();
+  });
+  win.on('closed', () => {
+    if (karaokeWindow === win) karaokeWindow = null;
+  });
+
+  loadWindow(win, 'video');
+  karaokeWindow = win;
+  return win;
+}
+
 ipcMain.handle('nc:machine-info', () => {
   const cpus = os.cpus();
   return {
@@ -257,7 +323,68 @@ ipcMain.handle('nc:trusted-time', async () => {
 
 ipcMain.handle('nc:open-module', (event, moduleId) => {
   const parent = BrowserWindow.fromWebContents(event.sender);
+  if (moduleId === 'video') return Boolean(createKaraokeWindow());
   return Boolean(createModuleWindow(moduleId, parent));
+});
+
+/**
+ * Apertura dei dock verso l'esterno: la finestra principale cresce
+ * esattamente della misura del pannello aperto e torna alle dimensioni
+ * originali quando tutti i lati sono chiusi. La consolle centrale non
+ * viene mai ridimensionata.
+ */
+ipcMain.handle('nc:dock-insets', (event, nextInsets) => {
+  const win = BrowserWindow.fromWebContents(event.sender);
+  if (!win || win.isDestroyed()) return null;
+
+  const target = {
+    left: Math.max(0, Math.round(Number(nextInsets?.left) || 0)),
+    right: Math.max(0, Math.round(Number(nextInsets?.right) || 0)),
+    top: Math.max(0, Math.round(Number(nextInsets?.top) || 0)),
+    bottom: Math.max(0, Math.round(Number(nextInsets?.bottom) || 0)),
+  };
+
+  if (win.isFullScreen() || win.isMaximized()) {
+    dockInsets = target;
+    return win.getBounds();
+  }
+
+  if (insetsAreZero(target)) {
+    dockInsets = target;
+    if (dockBaseBounds) {
+      win.setBounds(dockBaseBounds, false);
+      dockBaseBounds = null;
+    }
+    return win.getBounds();
+  }
+
+  if (insetsAreZero(dockInsets) || !dockBaseBounds) {
+    dockBaseBounds = win.getBounds();
+  }
+
+  const base = dockBaseBounds;
+  const workArea = screen.getDisplayMatching(win.getBounds()).workArea;
+  let x = base.x - target.left;
+  let y = base.y - target.top;
+  let width = base.width + target.left + target.right;
+  let height = base.height + target.top + target.bottom;
+
+  x = Math.max(workArea.x, x);
+  y = Math.max(workArea.y, y);
+  width = Math.min(width, workArea.x + workArea.width - x);
+  height = Math.min(height, workArea.y + workArea.height - y);
+
+  win.setBounds(
+    {
+      x: Math.round(x),
+      y: Math.round(y),
+      width: Math.max(600, Math.round(width)),
+      height: Math.max(480, Math.round(height)),
+    },
+    false,
+  );
+  dockInsets = target;
+  return win.getBounds();
 });
 
 ipcMain.handle('nc:window-toggle-fullscreen', (event) => {

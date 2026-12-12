@@ -16,6 +16,12 @@ interface NcDesktopBridge {
   getMachineInfo?: () => Promise<NcDesktopMachineInfo>;
   getTrustedTime?: () => Promise<{ ts: number; nonce: string; signature: string } | null>;
   openModule?: (module: 'piano' | 'vocals' | 'fx' | 'video' | 'library') => Promise<boolean>;
+  setDockInsets?: (insets: {
+    left: number;
+    right: number;
+    top: number;
+    bottom: number;
+  }) => Promise<{ x: number; y: number; width: number; height: number } | null>;
   toggleFullscreen?: () => Promise<boolean>;
   minimize?: () => Promise<void>;
   closeWindow?: () => Promise<void>;

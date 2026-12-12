@@ -971,17 +971,27 @@ export default function ClassicProView({
       )}
 
       <div
-        className="grid min-h-0 flex-1 grid-cols-[minmax(0,1fr)_clamp(200px,24vw,290px)_minmax(0,1fr)] gap-1.5 p-1.5 transition-transform duration-300"
-        style={
-          is3d
-            ? { transform: 'perspective(1500px) rotateX(5deg)', transformStyle: 'preserve-3d' }
-            : undefined
-        }
-        data-testid="classic-stage"
+        className={cn('classic-stage-3d', is3d && 'is-3d')}
+        data-testid="classic-3d-scene"
+        data-3d={is3d || undefined}
       >
-        {renderDeck(pair[0] ?? 'A')}
-        {center}
-        {renderDeck(pair[1] ?? 'B')}
+        <div className="classic-stage-floor" aria-hidden />
+        <div className="classic-3d-rig" data-testid="classic-3d-rig">
+          <div className="classic-3d-slab">
+            <div
+              className="classic-3d-grid grid min-h-0 grid-cols-[minmax(0,1fr)_clamp(200px,24vw,290px)_minmax(0,1fr)] gap-1.5 p-1.5 transition-transform duration-300"
+              data-testid="classic-stage"
+            >
+              {renderDeck(pair[0] ?? 'A')}
+              {center}
+              {renderDeck(pair[1] ?? 'B')}
+            </div>
+            <div className="classic-3d-face classic-3d-face-front" aria-hidden />
+            <div className="classic-3d-face classic-3d-face-right" aria-hidden />
+            <div className="classic-3d-face classic-3d-face-left" aria-hidden />
+            <div className="classic-3d-face classic-3d-face-bottom" aria-hidden />
+          </div>
+        </div>
       </div>
 
       <div

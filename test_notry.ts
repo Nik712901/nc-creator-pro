@@ -1,0 +1,28 @@
+import { useCallback } from 'react';
+
+const engine: any = {};
+const setTracks = (fn: any) => {};
+const setVideoUrls = (fn: any) => {};
+const setDeckStates = (fn: any) => {};
+const setTargetDeck = (deck: string) => {};
+const FALLBACK_BPM = 128;
+const NEUTRAL_EQ10 = [0,0,0,0,0,0,0,0,0,0];
+
+const loadTrack = useCallback((deckKey: string, track: any) => {
+  const isVideo = false;
+
+  setTracks((prev: any) => ({
+    ...prev,
+    [deckKey]: { title: track.title, duration: 120, bpm: 128, key: '8A' },
+  }));
+  setVideoUrls((prev: any) => {
+    const old = prev[deckKey];
+    if (old && old.startsWith('blob:')) URL.revokeObjectURL(old);
+    return { ...prev, [deckKey]: false ? URL.createObjectURL(track.file) : null };
+  }));
+  setDeckStates((prev: any) => ({
+    ...prev,
+    [deckKey]: { isPlaying: false, isCue: false, pitch: 0, cueOffset: 0, loopIn: null, loopOut: null, isLooping: false, loopBeats: 4, hotCues: Array.from({ length: 8 }, () => null), eq10: [...NEUTRAL_EQ10], monitor: false },
+  }));
+  setTargetDeck(deckKey);
+}, [engine]);

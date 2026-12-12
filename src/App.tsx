@@ -14,6 +14,7 @@ import { LicenseProvider } from '@/licensing/LicenseContext';
 import Shell from '@/components/layout/Shell';
 import ProConsoleView from '@/views/ProConsoleView';
 import StudioSequencerView from '@/views/StudioSequencerView';
+import StudioDesktopView from '@/views/StudioDesktopView';
 import SettingsPanel from '@/components/settings/SettingsPanel';
 import GuideCoach from '@/components/settings/GuideCoach';
 import ConsentGate from '@/components/legal/ConsentGate';
@@ -21,6 +22,7 @@ import LicenseCenter from '@/components/licensing/LicenseCenter';
 import TrialExpiredGate from '@/components/licensing/TrialExpiredGate';
 import LayoutLicenseGuard from '@/components/licensing/LayoutLicenseGuard';
 import DetachedModuleView from '@/views/DetachedModuleView';
+import KaraokeWindowView from '@/views/KaraokeWindowView';
 import type { DetachedModuleId } from '@/utils/detachedWindows';
 
 const DETACHED_MODULES: DetachedModuleId[] = ['piano', 'vocals', 'fx', 'video', 'library'];
@@ -32,16 +34,21 @@ function readDetachedModule(): DetachedModuleId | null {
 }
 
 function AppContent() {
-  const { layout, setLayout, setMode } = usePerformanceMode();
+  const { layout, setLayout, setMode, mode } = usePerformanceMode();
   const detachedModule = readDetachedModule();
 
   if (detachedModule) {
+    // Il Karaoke/Video vive SOLO nel secondo schermo dedicato.
+    if (detachedModule === 'video') return <KaraokeWindowView />;
     return <DetachedModuleView moduleId={detachedModule} />;
   }
 
   const renderView = () => {
     if (layout === 'studio') {
       return <StudioSequencerView onBack={() => setMode('classic')} />;
+    }
+    if (mode === 'studio-desktop') {
+      return <StudioDesktopView video={layout === 'video'} automix={layout === 'automix'} />;
     }
     return (
       <ProConsoleView

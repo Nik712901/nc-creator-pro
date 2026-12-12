@@ -275,7 +275,7 @@ export default function StarterView({
       }}
     >
       {/* Barra strumenti touch: EQ 10 bande, vista 3D, Karaoke */}
-      <div className="relative z-20 mb-1 flex shrink-0 items-center gap-1" data-starter-bar>
+      <div className="relative z-20 mb-1 flex shrink-0 items-center gap-1" data-starter-toolbar>
         <button
           type="button"
           onClick={() => setEqOpen((value) => !value)}
@@ -512,15 +512,18 @@ export default function StarterView({
         </div>
       )}
       <div
-        ref={stageRef}
-        style={
-          is3d
-            ? { transform: 'perspective(1400px) rotateX(6deg)', transformStyle: 'preserve-3d' }
-            : undefined
-        }
-        className="grid min-h-0 flex-1 grid-cols-2 gap-1.5 transition-transform duration-300 max-[560px]:portrait:grid-cols-1"
-        data-testid="starter-stage"
+        className={cn('classic-stage-3d', is3d && 'is-3d')}
+        data-testid="starter-3d-scene"
+        data-3d={is3d || undefined}
       >
+        <div className="classic-stage-floor" aria-hidden />
+        <div className="classic-3d-rig">
+          <div className="classic-3d-slab">
+            <div
+              ref={stageRef}
+              className="classic-3d-grid grid min-h-0 grid-cols-2 gap-1.5 transition-transform duration-300 max-[560px]:portrait:grid-cols-1"
+              data-testid="starter-stage"
+            >
         {pair.map((deckKey, index) => {
           const accent = deckAccent(deckKey);
           const state = states[deckKey];
@@ -606,6 +609,13 @@ export default function StarterView({
             </section>
           );
         })}
+            </div>
+            <div className="classic-3d-face classic-3d-face-front" aria-hidden />
+            <div className="classic-3d-face classic-3d-face-right" aria-hidden />
+            <div className="classic-3d-face classic-3d-face-left" aria-hidden />
+            <div className="classic-3d-face classic-3d-face-bottom" aria-hidden />
+          </div>
+        </div>
       </div>
 
       {/* Pulsante FX centrale sotto i piatti */}

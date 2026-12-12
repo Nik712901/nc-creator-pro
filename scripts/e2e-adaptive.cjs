@@ -151,7 +151,7 @@ async function testPhone(browser) {
   await openMenu(page, '360x740');
   await page.locator('[data-mode-btn="starter"]').waitFor({ state: 'visible', timeout: 4000 });
   const labels = await page.locator('[data-mode-btn]').allTextContents();
-  assert('360x740: menu con 6 modalità', labels.length === 6, labels.join(' | '));
+  assert('360x740: menu con 3 stili consolle', labels.length === 3, labels.join(' | '));
   const themeTrigger = page.locator('[data-testid="nc-pro-menu"] button[aria-label]').filter({ has: page.locator('svg') });
   // SkinSwitcher è l'unico bottone col testo "Tema/Skin" o aria skin.selector
   const skinButton = page.locator('[data-testid="nc-pro-menu"] button').filter({ hasText: /Tema|Theme|Tema|Thème|Design/i }).first();
@@ -185,7 +185,7 @@ async function testPhone(browser) {
   await page.waitForTimeout(300);
   await openMenu(page, '360x740');
   const enText = await page.locator('[data-testid="nc-pro-menu"]').textContent();
-  assert('360x740: lingua EN cambia il testo visibile', /QUICK START/i.test(enText || ''), (enText || '').slice(0, 90));
+  assert('360x740: lingua EN cambia il testo visibile', /CONSOLE STYLE/i.test(enText || ''), (enText || '').slice(0, 90));
   await page.locator('[data-testid="nc-pro-menu-close"]').click();
 
   assert('360x740: nessun page error', errors.length === 0, errors.join(' | '));
@@ -268,15 +268,257 @@ async function testTablet(browser) {
 
   await openMenu(page, '1024x768');
   const modeBtns = await page.locator('[data-mode-btn]').count();
-  assert('1024x768: menu 6 modalità', modeBtns === 6);
+  assert('1024x768: menu 2 stili consolle (desktop bloccato)', modeBtns === 2, `modeBtns=${modeBtns}`);
   const desktopBtn = page.locator('[data-mode-btn="studio-desktop"]');
-  assert('1024x768: STUDIO DESKTOP presente ma non disponibile su iPad', await desktopBtn.isDisabled());
+  assert('1024x768: STUDIO DESKTOP non disponibile su iPad', (await desktopBtn.count()) === 0);
   await page.locator('[data-testid="nc-pro-menu-close"]').click();
   await page.waitForTimeout(300);
   const classicStill = await page.locator('[data-testid="classic-pro-view"]').count();
   assert('1024x768: iPad resta su CLASSIC PRO (touch obbligatorio)', classicStill === 1);
   assert('1024x768: nessun page error', errors.length === 0, errors.join(' | '));
   await context.close();
+}
+
+async function testStudioPlaylist(page, label) {
+  const display = page.locator('[data-testid="mixer-playlist-display"]');
+  const displayCount = await display.count();
+  assert(`${label}: display playlist sopra il mixer presente`, displayCount === 1, `count=${displayCount}`);
+  if (!displayCount) return;
+
+  const mixer = page.locator('.hw-mixer').first();
+  const mixerBox = (await mixer.count()) ? await mixer.boundingBox() : null;
+  const displayBox = await display.first().boundingBox();
+  assert(
+    `${label}: display playlist è SOPRA i comandi del mixer`,
+    Boolean(displayBox && mixerBox && displayBox.y + displayBox.height <= mixerBox.y + 6),
+    JSON.stringify({
+      displayBottom: displayBox ? Math.round(displayBox.y + displayBox.height) : null,
+      mixerTop: mixerBox ? Math.round(mixerBox.y) : null,
+    }),
+  );
+  assert(
+    `${label}: display playlist orizzontale (larghezza > altezza)`,
+    Boolean(displayBox && displayBox.width > displayBox.height),
+    displayBox ? `${Math.round(displayBox.width)}x${Math.round(displayBox.height)}` : 'no-box',
+  );
+  assert(
+    `${label}: ricerca rapida nella playlist`,
+    (await page.locator('[data-testid="mixer-playlist-display"] input[type="search"]').count()) === 1,
+  );
+
+  // Aggiunge un brano reale via input file per verificare le righe con LOAD A / LOAD B.
+  const fileInput = page.locator('[data-testid="mixer-playlist-display"] input[type="file"]').first();
+  if (await fileInput.count()) {
+    await fileInput.setInputFiles({
+      name: 'E2E Artist - E2E Track.mp3',
+      mimeType: 'audio/mpeg',
+      buffer: Buffer.from('ID3E2E'),
+    });
+    await page.waitForSelector('[data-playlist-row]', { timeout: 5000 }).catch(() => {});
+  }
+  const rows = await page.locator('[data-playlist-row]').count();
+  assert(`${label}: playlist popolata con righe brano`, rows >= 1, `rows=${rows}`);
+  if (rows >= 1) {
+    const loadA = await page.locator('[data-playlist-row] [data-load-deck="A"]').count();
+    const loadB = await page.locator('[data-playlist-row] [data-load-deck="B"]').count();
+    assert(`${label}: LOAD A accanto ad ogni brano`, loadA === rows, `loadA=${loadA}/${rows}`);
+    assert(`${label}: LOAD B accanto ad ogni brano`, loadB === rows, `loadB=${loadB}/${rows}`);
+    const onlyTwoDecks = await page
+      .locator('[data-playlist-row] [data-load-deck]')
+      .evaluateAll((nodes) =>
+        Array.from(new Set(nodes.map((node) => node.getAttribute('data-load-deck')))).sort().join(','),
+      );
+    assert(`${label}: solo deck A e B`, onlyTwoDecks === 'A,B', `decks=${onlyTwoDecks}`);
+  }
+}
+
+function rectsOverlap(a, b) {
+  return !(a.right <= b.left + 0.5 || b.right <= a.left + 0.5 || a.bottom <= b.top + 0.5 || b.bottom <= a.top + 0.5);
+}
+
+async function dockBox(page, side) {
+  return page.locator(`[data-dock="${side}"]`).evaluate((el) => {
+    const r = el.getBoundingClientRect();
+    return { left: r.left, right: r.right, top: r.top, bottom: r.bottom, width: r.width, height: r.height };
+  });
+}
+
+async function testOutwardDocks(page, label) {
+  const stage = page.locator('[data-console-stage]');
+  assert(`${label}: stage 4 lati presente`, (await stage.count()) === 1);
+  // Lascia assestare il layout (TopBar/font) prima di misurare la consolle.
+  await page.waitForTimeout(600);
+  const stageBox = await stage.evaluate((el) => {
+    const r = el.getBoundingClientRect();
+    return { top: r.top, bottom: r.bottom };
+  });
+  const core = await page.locator('[data-core-frame]').evaluate((el) => {
+    const r = el.getBoundingClientRect();
+    return { left: r.left, right: r.right, top: r.top, bottom: r.bottom, width: r.width, height: r.height };
+  });
+
+  // Apre i 4 pannelli uno dopo l'altro: devono restare TUTTI aperti.
+  for (const side of ['left', 'right', 'top', 'bottom']) {
+    const handle = page.locator(`[data-dock-handle="${side}"]`);
+    assert(`${label}: linguetta ${side} presente`, (await handle.count()) === 1);
+    await handle.click();
+    await page.waitForSelector(`[data-dock="${side}"][data-dock-open]`, { timeout: 3000 });
+  }
+  for (const side of ['left', 'right', 'top', 'bottom']) {
+    const open = await page.locator(`[data-dock="${side}"][data-dock-open]`).count();
+    assert(`${label}: pannello ${side} resta aperto anche con gli altri`, open === 1);
+  }
+
+  const left = await dockBox(page, 'left');
+  const right = await dockBox(page, 'right');
+  const top = await dockBox(page, 'top');
+  const bottom = await dockBox(page, 'bottom');
+  assert(
+    `${label}: pannello sinistro largo almeno 280px`,
+    left.width >= 280,
+    `w=${left.width.toFixed(1)}`,
+  );
+  assert(
+    `${label}: pannello destro largo almeno 280px`,
+    right.width >= 280,
+    `w=${right.width.toFixed(1)}`,
+  );
+  assert(
+    `${label}: pannello superiore aperto verso l'alto`,
+    top.height > 120 && top.top <= stageBox.top + 1,
+    `h=${top.height.toFixed(1)} top=${top.top.toFixed(1)} stageTop=${stageBox.top.toFixed(1)}`,
+  );
+  assert(
+    `${label}: pannello inferiore aperto verso il basso`,
+    bottom.height > 120 && bottom.bottom > top.bottom + 200,
+    `h=${bottom.height.toFixed(1)} bottom=${bottom.bottom.toFixed(1)}`,
+  );
+
+  const coreNow = await page.locator('[data-core-frame]').evaluate((el) => {
+    const r = el.getBoundingClientRect();
+    return { left: r.left, right: r.right, top: r.top, bottom: r.bottom, width: r.width, height: r.height };
+  });
+  assert(
+    `${label}: con i dock aperti la consolle è scalata (web proporzionale)`,
+    coreNow.width < core.width - 1 && coreNow.height < core.height - 1,
+    `${Math.round(core.width)}x${Math.round(core.height)} → ${Math.round(coreNow.width)}x${Math.round(coreNow.height)}`,
+  );
+  assert(
+    `${label}: Deck A non finisce sotto il pannello sinistro`,
+    coreNow.left >= left.right - 1,
+    `${coreNow.left.toFixed(1)} >= ${left.right.toFixed(1)}`,
+  );
+  assert(
+    `${label}: Deck B non finisce sotto il pannello destro`,
+    coreNow.right <= right.left + 1,
+    `${coreNow.right.toFixed(1)} <= ${right.left.toFixed(1)}`,
+  );
+  assert(
+    `${label}: consolle non sotto il pannello superiore`,
+    coreNow.top >= top.bottom - 1,
+    `${coreNow.top.toFixed(1)} >= ${top.bottom.toFixed(1)}`,
+  );
+  assert(
+    `${label}: consolle non sotto il pannello inferiore`,
+    coreNow.bottom <= bottom.top + 1,
+    `${coreNow.bottom.toFixed(1)} <= ${bottom.top.toFixed(1)}`,
+  );
+
+  // Nessun testo tagliato nelle intestazioni dei pannelli.
+  for (const side of ['left', 'right', 'top', 'bottom']) {
+    const header = await page.locator(`[data-dock="${side}"] .console-dock-header span`).first().evaluate((el) => {
+      const r = el.getBoundingClientRect();
+      const parent = el.closest('.console-dock').getBoundingClientRect();
+      return {
+        inside: r.left >= parent.left - 1 && r.right <= parent.right + 1,
+        width: r.width,
+        title: el.textContent || '',
+      };
+    });
+    assert(`${label}: titolo pannello ${side} dentro il bordo e leggibile`, header.inside && header.width > 40, JSON.stringify(header));
+  }
+
+  // Chiude tutti i pannelli: la consolle torna alla dimensione originale.
+  for (const side of ['left', 'right', 'top', 'bottom']) {
+    await page.locator(`[data-dock="${side}"] .console-dock-btn[aria-label^="Chiudi"]`).click();
+    await page.waitForTimeout(180);
+  }
+  await page.waitForTimeout(500);
+  const restored = await page.locator('[data-core-frame]').evaluate((el) => {
+    const r = el.getBoundingClientRect();
+    return { width: r.width, height: r.height };
+  });
+  assert(
+    `${label}: chiusi i dock la consolle torna alla scala 1`,
+    Math.abs(restored.width - core.width) < 2 && Math.abs(restored.height - core.height) < 2,
+    `${Math.round(restored.width)}x${Math.round(restored.height)} vs ${Math.round(core.width)}x${Math.round(core.height)}`,
+  );
+}
+
+async function test3DVolumetric(page, label) {
+  await openMenu(page, label);
+  await page.locator('[data-mode-btn="classic"]').click();
+  await page.waitForSelector('[data-testid="classic-pro-view"]', { timeout: 6000 });
+  const button = page.locator('[data-testid="classic-3d-button"]');
+  assert(`${label}: pulsante 3D VIEW presente`, (await button.count()) === 1);
+  await button.click();
+  await page.waitForSelector('[data-testid="classic-3d-scene"][data-3d="true"]', { timeout: 4000 });
+  await page.waitForTimeout(900);
+
+  const rig = await page.locator('[data-testid="classic-3d-rig"]').evaluate((el) => {
+    const style = getComputedStyle(el);
+    return { transform: style.transform, perspective: style.perspective };
+  });
+  assert(
+    `${label}: prospettiva volumetrica attiva (matrix3d)`,
+    /^matrix3d\(/.test(rig.transform),
+    rig.transform.slice(0, 80),
+  );
+  const m = rig.transform.match(/matrix3d\(([^)]+)\)/);
+  if (m) {
+    const values = m[1].split(',').map(Number);
+    // rotateX(26deg) → m22 = cos26 ≈ 0.8988, m23 = sin26 ≈ 0.4384
+    assert(
+      `${label}: inclinazione rotateX 26°`,
+      Math.abs(values[5] - Math.cos((26 * Math.PI) / 180)) < 0.02 && Math.abs(values[6] - Math.sin((26 * Math.PI) / 180)) < 0.02,
+      JSON.stringify({ m22: values[5], m23: values[6] }),
+    );
+    assert(
+      `${label}: prospettiva 950px applicata`,
+      Math.abs(values[11] + Math.cos((26 * Math.PI) / 180) / 950) < 1e-4,
+      `m43=${values[11]}`,
+    );
+  }
+
+  const plate = await page.locator('[data-testid="classic-stage"]').evaluate((el) => {
+    const r = el.getBoundingClientRect();
+    return { height: r.height, width: r.width, transform: getComputedStyle(el).transform };
+  });
+  const plateZ = plate.transform.match(/matrix3d\(([^)]+)\)/);
+  assert(
+    `${label}: piano superiore rialzato (spessore reale)`,
+    Boolean(plateZ) && Math.abs(Number(plateZ[1].split(',')[14]) - 30) < 0.5,
+    plate.transform.slice(0, 80),
+  );
+  const faces = await page
+    .locator('[data-testid="classic-3d-scene"] .classic-3d-face')
+    .evaluateAll((nodes) =>
+      nodes.map((node) => {
+        const s = getComputedStyle(node);
+        return { display: s.display, height: node.getBoundingClientRect().height };
+      }),
+    );
+  assert(
+    `${label}: chassis con 4 facce volumetriche (Base x Height x Depth)`,
+    faces.length === 4 && faces.every((f) => f.display !== 'none' && f.height > 4),
+    JSON.stringify(faces),
+  );
+  const floor = await page.locator('.classic-stage-floor').first().evaluate((el) => getComputedStyle(el).opacity);
+  assert(`${label}: piano studio visibile in 3D`, floor === '1', `opacity=${floor}`);
+
+  await openMenu(page, label);
+  await page.locator('[data-mode-btn="studio-desktop"]').click();
+  await page.waitForSelector('.console-fit', { timeout: 6000 });
 }
 
 async function testDesktop(browser) {
@@ -295,7 +537,7 @@ async function testDesktop(browser) {
   const consoleFit = await page.locator('.console-fit').count();
   assert('1920x1080: STUDIO DESKTOP attivo di default', consoleFit === 1, `console=${consoleFit}`);
   const touchBar = await page.locator('[data-testid="touch-topbar"]').count();
-  assert('1920x1080: nessuna TopBar touch in studio desktop', touchBar === 0);
+  assert('1920x1080: header unificato presente in studio desktop', touchBar === 1, `count=${touchBar}`);
 
   await openMenu(page, '1920x1080');
   await page.locator('[data-mode-btn="classic"]').click();
@@ -309,6 +551,11 @@ async function testDesktop(browser) {
   await page.waitForSelector('.console-fit', { timeout: 6000 });
   const back = await page.locator('[data-testid="classic-pro-view"]').count();
   assert('1920x1080: 🖥️ STUDIO DESKTOP torna alla consolle desktop', back === 0);
+
+  await testStudioPlaylist(page, '1920x1080-studio');
+  await testOutwardDocks(page, '1920x1080-studio');
+  await test3DVolumetric(page, '1920x1080-3d');
+
   assert('1920x1080: nessun page error', errors.length === 0, errors.join(' | '));
   await context.close();
 }

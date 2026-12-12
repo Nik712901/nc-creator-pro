@@ -44,6 +44,32 @@ export function openDetachedModule(id: DetachedModuleId): boolean {
   }
 }
 
+/**
+ * Apre il Karaoke / Video nel secondo schermo (finestra separata).
+ * - Electron: finestra nativa dedicata, fullscreenabile.
+ * - Web: popup sincronizzata via BroadcastChannel, con tasto schermo intero.
+ */
+export function openKaraokeWindow(): boolean {
+  const bridge = typeof window !== 'undefined' ? window.ncDesktop : undefined;
+  if (bridge?.openModule) {
+    void bridge.openModule('video');
+    return true;
+  }
+  if (typeof window === 'undefined') return false;
+  try {
+    const url = new URL(window.location.href);
+    url.searchParams.set('module', 'video');
+    const win = window.open(
+      url.toString(),
+      'nc-karaoke',
+      'popup=yes,width=1280,height=800,resizable=yes,scrollbars=no',
+    );
+    return Boolean(win);
+  } catch {
+    return false;
+  }
+}
+
 export function closeDetachedModuleWindow(): void {
   if (typeof window === 'undefined') return;
   if (window.ncDesktop?.closeWindow) {
