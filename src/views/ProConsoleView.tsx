@@ -30,6 +30,7 @@ import { useDJEngine } from '@/context/DJEngineContext';
 import { useProject } from '@/context/ProjectContext';
 import { useInterfaceMode } from '@/context/InterfaceModeContext';
 import { usePerformanceMode } from '@/context/PerformanceModeContext';
+import { useGlobalDeck } from '@/context/GlobalDeckContext';
 import { setDeckTitles } from '@/utils/deckTitleStore';
 import { registerQuickLoad } from '@/utils/quickLoadBus';
 import { useMasterVolume } from '@/context/MasterVolumeContext';
@@ -60,7 +61,6 @@ import type {
   VideoTransition,
 } from '@/types';
 
-const ACTIVE_DECKS: DeckKey[] = ['A', 'B'];
 const FALLBACK_BPM = 128;
 const NEUTRAL_EQ = { low: 12, mid: 12, high: 12 };
 
@@ -117,7 +117,7 @@ export default function ProConsoleView({ video = false, automix = false }: ProCo
   const { resolved, deviceClass } = useInterfaceMode();
   const { mode } = usePerformanceMode();
   const { volume: masterVolume, setVolume: setMasterVolume } = useMasterVolume();
-  const activeKeys = ACTIVE_DECKS;
+  const { activeDecks: activeKeys, is3dView } = useGlobalDeck();
 
   const [deckStates, setDeckStates] = useState<Record<DeckKey, ProDeckState>>(INITIAL_DECK_STATES);
   const [tracks, setTracks] = useState<Record<DeckKey, DeckTrack | null>>(INITIAL_TRACKS);
@@ -197,14 +197,14 @@ export default function ProConsoleView({ video = false, automix = false }: ProCo
   tracksRef.current = tracks;
 
   useEffect(() => {
-    ACTIVE_DECKS.forEach((deckKey) => {
+    activeKeys.forEach((deckKey) => {
       engine.setVolume(deckKey, 85);
       engine.setChannelGain(deckKey, 50);
       engine.setEQ(deckKey, NEUTRAL_EQ);
       engine.setEQ10(deckKey, NEUTRAL_EQ10);
       engine.setFilter(deckKey, 0);
     });
-  }, [engine]);
+  }, [engine, activeKeys]);
 
   // Il TopBar touch mostra i titoli dei deck A/B senza conoscere lo stato
   // interno di questa vista.
@@ -228,18 +228,19 @@ export default function ProConsoleView({ video = false, automix = false }: ProCo
     if (automix) setDockTab('ai');
   }, [automix]);
 
-  // Solo due grandi deck DJ.NC.AY: C/D restano disattivati e in pausa.
+  // In 2-deck mode, keep C/D paused. In 4-deck mode, all decks are active.
   useEffect(() => {
-    (['C', 'D'] as DeckKey[]).forEach((deckKey) => engine.pause(deckKey));
-  }, [engine]);
+    if (activeKeys.length === 2) {
+      (['C', 'D'] as DeckKey[]).forEach((deckKey) => engine.pause(deckKey));
+    }
+  }, [engine, activeKeys.length]);
 
-  // Su laptop/tablet (sotto i 1440px) i due pannelli non possono stare aperti
-  // insieme senza schiacciare i piatti: aprendone uno si richiude l'altro.
+  // Cleanup on unmount: pause active decks.
   useEffect(() => {
     return () => {
-      ACTIVE_DECKS.forEach((deckKey) => engine.pause(deckKey));
+      activeKeys.forEach((deckKey) => engine.pause(deckKey));
     };
-  }, [engine]);
+  }, [engine, activeKeys]);
 
   const handleDeckChange = useCallback(
     (deckKey: DeckKey, patch: Partial<ProDeckState>) => {
@@ -1598,31 +1599,42 @@ export default function ProConsoleView({ video = false, automix = false }: ProCo
   if (!isFullConsole) {
     return (
       <>
-        <div className="portrait-console h-full flex flex-col overflow-y-auto overscroll-contain">
-          {waveformStrip}
-          <div className="flex flex-col gap-[clamp(4px,1vw,8px)]">
-            {activeKeys.map((deckKey) => (
-              <ProDeck
-                key={deckKey}
-                {...deckProps(deckKey)}
-                video={video}
-                onOpenBpmPoi={(deckKey: DeckKey) => setBpmEditorDeck(deckKey)}
-                className="min-h-[360px]"
-              />
-            ))}
-            {mixer}
+        <div className={cn('console-3d', is3dView && 'is-3d')} data-testid="portrait-3d-scene" data-3d={is3dView || undefined}>
+          <div className="console-3d-floor" aria-hidden />
+          <div className="console-3d-rig">
+            <div className="console-3d-slab">
+              <div className="portrait-console h-full flex flex-col overflow-y-auto overscroll-contain">
+                {waveformStrip}
+                <div className="flex flex-col gap-[clamp(4px,1vw,8px)]">
+                  {activeKeys.map((deckKey) => (
+                    <ProDeck
+                      key={deckKey}
+                      {...deckProps(deckKey)}
+                      video={video}
+                      onOpenBpmPoi={(deckKey: DeckKey) => setBpmEditorDeck(deckKey)}
+                      className="min-h-[360px]"
+                    />
+                  ))}
+                  {mixer}
+                </div>
+                {bottom}
+                <AiCopilotBar
+                  libraryCount={library.length}
+                  favoritesCount={favorites.length}
+                  advice={aiAdvice}
+                  onLibrary={handleOpenLibrary}
+                  onFavorites={handleOpenFavorites}
+                  onFolder={() => folderInputRef.current?.click()}
+                  onSuggest={handleSuggestTrack}
+                  className="shrink-0 mt-2"
+                />
+              </div>
+              <div className="console-3d-face console-3d-face-front" aria-hidden />
+              <div className="console-3d-face console-3d-face-right" aria-hidden />
+              <div className="console-3d-face console-3d-face-left" aria-hidden />
+              <div className="console-3d-face console-3d-face-bottom" aria-hidden />
+            </div>
           </div>
-          {bottom}
-          <AiCopilotBar
-            libraryCount={library.length}
-            favoritesCount={favorites.length}
-            advice={aiAdvice}
-            onLibrary={handleOpenLibrary}
-            onFavorites={handleOpenFavorites}
-            onFolder={() => folderInputRef.current?.click()}
-            onSuggest={handleSuggestTrack}
-            className="shrink-0 mt-2"
-          />
         </div>
         {overlays}
       </>
@@ -1870,29 +1882,32 @@ export default function ProConsoleView({ video = false, automix = false }: ProCo
     deviceClass === 'smartphone' ? 'sheet' : deviceClass === 'tablet' ? 'overlay' : 'regia';
 
   const coreConsole = (
-    <CoreConsole
-      deckA={
-        <ProDeck
-          {...deckProps('A')}
-          video={video}
-          jogSize={jogSizeLarge}
-          consoleMode
-          onOpenBpmPoi={(deckKey) => setBpmEditorDeck(deckKey)}
-          className="h-full w-full"
-        />
-      }
-      mixer={mixer}
-      deckB={
-        <ProDeck
-          {...deckProps('B')}
-          video={video}
-          jogSize={jogSizeLarge}
-          consoleMode
-          onOpenBpmPoi={(deckKey) => setBpmEditorDeck(deckKey)}
-          className="h-full w-full"
-        />
-      }
-    />
+    <div className={cn('console-3d', is3dView && 'is-3d')} data-testid="regia-3d-scene" data-3d={is3dView || undefined}>
+      <div className="console-3d-floor" aria-hidden />
+      <div className="console-3d-rig">
+        <div className="console-3d-slab">
+          <CoreConsole
+            decks={activeKeys.map((deckKey) => (
+              <ProDeck
+                key={deckKey}
+                {...deckProps(deckKey)}
+                video={video}
+                jogSize={jogSizeLarge}
+                consoleMode
+                onOpenBpmPoi={(dk) => setBpmEditorDeck(dk)}
+                className="h-full w-full"
+              />
+            ))}
+            mixer={mixer}
+            activeDecks={activeKeys}
+          />
+          <div className="console-3d-face console-3d-face-front" aria-hidden />
+          <div className="console-3d-face console-3d-face-right" aria-hidden />
+          <div className="console-3d-face console-3d-face-left" aria-hidden />
+          <div className="console-3d-face console-3d-face-bottom" aria-hidden />
+        </div>
+      </div>
+    </div>
   );
 
   return (

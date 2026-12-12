@@ -1,10 +1,11 @@
 import { useRef, useState } from 'react';
-import { Music2 } from 'lucide-react';
+import { Music2, Box, LayoutGrid } from 'lucide-react';
 import { useDeckTitles } from '@/utils/deckTitleStore';
 import { requestQuickLoad } from '@/utils/quickLoadBus';
 import { useLanguage } from '@/context/LanguageContext';
 import { useProject } from '@/context/ProjectContext';
 import { useSettings } from '@/context/SettingsContext';
+import { useGlobalDeck } from '@/context/GlobalDeckContext';
 import type { LayoutId } from '@/utils/theme';
 import NCProMenu from './NCProMenu';
 import { cn } from '@/utils/cn';
@@ -26,6 +27,7 @@ export default function TopBar({ layout: _layout, onLayoutChange: _onLayoutChang
   const { t } = useLanguage();
   const { openSettings } = useSettings();
   const project = useProject();
+  const { is3dView, toggle3dView, deckCount, setDeckCount } = useGlobalDeck();
   const [menuOpen, setMenuOpen] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   const projectInputRef = useRef<HTMLInputElement | null>(null);
@@ -110,10 +112,45 @@ export default function TopBar({ layout: _layout, onLayoutChange: _onLayoutChang
   return (
     <>
       <header
-        className="glass-panel sticky top-0 z-40 grid h-12 w-full shrink-0 grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-1 border-b border-white/10 px-2"
+        className="glass-panel sticky top-0 z-40 grid h-12 w-full shrink-0 grid-cols-[minmax(0,1fr)_auto_auto_auto_minmax(0,1fr)] items-center gap-1 border-b border-white/10 px-2"
         data-testid="touch-topbar"
       >
         {deckZone('A')}
+
+        {/* Global 3D VIEW button */}
+        <button
+          type="button"
+          onClick={toggle3dView}
+          aria-pressed={is3dView}
+          className={cn(
+            'flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border text-[9px] font-black uppercase tracking-wider transition-all active:scale-95',
+            is3dView
+              ? 'border-spatial-purple/60 bg-spatial-purple/20 text-fuchsia-200 shadow-[0_0_18px_rgba(188,19,254,0.4)]'
+              : 'border-white/12 bg-white/5 text-white/60 hover:text-white hover:border-white/20',
+          )}
+          data-testid="topbar-3d-view"
+          title={t('topbar.3dView')}
+        >
+          <Box size={14} />
+          <span className="hidden sm:inline">3D</span>
+        </button>
+
+        {/* 2/4 DECK toggle */}
+        <button
+          type="button"
+          onClick={() => setDeckCount(deckCount === 2 ? 4 : 2)}
+          className={cn(
+            'flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border text-[9px] font-black uppercase tracking-wider transition-all active:scale-95',
+            deckCount === 4
+              ? 'border-emerald-400/60 bg-emerald-400/20 text-emerald-200 shadow-[0_0_18px_rgba(16,185,129,0.4)]'
+              : 'border-white/12 bg-white/5 text-white/60 hover:text-white hover:border-white/20',
+          )}
+          data-testid="topbar-deck-count"
+          title={t('topbar.deckCount').replace('{count}', String(deckCount))}
+        >
+          <LayoutGrid size={14} />
+          <span className="hidden sm:inline">{deckCount} DECK</span>
+        </button>
 
         <button
           type="button"

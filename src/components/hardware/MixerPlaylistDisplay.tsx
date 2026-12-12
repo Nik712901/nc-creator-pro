@@ -12,10 +12,12 @@ const DECK_ACCENTS: Record<DeckKey, string> = {
 
 interface MixerPlaylistDisplayProps {
   tracks: LibraryTrack[];
-  /** Titoli attualmente caricati sui due deck (solo A/B). */
+  /** Titoli attualmente caricati sui deck (A/B/C/D). */
   loadedTitles?: Partial<Record<DeckKey, string | null>>;
   onLoadTrack: (deckKey: DeckKey, track: LibraryTrack) => void;
   onAddFiles?: (files: File[]) => void;
+  /** Deck attivi (2 o 4). Determina quali pulsanti LOAD mostrare. */
+  activeDecks?: DeckKey[];
   targetDeck?: DeckKey;
   onTargetDeckChange?: (deckKey: DeckKey) => void;
   className?: string;
@@ -34,15 +36,16 @@ function formatDuration(seconds: number): string {
 /**
  * Display orizzontale rialzato stile Pioneer XDJ-RX3, posizionato sopra i
  * comandi del mixer nella vista hardware. Include playlist integrata,
- * ricerca rapida e pulsanti LOAD A / LOAD B accanto a ogni brano.
+ * ricerca rapida e pulsanti LOAD A / B / C / D accanto a ogni brano.
  *
- * Regola ferrea: SOLO due deck (A e B).
+ * Supporta sia modalità 2 deck (A/B) che 4 deck (A/B/C/D).
  */
 export default function MixerPlaylistDisplay({
   tracks,
   loadedTitles,
   onLoadTrack,
   onAddFiles,
+  activeDecks = ['A', 'B'],
   targetDeck = 'A',
   onTargetDeckChange,
   className,
@@ -62,8 +65,19 @@ export default function MixerPlaylistDisplay({
     );
   }, [tracks, query]);
 
-  const loadedA = loadedTitles?.A ?? null;
-  const loadedB = loadedTitles?.B ?? null;
+  // Build loaded state for all active decks
+  const loadedMap = useMemo(() => {
+    const map: Partial<Record<DeckKey, boolean>> = {};
+    activeDecks.forEach((deckKey) => {
+      const loadedTitle = loadedTitles?.[deckKey] ?? null;
+      map[deckKey] = Boolean(loadedTitle && trackMatchesLoaded(tracks, loadedTitle));
+    });
+    return map;
+  }, [loadedTitles, tracks, activeDecks]);
+
+  function trackMatchesLoaded(allTracks: LibraryTrack[], loadedTitle: string): boolean {
+    return allTracks.some((t) => t.title === loadedTitle);
+  }
 
   const load = (deckKey: DeckKey, track: LibraryTrack) => {
     onTargetDeckChange?.(deckKey);
@@ -73,6 +87,7 @@ export default function MixerPlaylistDisplay({
   return (
     <section
       data-testid="mixer-playlist-display"
+      data-deck-count={activeDecks.length}
       className={cn(
         'mixer-playlist-display relative flex min-h-0 flex-col overflow-hidden',
         className,
@@ -117,15 +132,22 @@ export default function MixerPlaylistDisplay({
           </span>
         </div>
 
-        {/* Intestazione tabella */}
-        <div className="grid shrink-0 grid-cols-[20px_minmax(0,1.6fr)_minmax(0,1fr)_52px_44px_56px_104px] items-center gap-2 border-b border-white/10 bg-black/40 px-2 py-0.5 text-[7px] font-black uppercase tracking-[0.16em] text-white/35">
+        {/* Intestazione tabella - dynamic columns based on active decks */}
+        <div className="grid shrink-0 items-center gap-2 border-b border-white/10 bg-black/40 px-2 py-0.5 text-[7px] font-black uppercase tracking-[0.16em] text-white/35"
+             style={{
+               gridTemplateColumns: `20px minmax(0,1.6fr) minmax(0,1fr) 52px 44px 56px repeat(${activeDecks.length}, 1fr)`
+             }}>
           <span>#</span>
           <span>Brano</span>
           <span>Artista</span>
           <span className="text-right">BPM</span>
           <span className="text-center">Key</span>
           <span className="text-right">Durata</span>
-          <span className="text-center">Load</span>
+          {activeDecks.map((deckKey) => (
+            <span key={deckKey} className="text-center" style={{ color: DECK_ACCENTS[deckKey] }}>
+              Load {deckKey}
+            </span>
+          ))}
         </div>
 
         {/* Elenco brani */}
@@ -151,18 +173,23 @@ export default function MixerPlaylistDisplay({
             </div>
           ) : (
             filtered.map((track, index) => {
-              const isA = Boolean(loadedA && track.title === loadedA);
-              const isB = Boolean(loadedB && track.title === loadedB);
+              const isLoaded = activeDecks.reduce((acc, deckKey) => {
+                acc[deckKey] = (loadedMap[deckKey] ?? false) && track.title === loadedTitles?.[deckKey];
+                return acc;
+              }, {} as Record<DeckKey, boolean>);
+
               return (
                 <div
                   key={track.id}
                   data-playlist-row
                   className={cn(
-                    'group grid grid-cols-[20px_minmax(0,1.6fr)_minmax(0,1fr)_52px_44px_56px_104px] items-center gap-2 border-b border-white/[0.04] px-2 py-[4px] transition-colors',
+                    'group grid items-center gap-2 border-b border-white/[0.04] px-2 py-[4px] transition-colors',
                     'hover:bg-cyan-300/10',
-                    isA && 'bg-cyan-400/10',
-                    isB && 'bg-fuchsia-400/10',
+                    activeDecks.some((dk) => isLoaded[dk]) && 'bg-cyan-400/5',
                   )}
+                  style={{
+                    gridTemplateColumns: `20px minmax(0,1.6fr) minmax(0,1fr) 52px 44px 56px repeat(${activeDecks.length}, 1fr)`
+                  }}
                 >
                   <span className="font-mono text-[9px] text-white/30">
                     {String(index + 1).padStart(2, '0')}
@@ -174,12 +201,14 @@ export default function MixerPlaylistDisplay({
                     >
                       {track.title}
                     </span>
-                    {isA && (
-                      <span className="shrink-0 rounded-sm bg-cyan-400 px-1 text-[8px] font-black text-black">A</span>
-                    )}
-                    {isB && (
-                      <span className="shrink-0 rounded-sm bg-fuchsia-400 px-1 text-[8px] font-black text-black">B</span>
-                    )}
+                    {activeDecks.map((deckKey) => (
+                      isLoaded[deckKey] && (
+                        <span key={deckKey} className="shrink-0 rounded-sm px-1 text-[8px] font-black text-black"
+                              style={{ background: DECK_ACCENTS[deckKey] }}>
+                          {deckKey}
+                        </span>
+                      )
+                    ))}
                   </div>
                   <span className="min-w-0 truncate text-[10px] font-semibold text-white/45" title={track.artist}>
                     {track.artist}
@@ -190,10 +219,10 @@ export default function MixerPlaylistDisplay({
                   <span className="text-center font-mono text-[9px] font-bold text-emerald-200/80">{track.key}</span>
                   <span className="text-right font-mono text-[9px] text-white/40">{formatDuration(track.duration)}</span>
                   <div className="flex items-center justify-center gap-1">
-                    {(['A', 'B'] as const).map((deckKey) => {
+                    {activeDecks.map((deckKey) => {
                       const accent = DECK_ACCENTS[deckKey];
                       const active = targetDeck === deckKey;
-                      const loaded = deckKey === 'A' ? isA : isB;
+                      const loaded = isLoaded[deckKey];
                       return (
                         <button
                           key={deckKey}

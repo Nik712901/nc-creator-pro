@@ -1,7 +1,10 @@
 import { useState } from 'react';
 import { useDeckTitles } from '@/utils/deckTitleStore';
 import { useLanguage } from '@/context/LanguageContext';
+import { useGlobalDeck } from '@/context/GlobalDeckContext';
+import { Box, LayoutGrid } from 'lucide-react';
 import NCProMenu from './NCProMenu';
+import { cn } from '@/utils/cn';
 
 interface TouchTopBarProps {
   onOpenSettings: () => void;
@@ -10,19 +13,19 @@ interface TouchTopBarProps {
 }
 
 /**
- * TopBar minimal a 3 elementi per STARTER / CLASSIC PRO.
- * Griglia 1fr_auto_1fr: i titoli dei deck si troncano, il centro non si muove.
- * Zero sovrapposizioni a qualsiasi risoluzione.
+ * TopBar minimal per STARTER / CLASSIC PRO con controlli globali 3D VIEW e 2/4 DECK.
+ * Griglia: deck A | 3D VIEW | 2/4 DECK | NC PRO | deck B
  */
 export default function TouchTopBar({ onOpenSettings, onSave, onOpenProject }: TouchTopBarProps) {
   const titles = useDeckTitles();
   const { t } = useLanguage();
+  const { is3dView, toggle3dView, deckCount, setDeckCount } = useGlobalDeck();
   const [menuOpen, setMenuOpen] = useState(false);
 
   return (
     <>
       <header
-        className="glass-panel sticky top-0 z-40 grid w-full shrink-0 grid-cols-[1fr_auto_1fr] items-center h-12 px-2 border-b border-white/10"
+        className="glass-panel sticky top-0 z-40 grid w-full shrink-0 grid-cols-[1fr_auto_auto_auto_1fr] items-center h-12 px-2 border-b border-white/10"
         data-testid="touch-topbar"
       >
         <div className="flex min-w-0 items-center gap-1 justify-self-start" data-testid="touch-topbar-a">
@@ -31,6 +34,39 @@ export default function TouchTopBar({ onOpenSettings, onSave, onOpenProject }: T
             {titles.A || t('touchbar.deckA')}
           </span>
         </div>
+
+        {/* Global 3D VIEW button */}
+        <button
+          type="button"
+          onClick={toggle3dView}
+          aria-pressed={is3dView}
+          className={cn(
+            'flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border text-[9px] font-black uppercase tracking-wider transition-all active:scale-95',
+            is3dView
+              ? 'border-spatial-purple/60 bg-spatial-purple/20 text-fuchsia-200 shadow-[0_0_18px_rgba(188,19,254,0.4)]'
+              : 'border-white/12 bg-white/5 text-white/60 hover:text-white hover:border-white/20',
+          )}
+          data-testid="touch-topbar-3d-view"
+          title={t('topbar.3dView')}
+        >
+          <Box size={14} />
+        </button>
+
+        {/* 2/4 DECK toggle */}
+        <button
+          type="button"
+          onClick={() => setDeckCount(deckCount === 2 ? 4 : 2)}
+          className={cn(
+            'flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border text-[9px] font-black uppercase tracking-wider transition-all active:scale-95',
+            deckCount === 4
+              ? 'border-emerald-400/60 bg-emerald-400/20 text-emerald-200 shadow-[0_0_18px_rgba(16,185,129,0.4)]'
+              : 'border-white/12 bg-white/5 text-white/60 hover:text-white hover:border-white/20',
+          )}
+          data-testid="touch-topbar-deck-count"
+          title={t('topbar.deckCount').replace('{count}', String(deckCount))}
+        >
+          <LayoutGrid size={14} />
+        </button>
 
         <button
           type="button"

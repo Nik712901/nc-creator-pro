@@ -81,8 +81,12 @@ async function checkTouchTopBar(page, label) {
     const r = el.getBoundingClientRect();
     return { children, bar: { left: r.left, right: r.right, height: r.height }, vw: window.innerWidth };
   });
-  const [a, center, b] = boxes.children;
-  assert(`${label}: TopBar ha 3 elementi`, boxes.children.length === 3, `n=${boxes.children.length}`);
+  // TopBar now has 5 elements: Deck A, 3D VIEW, 2/4 DECK, NC PRO, Deck B
+  assert(`${label}: TopBar ha almeno 3 elementi (ora 5 con 3D VIEW e 2/4 DECK)`, boxes.children.length >= 3, `n=${boxes.children.length}`);
+  // Check first (Deck A) and last (Deck B) elements don't overlap with center
+  const a = boxes.children[0];
+  const b = boxes.children[boxes.children.length - 1];
+  const center = boxes.children[Math.floor(boxes.children.length / 2)];
   if (a && center && b) {
     assert(
       `${label}: nessuna sovrapposizione A/centro`,

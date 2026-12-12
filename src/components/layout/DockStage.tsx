@@ -36,6 +36,14 @@ function clamp(value: number, min: number, max: number) {
  * Su Electron i bordi della finestra vengono allargati via IPC; sul Web la
  * consolle viene scalata in modo uniforme dentro lo spazio rimasto, con i
  * pannelli laterali sempre larghi almeno 280px.
+ *
+ * NUOVA ARCHITETTURA (regia): 3 colonne a piena altezza
+ * - Colonna Sinistra (h-full): dockLeft
+ * - Colonna Centrale (h-full): dockTop + core + dockBottom
+ * - Colonna Destra (h-full): dockRight
+ *
+ * Questo assicura che i pannelli laterali non taglino mai il fondo
+ * (1-TOUCH VOCALS, EQ 10) e la consolle centrale mantenga scale >= 0.85.
  */
 export default function DockStage({
   variant = 'regia',
@@ -114,11 +122,105 @@ export default function DockStage({
   const availableW = Math.max(1, stage.w - leftInset - rightInset);
   const availableH = Math.max(1, stage.h - topInset - bottomInset);
   const scale = isRegia
-    ? clamp(Math.min(1, availableW / CORE_W, availableH / CORE_H), 0.35, 1)
+    ? clamp(Math.min(1, availableW / CORE_W, availableH / CORE_H), 0.85, 1)
     : 1;
   const shiftX = (leftInset - rightInset) / 2;
   const shiftY = (topInset - bottomInset) / 2;
 
+  // Nuovo layout a 3 colonne per regia: left (h-full) | center (top+core+bottom) | right (h-full)
+  if (isRegia) {
+    return (
+      <div
+        ref={stageRef}
+        className={cn('regia-stage regia-3col', `regia-${variant}`)}
+        data-regia-stage
+        data-variant={variant}
+        data-console-scale={scale.toFixed(3)}
+      >
+        {/* Colonna Sinistra - piena altezza */}
+        <aside
+          data-dock="left"
+          aria-hidden={!open.left}
+          className={cn('regia-dock regia-dock-left regia-dock-fullheight', open.left && 'is-open')}
+          style={{ width: DOCK_SIDE_W }}
+        >
+          <div className="regia-dock-inner h-full">{dockLeft}</div>
+        </aside>
+
+        {/* Colonna Centrale - piena altezza: Top Dock + Core Console + Bottom Dock */}
+        <div className="regia-center-column flex flex-col h-full min-w-0">
+          {/* Top Dock */}
+          <aside
+            data-dock="top"
+            aria-hidden={!open.top}
+            className={cn('regia-dock regia-dock-top', open.top && 'is-open')}
+            style={{ height: DOCK_EDGE_H, flexShrink: 0 }}
+          >
+            <div className="regia-dock-inner">{dockTop}</div>
+          </aside>
+
+          {/* Core Console - si scala per riempire lo spazio rimanente */}
+          <div className="regia-core-wrap flex-1 min-h-0 flex items-center justify-center">
+            <div
+              className="regia-core"
+              data-core-frame
+              style={{
+                width: CORE_W,
+                height: CORE_H,
+                transform: `translate3d(${shiftX}px, ${shiftY}px, 0) scale(${scale})`,
+              }}
+            >
+              {core}
+            </div>
+          </div>
+
+          {/* Bottom Dock */}
+          <aside
+            data-dock="bottom"
+            aria-hidden={!open.bottom}
+            className={cn('regia-dock regia-dock-bottom', open.bottom && 'is-open')}
+            style={{ height: DOCK_EDGE_H, flexShrink: 0 }}
+          >
+            <div className="regia-dock-inner">{dockBottom}</div>
+          </aside>
+        </div>
+
+        {/* Colonna Destra - piena altezza */}
+        <aside
+          data-dock="right"
+          aria-hidden={!open.right}
+          className={cn('regia-dock regia-dock-right regia-dock-fullheight', open.right && 'is-open')}
+          style={{ width: DOCK_SIDE_W }}
+        >
+          <div className="regia-dock-inner h-full">{dockRight}</div>
+        </aside>
+
+        {handle('left')}
+        {handle('right')}
+        {handle('top')}
+        {handle('bottom')}
+
+        {isSheet && (
+          <div className="regia-sheet-bar" role="toolbar" aria-label="Moduli">
+            {(['left', 'top', 'bottom', 'right'] as DockSide[]).map((side) => (
+              <button
+                key={side}
+                type="button"
+                data-dock-handle={side}
+                onClick={() => toggle(side)}
+                aria-pressed={open[side]}
+                className={cn('regia-sheet-tab', open[side] && 'is-open')}
+              >
+                {labels[side]}
+              </button>
+            ))}
+          </div>
+        )}
+      </div>
+    );
+  }
+
+  // Overlay/Sheet variants: layout originale
   return (
     <div
       ref={stageRef}

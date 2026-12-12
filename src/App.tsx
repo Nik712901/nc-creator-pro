@@ -5,6 +5,7 @@ import { JogZoomProvider } from '@/context/JogZoomContext';
 import { TextScaleProvider } from '@/context/TextScaleContext';
 import { InterfaceModeProvider } from '@/context/InterfaceModeContext';
 import { PerformanceModeProvider, usePerformanceMode } from '@/context/PerformanceModeContext';
+import { GlobalDeckProvider } from '@/context/GlobalDeckContext';
 import { MasterVolumeProvider } from '@/context/MasterVolumeContext';
 import { ProjectProvider } from '@/context/ProjectContext';
 import { LanguageProvider } from '@/context/LanguageContext';
@@ -86,7 +87,9 @@ export default function App() {
                         <LanguageProvider>
                           <SettingsProvider>
                             <PerformanceModeProvider>
-                              <AppContent />
+                              <GlobalDeckProvider>
+                                <AppContent />
+                              </GlobalDeckProvider>
                             </PerformanceModeProvider>
                           </SettingsProvider>
                         </LanguageProvider>

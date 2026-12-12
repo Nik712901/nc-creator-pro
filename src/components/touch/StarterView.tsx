@@ -11,6 +11,7 @@ import { ClubFxEngine, type ClubFxId } from '@/engine/ClubFx';
 import { SamplerEngine, type SamplerId } from '@/engine/Sampler';
 import { useLanguage } from '@/context/LanguageContext';
 import { useViewportZoom } from '@/context/ViewportZoomContext';
+import { useGlobalDeck } from '@/context/GlobalDeckContext';
 import { cn } from '@/utils/cn';
 import type { DJEngine } from '@/engine/DJEngine';
 import type { DeckKey, DeckTrack, JogMode, ProDeckState } from '@/types';
@@ -93,6 +94,7 @@ export default function StarterView({
 }: StarterViewProps) {
   const { t } = useLanguage();
   const { zoom } = useViewportZoom();
+  const { is3dView: is3d, toggle3dView } = useGlobalDeck();
   const pair = deckKeys.slice(0, 2);
   const [selectedDeck, setSelectedDeck] = useState<DeckKey>(pair[0] ?? 'A');
   const [fxOpen, setFxOpen] = useState(false);
@@ -100,7 +102,6 @@ export default function StarterView({
   const [eqOpen, setEqOpen] = useState(false);
   const [eqDeck, setEqDeck] = useState<DeckKey>(pair[0] ?? 'A');
   const [karaokeOpen, setKaraokeOpen] = useState(false);
-  const [is3d, setIs3d] = useState(false);
   const [tick, setTick] = useState(0);
   const [jogSize, setJogSize] = useState(180);
   const stageRef = useRef<HTMLDivElement>(null);
@@ -293,7 +294,7 @@ export default function StarterView({
         </button>
         <button
           type="button"
-          onClick={() => setIs3d((value) => !value)}
+          onClick={toggle3dView}
           aria-pressed={is3d}
           className={cn(
             'flex h-8 flex-1 items-center justify-center gap-1 rounded-lg border text-[9px] font-black uppercase tracking-wider active:scale-95',

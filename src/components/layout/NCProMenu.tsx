@@ -10,12 +10,14 @@ import {
   CheckCircle2,
   Maximize,
   Minimize2,
+  LayoutGrid,
 } from 'lucide-react';
 import { usePerformanceMode, type PerformanceMode } from '@/context/PerformanceModeContext';
 import { useLanguage } from '@/context/LanguageContext';
 import { useInterfaceMode, isAndroidOrIPadPlatform } from '@/context/InterfaceModeContext';
 import { useLicense } from '@/licensing/LicenseContext';
 import { isElectronDesktop, type DetachedModuleId } from '@/utils/detachedWindows';
+import { useGlobalDeck } from '@/context/GlobalDeckContext';
 import SkinSwitcher from './SkinSwitcher';
 import { cn } from '@/utils/cn';
 
@@ -62,6 +64,7 @@ export default function NCProMenu({
   const { t } = useLanguage();
   const { deviceClass } = useInterfaceMode();
   const { planLabel, status, openLicenseCenter } = useLicense();
+  const { deckCount, setDeckCount } = useGlobalDeck();
   const desktopBlocked = isAndroidOrIPadPlatform();
   const isDesktop = deviceClass === 'desktop' || isElectronDesktop();
 
@@ -214,6 +217,41 @@ export default function NCProMenu({
                 </button>
               );
             })}
+          </div>
+        </section>
+
+        {/* 2/4 DECK Toggle */}
+        <section>
+          <h3 className="mb-1.5 px-1 text-[10px] font-black uppercase tracking-widest text-white/40">
+            {t('menu.deckCountTitle')}
+          </h3>
+          <div className="grid grid-cols-2 gap-2">
+            {([2, 4] as const).map((count) => (
+              <button
+                key={count}
+                type="button"
+                onClick={() => {
+                  setDeckCount(count);
+                  onClose();
+                }}
+                className={cn(
+                  'flex min-h-[68px] w-full items-center justify-center gap-3 rounded-2xl border px-3 py-2 text-left transition-all active:scale-[0.98]',
+                  deckCount === count
+                    ? 'border-emerald-400/60 bg-emerald-400/15 text-white shadow-[0_0_22px_rgba(16,185,129,0.18)]'
+                    : 'border-white/12 bg-white/[0.04] text-white/80 hover:bg-white/[0.08]',
+                )}
+              >
+                <LayoutGrid size={28} className="text-emerald-300" aria-hidden="true" />
+                <span className="min-w-0 flex-1">
+                  <span className="block text-xs font-black uppercase tracking-wider">
+                    {count} DECK
+                  </span>
+                  <span className="mt-0.5 block break-words text-[10px] font-medium leading-snug text-white/40">
+                    {count === 2 ? t('menu.deckCount2Hint') : t('menu.deckCount4Hint')}
+                  </span>
+                </span>
+              </button>
+            ))}
           </div>
         </section>
 

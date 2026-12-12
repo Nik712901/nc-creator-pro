@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useDJEngine } from '@/context/DJEngineContext';
 import { usePerformanceMode } from '@/context/PerformanceModeContext';
+import { useGlobalDeck } from '@/context/GlobalDeckContext';
 import { useMasterVolume } from '@/context/MasterVolumeContext';
 import { useProject } from '@/context/ProjectContext';
 import { useInterfaceMode } from '@/context/InterfaceModeContext';
@@ -40,7 +41,6 @@ import ConsoleStage, {
 import MixerPlaylistDisplay from '@/components/hardware/MixerPlaylistDisplay';
 import VideoOutWindow from '@/components/pro/VideoOutWindow';
 
-const ACTIVE_DECKS: DeckKey[] = ['A', 'B'];
 const FALLBACK_BPM = 128;
 const NEUTRAL_EQ = { low: 12, mid: 12, high: 12 };
 
@@ -101,6 +101,7 @@ export default function StudioDesktopView({ video = false, automix = false }: St
   useInterfaceMode();
   const { mode: _mode, setMode } = usePerformanceMode();
   const { volume: masterVolume, setVolume: setMasterVolume } = useMasterVolume();
+  const { activeDecks: activeKeys, is3dView } = useGlobalDeck();
 
   const [deckStates, setDeckStates] = useState<Record<DeckKey, ProDeckState>>(INITIAL_DECK_STATES);
   const [tracks, setTracks] = useState<Record<DeckKey, DeckTrack | null>>(INITIAL_TRACKS);
@@ -155,14 +156,14 @@ export default function StudioDesktopView({ video = false, automix = false }: St
   useEffect(() => { tracksRef.current = tracks; }, [tracks]);
 
   useEffect(() => {
-    ACTIVE_DECKS.forEach((deckKey) => {
+    activeKeys.forEach((deckKey) => {
       engine.setVolume(deckKey, 85);
       engine.setChannelGain(deckKey, 50);
       engine.setEQ(deckKey, NEUTRAL_EQ);
       engine.setEQ10(deckKey, NEUTRAL_EQ10);
       engine.setFilter(deckKey, 0);
     });
-  }, [engine]);
+  }, [engine, activeKeys]);
 
   useEffect(() => {
     setDeckTitles({
@@ -177,15 +178,18 @@ export default function StudioDesktopView({ video = false, automix = false }: St
 
   useEffect(() => { if (automix) setDockTab('ai'); }, [automix]);
 
+  // In 2-deck mode, keep C/D paused. In 4-deck mode, all decks are active.
   useEffect(() => {
-    (['C', 'D'] as DeckKey[]).forEach((deckKey) => engine.pause(deckKey));
-  }, [engine]);
+    if (activeKeys.length === 2) {
+      (['C', 'D'] as DeckKey[]).forEach((deckKey) => engine.pause(deckKey));
+    }
+  }, [engine, activeKeys.length]);
 
   useEffect(() => () => {
-    ACTIVE_DECKS.forEach((deckKey) => engine.pause(deckKey));
+    activeKeys.forEach((deckKey) => engine.pause(deckKey));
     recorderRef.current?.cancel();
     window.clearTimeout(autoMixTimerRef.current ?? undefined);
-  }, [engine]);
+  }, [engine, activeKeys]);
 
   const handleDeckChange = useCallback((deckKey: DeckKey, patch: Partial<ProDeckState>) => {
     setDeckStates((prev) => ({ ...prev, [deckKey]: { ...prev[deckKey], ...patch } }));
@@ -206,21 +210,21 @@ export default function StudioDesktopView({ video = false, automix = false }: St
   const handleSync = useCallback((deckKey: DeckKey) => {
     const current = deckStatesRef.current;
     const currentTracks = tracksRef.current;
-    const reference = ACTIVE_DECKS.find((k) => k !== deckKey && current[k].isPlaying) ??
-      ACTIVE_DECKS.find((k) => k !== deckKey && currentTracks[k] !== null);
+    const reference = activeKeys.find((k) => k !== deckKey && current[k].isPlaying) ??
+      activeKeys.find((k) => k !== deckKey && currentTracks[k] !== null);
     if (!reference) return;
     const referenceBpm = (currentTracks[reference]?.bpm ?? FALLBACK_BPM) * (1 + current[reference].pitch / 100);
     const ownBpm = currentTracks[deckKey]?.bpm ?? FALLBACK_BPM;
     const pitch = Math.max(-16, Math.min(16, (referenceBpm / ownBpm - 1) * 100));
     handleDeckChange(deckKey, { pitch: Math.round(pitch * 10) / 10 });
-  }, [handleDeckChange]);
+  }, [activeKeys, handleDeckChange]);
 
   const _handlePhraseSync = useCallback((deckKey: DeckKey) => {
     handleSync(deckKey);
     const current = deckStatesRef.current;
     const currentTracks = tracksRef.current;
-    const reference = ACTIVE_DECKS.find((k) => k !== deckKey && current[k].isPlaying) ??
-      ACTIVE_DECKS.find((k) => k !== deckKey && currentTracks[k] !== null);
+    const reference = activeKeys.find((k) => k !== deckKey && current[k].isPlaying) ??
+      activeKeys.find((k) => k !== deckKey && currentTracks[k] !== null);
     if (!reference) return;
     const refTrack = currentTracks[reference];
     const refBaseBpm = refTrack?.bpm ?? FALLBACK_BPM;
@@ -385,17 +389,17 @@ export default function StudioDesktopView({ video = false, automix = false }: St
   }, []);
 
   const _handleSuggestTrack = useCallback(() => {
-    const sourceDeck = ACTIVE_DECKS.find((k) => deckStatesRef.current[k].isPlaying && tracksRef.current[k]) ??
-      ACTIVE_DECKS.find((k) => tracksRef.current[k]) ?? 'A';
+    const sourceDeck = activeKeys.find((k) => deckStatesRef.current[k].isPlaying && tracksRef.current[k]) ??
+      activeKeys.find((k) => tracksRef.current[k]) ?? 'A';
     const sourceTrack = tracksRef.current[sourceDeck];
     const sourceBpm = sourceTrack ? sourceTrack.bpm * (1 + deckStatesRef.current[sourceDeck].pitch / 100) : FALLBACK_BPM;
     const sourceKey = sourceTrack?.key ?? '08A';
-    const loadedTitles = new Set(ACTIVE_DECKS.map((k) => tracksRef.current[k]?.title).filter((t): t is string => Boolean(t)));
+    const loadedTitles = new Set(activeKeys.map((k) => tracksRef.current[k]?.title).filter((t): t is string => Boolean(t)));
     const suggestion = suggestCompatibleTrack({ bpm: sourceBpm, key: sourceKey }, library, new Set(library.filter((t) => loadedTitles.has(t.title)).map((t) => t.id)));
     if (!suggestion) return;
-    const freeDeck = ACTIVE_DECKS.find((k) => !tracksRef.current[k]) ?? ACTIVE_DECKS.find((k) => !deckStatesRef.current[k].isPlaying && k !== sourceDeck) ?? sourceDeck;
+    const freeDeck = activeKeys.find((k) => !tracksRef.current[k]) ?? activeKeys.find((k) => !deckStatesRef.current[k].isPlaying && k !== sourceDeck) ?? sourceDeck;
     loadTrack(freeDeck, suggestion.track);
-  }, [library, loadTrack]);
+  }, [activeKeys, library, loadTrack]);
 
   const _handleLoadFromFile = useCallback(async (deckKey: DeckKey, file: File) => {
     const track = await createLibraryTrack(file);
@@ -509,7 +513,7 @@ export default function StudioDesktopView({ video = false, automix = false }: St
 
   const bpmFor = (deckKey: DeckKey) => bpmOverrides[deckKey] ?? (tracks[deckKey]?.bpm ?? FALLBACK_BPM) * (1 + deckStates[deckKey].pitch / 100);
 
-  const performanceDeck = ACTIVE_DECKS.find((k) => deckStates[k].isPlaying && tracks[k]) ?? ACTIVE_DECKS.find((k) => tracks[k]) ?? 'A';
+  const performanceDeck = activeKeys.find((k) => deckStates[k].isPlaying && tracks[k]) ?? activeKeys.find((k) => tracks[k]) ?? 'A';
   const performanceKey = tracks[performanceDeck]?.key ?? '08A';
   const performanceBpm = bpmFor(performanceDeck);
 
@@ -566,7 +570,7 @@ export default function StudioDesktopView({ video = false, automix = false }: St
   const mixer = (
     <HardwareMixer
       engine={engine}
-      deckKeys={ACTIVE_DECKS}
+      deckKeys={activeKeys}
       states={deckStates}
       crossfader={crossfader}
       masterVolume={masterVolume}
@@ -594,9 +598,10 @@ export default function StudioDesktopView({ video = false, automix = false }: St
   const playlistDisplay = (
     <MixerPlaylistDisplay
       tracks={library}
-      loadedTitles={{ A: tracks.A?.title ?? null, B: tracks.B?.title ?? null }}
+      loadedTitles={{ A: tracks.A?.title ?? null, B: tracks.B?.title ?? null, C: tracks.C?.title ?? null, D: tracks.D?.title ?? null }}
       onLoadTrack={loadTrack}
       onAddFiles={handleAddFiles}
+      activeDecks={activeKeys}
       targetDeck={targetDeck}
       onTargetDeckChange={setTargetDeck}
       listHeight={isFullConsole ? 96 : 76}
@@ -607,7 +612,7 @@ export default function StudioDesktopView({ video = false, automix = false }: St
   const waveformBar = (
     <DualWaveformBar
       engine={engine}
-      deckKeys={ACTIVE_DECKS}
+      deckKeys={activeKeys}
       tracks={tracks}
       states={deckStates}
       bpmFor={bpmFor}
@@ -821,7 +826,7 @@ export default function StudioDesktopView({ video = false, automix = false }: St
           activeTab={dockTab}
           onTabChange={setDockTab}
           engine={engine}
-          deckKeys={ACTIVE_DECKS}
+          deckKeys={activeKeys}
           activeDeck={targetDeck}
           onActiveDeckChange={setTargetDeck}
           states={deckStates}
@@ -858,20 +863,24 @@ export default function StudioDesktopView({ video = false, automix = false }: St
 
   return (
     <div className="studio-desktop-view relative flex h-full w-full flex-col overflow-hidden bg-[#050508]">
-      <ConsoleStage
-        docks={consoleDocks}
-        open={consoleOpen}
-        onToggle={toggleSide}
-        onClose={closeSide}
-        labels={{
-          left: 'Regia Sinistra',
-          right: 'Regia Destra',
-          top: 'Tastiera',
-          bottom: 'Libreria / AI',
-        }}
-        className="flex-1"
-      >
-        <div className="console-fit" data-testid="studio-hardware-console">
+      <div className={cn('console-3d', is3dView && 'is-3d')} data-testid="studio-desktop-3d-scene" data-3d={is3dView || undefined}>
+        <div className="console-3d-floor" aria-hidden />
+        <div className="console-3d-rig">
+          <div className="console-3d-slab">
+            <ConsoleStage
+              docks={consoleDocks}
+              open={consoleOpen}
+              onToggle={toggleSide}
+              onClose={closeSide}
+              labels={{
+                left: 'Regia Sinistra',
+                right: 'Regia Destra',
+                top: 'Tastiera',
+                bottom: 'Libreria / AI',
+              }}
+              className="flex-1"
+            >
+              <div className="console-fit" data-testid="studio-hardware-console">
           <div className="shrink-0">{waveformBar}</div>
 
           {/* Display orizzontale rialzato stile XDJ-RX3, sopra mixer e piatti */}
@@ -1041,6 +1050,9 @@ export default function StudioDesktopView({ video = false, automix = false }: St
           <div className="shrink-0">{bottom}</div>
         </div>
       </ConsoleStage>
+      </div>
+      </div>
+      </div>
 
       <BpmPoiEditor
         open={bpmEditorDeck !== null}
@@ -1058,7 +1070,7 @@ export default function StudioDesktopView({ video = false, automix = false }: St
         initialTab={browserPreset?.tab}
         initialPlaylist={browserPreset?.playlist}
         tracks={library}
-        deckKeys={ACTIVE_DECKS}
+        deckKeys={activeKeys}
         targetDeck={targetDeck}
         onTargetDeckChange={setTargetDeck}
         onLoadTrack={loadTrack}
@@ -1067,7 +1079,7 @@ export default function StudioDesktopView({ video = false, automix = false }: St
         onAddFiles={handleAddFiles}
       />
       <Modal open={eqOpen} onClose={() => setEqOpen(false)} title="🎠 EQ 10-BAND">
-        <EQ10Panel deckKeys={ACTIVE_DECKS} activeDeck={eqDeck} onActiveDeckChange={setEqDeck} states={deckStates} onEQChange={handleEQChange} />
+        <EQ10Panel deckKeys={activeKeys} activeDeck={eqDeck} onActiveDeckChange={setEqDeck} states={deckStates} onEQChange={handleEQChange} />
       </Modal>
       <Modal open={vocalOpen} onClose={() => setVocalOpen(false)} title="🌍 Vocal & Epic Sound Design" className="max-w-2xl">
         <VocalPanel musicalKey={performanceKey} bpm={performanceBpm} />
