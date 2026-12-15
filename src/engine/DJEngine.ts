@@ -181,7 +181,15 @@ export class DJEngine {
     const ctx = this.ensureContext();
     if (ctx.state !== 'running') {
       try {
-        await ctx.resume();
+        // Alcuni browser/WebView lasciano resume() in sospeso fuori da un gesto
+        // utente: non blocchiamo il caricamento/play oltre un breve timeout.
+        const resuming = ctx.resume().catch(() => undefined);
+        await Promise.race([
+          resuming,
+          new Promise<void>((resolve) => {
+            setTimeout(resolve, 250);
+          }),
+        ]);
       } catch {
         // Alcuni browser rifiutano la resume fuori da un gesto utente.
       }
@@ -201,6 +209,11 @@ export class DJEngine {
    */
   isContextRunning(): boolean {
     return this.ctx?.state === 'running';
+  }
+
+  /** true se il deck specifico sta riproducendo in questo momento. */
+  isDeckPlaying(deckKey: DeckKey): boolean {
+    return this.playing[deckKey];
   }
 
   /** true se almeno un deck sta suonando con l'AudioContext attivo. */
