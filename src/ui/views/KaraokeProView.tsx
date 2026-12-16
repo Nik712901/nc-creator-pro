@@ -171,6 +171,7 @@ export default function KaraokeProView({ embedded = false, onBack }: KaraokeProV
   const [pitchInfo, setPitchInfo] = useState<{ note: string; cents: number; score: number } | null>(null);
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [narrow, setNarrow] = useState(() => (typeof window !== 'undefined' ? window.innerWidth < 768 : false));
+  const [isShort, setIsShort] = useState(() => (typeof window !== 'undefined' ? window.innerHeight < 420 : false));
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
   const [hitPad, setHitPad] = useState<string | null>(null);
 
@@ -212,7 +213,10 @@ export default function KaraokeProView({ embedded = false, onBack }: KaraokeProV
   }, [songs]);
 
   useEffect(() => {
-    const onResize = () => setNarrow(window.innerWidth < 768);
+    const onResize = () => {
+      setNarrow(window.innerWidth < 768);
+      setIsShort(window.innerHeight < 420);
+    };
     window.addEventListener('resize', onResize);
     const onFs = () => setIsFullscreen(Boolean(document.fullscreenElement));
     document.addEventListener('fullscreenchange', onFs);
@@ -417,81 +421,205 @@ export default function KaraokeProView({ embedded = false, onBack }: KaraokeProV
       const master = masterRef.current!;
       const now = ctx.currentTime + 0.01;
       const noise = noiseRef.current ?? makeNoise(ctx);
+      const impulse = impulseRef.current ?? makeImpulse(ctx);
       setHitPad(id);
       window.setTimeout(() => setHitPad((current) => (current === id ? null : current)), 240);
 
-      const burst = (at: number, dur: number, freq: number, gainPeak: number, type: BiquadFilterType = 'bandpass') => {
+      // Create a dedicated send/return for crowd FX with stereo reverb
+      const crowdSend = ctx.createGain();
+      crowdSend.gain.value = 1;
+      crowdSend.connect(master);
+
+      // Stereo reverb for crowd FX
+      const crowdVerb = ctx.createConvolver();
+      crowdVerb.buffer = impulse;
+      const crowdVerbWet = ctx.createGain();
+      crowdVerbWet.gain.value = 0.35;
+      crowdSend.connect(crowdVerb);
+      crowdVerb.connect(crowdVerbWet);
+      crowdVerbWet.connect(master);
+
+      // High-quality filtered noise burst with realistic envelope
+      const makeBurst = (
+        at: number,
+        dur: number,
+        bands: Array<{ freq: number; type: BiquadFilterType; Q: number; gain: number; pan?: number }>,
+        envelope: 'sharp' | 'soft' | 'sustain' = 'sharp'
+      ) => {
         const src = ctx.createBufferSource();
         src.buffer = noise;
+        const merger = ctx.createChannelMerger(2);
+        bands.forEach(({ freq, type, Q, gain, pan = 0 }, bandIndex) => {
+          const filter = ctx.createBiquadFilter();
+          filter.type = type;
+          filter.frequency.value = freq;
+          filter.Q.value = Q;
+          const g = ctx.createGain();
+          const peakGain = gain * 0.5; // Reduced to prevent clipping
+          const attackTime = envelope === 'sharp' ? 0.003 : envelope === 'soft' ? 0.02 : 0.05;
+          const decayTime = dur * (envelope === 'sustain' ? 0.8 : 0.4);
+          g.gain.setValueAtTime(0.0001, at);
+          g.gain.exponentialRampToValueAtTime(peakGain, at + attackTime);
+          if (envelope === 'sustain') {
+            g.gain.setValueAtTime(peakGain, at + attackTime + decayTime * 0.3);
+            g.gain.exponentialRampToValueAtTime(0.0001, at + dur);
+          } else {
+            g.gain.exponentialRampToValueAtTime(0.0001, at + dur);
+          }
+          const panNode = ctx.createStereoPanner();
+          panNode.pan.value = pan;
+          src.connect(filter);
+          filter.connect(g);
+          g.connect(panNode);
+          panNode.connect(merger, 0, bandIndex % 2);
+        });
+        merger.connect(crowdSend);
+        src.start(at);
+        src.stop(at + dur + 0.1);
+      };
+
+      // Oscillator-based tonal elements (drum body, trumpet)
+      const makeTone = (
+        at: number,
+        dur: number,
+        freq: number,
+        type: OscillatorType,
+        gainPeak: number,
+        pitchEnv?: { start: number; end: number; time: number },
+        filterEnv?: { freq: number; Q: number; type: BiquadFilterType },
+        pan = 0
+      ) => {
+        const osc = ctx.createOscillator();
+        osc.type = type;
+        osc.frequency.value = freq;
+        if (pitchEnv) {
+          osc.frequency.setValueAtTime(pitchEnv.start, at);
+          osc.frequency.exponentialRampToValueAtTime(pitchEnv.end, at + pitchEnv.time);
+        }
         const filter = ctx.createBiquadFilter();
-        filter.type = type;
-        filter.frequency.value = freq;
-        filter.Q.value = 0.7;
+        if (filterEnv) {
+          filter.type = filterEnv.type;
+          filter.frequency.value = filterEnv.freq;
+          filter.Q.value = filterEnv.Q;
+        } else {
+          filter.type = 'lowpass';
+          filter.frequency.value = 4000;
+          filter.Q.value = 1;
+        }
         const g = ctx.createGain();
         g.gain.setValueAtTime(0.0001, at);
-        g.gain.exponentialRampToValueAtTime(gainPeak, at + dur * 0.18);
+        g.gain.exponentialRampToValueAtTime(gainPeak, at + 0.01);
         g.gain.exponentialRampToValueAtTime(0.0001, at + dur);
-        src.connect(filter);
+        const panNode = ctx.createStereoPanner();
+        panNode.pan.value = pan;
+        osc.connect(filter);
         filter.connect(g);
-        g.connect(master);
-        src.start(at);
-        src.stop(at + dur + 0.05);
+        g.connect(panNode);
+        panNode.connect(master);
+        osc.start(at);
+        osc.stop(at + dur + 0.05);
       };
 
       if (id === 'applause') {
-        for (let i = 0; i < 16; i += 1) {
-          burst(now + Math.random() * 1.4, 0.12 + Math.random() * 0.18, 1400 + Math.random() * 1800, 0.12);
+        // Applausi: multi-band noise clusters with hand-clap transients
+        for (let i = 0; i < 18; i += 1) {
+          const at = now + Math.random() * 1.6;
+          const dur = 0.08 + Math.random() * 0.12;
+          makeBurst(at, dur, [
+            { freq: 800 + Math.random() * 600, type: 'bandpass', Q: 2.5, gain: 0.25, pan: (Math.random() - 0.5) * 1.8 },
+            { freq: 2200 + Math.random() * 1800, type: 'highshelf', Q: 0.8, gain: 0.18, pan: (Math.random() - 0.5) * 1.6 },
+            { freq: 4000 + Math.random() * 3000, type: 'highshelf', Q: 0.6, gain: 0.12, pan: (Math.random() - 0.5) * 1.4 },
+          ], 'sharp');
         }
-        burst(now, 1.8, 2200, 0.12);
+        // Sustained wash
+        makeBurst(now, 1.8, [
+          { freq: 1200, type: 'bandpass', Q: 1.5, gain: 0.15, pan: -0.3 },
+          { freq: 2800, type: 'highshelf', Q: 0.7, gain: 0.12, pan: 0.3 },
+          { freq: 6000, type: 'highshelf', Q: 0.5, gain: 0.08, pan: 0 },
+        ], 'soft');
       } else if (id === 'ovation') {
-        for (let i = 0; i < 28; i += 1) {
-          burst(now + Math.random() * 2.2, 0.2 + Math.random() * 0.3, 1200 + Math.random() * 2200, 0.1);
+        // Ovazione: dense crowd roar with low rumble and high energy
+        for (let i = 0; i < 32; i += 1) {
+          const at = now + Math.random() * 2.5;
+          const dur = 0.15 + Math.random() * 0.25;
+          makeBurst(at, dur, [
+            { freq: 600 + Math.random() * 500, type: 'bandpass', Q: 2, gain: 0.22, pan: (Math.random() - 0.5) * 1.8 },
+            { freq: 1800 + Math.random() * 1200, type: 'bandpass', Q: 1.8, gain: 0.18, pan: (Math.random() - 0.5) * 1.5 },
+            { freq: 3500 + Math.random() * 2500, type: 'highshelf', Q: 0.6, gain: 0.14, pan: (Math.random() - 0.5) * 1.2 },
+            { freq: 7000 + Math.random() * 2000, type: 'highshelf', Q: 0.4, gain: 0.08, pan: (Math.random() - 0.5) * 1.0 },
+          ], 'soft');
         }
-        burst(now, 3, 1800, 0.16);
-        burst(now + 0.4, 2.6, 320, 0.08, 'lowpass');
+        // Low rumble foundation
+        makeBurst(now, 3.2, [
+          { freq: 120, type: 'lowpass', Q: 1.2, gain: 0.18, pan: 0 },
+          { freq: 280, type: 'bandpass', Q: 2, gain: 0.14, pan: 0 },
+        ], 'sustain');
+        // Sustained high-energy wash
+        makeBurst(now + 0.3, 2.8, [
+          { freq: 2200, type: 'bandpass', Q: 1.2, gain: 0.16, pan: -0.2 },
+          { freq: 4500, type: 'highshelf', Q: 0.5, gain: 0.12, pan: 0.2 },
+        ], 'sustain');
       } else if (id === 'drums') {
+        // Rullo di tamburi: realistic drum roll with body and snare wires
         let t = now;
-        let gap = 0.11;
-        for (let i = 0; i < 26 && gap > 0.028; i += 1) {
-          burst(t, 0.08, 1700, 0.22);
-          const osc = ctx.createOscillator();
-          osc.type = 'triangle';
-          osc.frequency.setValueAtTime(190, t);
-          osc.frequency.exponentialRampToValueAtTime(120, t + 0.06);
-          const g = ctx.createGain();
-          g.gain.setValueAtTime(0.14, t);
-          g.gain.exponentialRampToValueAtTime(0.0001, t + 0.09);
-          osc.connect(g);
-          g.connect(master);
-          osc.start(t);
-          osc.stop(t + 0.1);
+        let gap = 0.105;
+        for (let i = 0; i < 28 && gap > 0.025; i += 1) {
+          // Stick impact (transient)
+          makeBurst(t, 0.04, [
+            { freq: 2500 + Math.random() * 1500, type: 'bandpass', Q: 3, gain: 0.35, pan: (i % 2 === 0 ? -0.4 : 0.4) },
+            { freq: 6000, type: 'highshelf', Q: 0.5, gain: 0.15, pan: (i % 2 === 0 ? -0.4 : 0.4) },
+          ], 'sharp');
+          // Drum body resonance
+          makeTone(t, 0.12, 160 + Math.random() * 40, 'sine', 0.18,
+            { start: 180 + Math.random() * 30, end: 110, time: 0.1 },
+            { freq: 800, Q: 1.5, type: 'lowpass' },
+            (i % 2 === 0 ? -0.3 : 0.3)
+          );
+          // Snare wire buzz
+          makeBurst(t + 0.01, 0.08, [
+            { freq: 3200, type: 'bandpass', Q: 2.5, gain: 0.12, pan: (i % 2 === 0 ? -0.4 : 0.4) },
+            { freq: 5500, type: 'highshelf', Q: 0.6, gain: 0.08, pan: (i % 2 === 0 ? -0.4 : 0.4) },
+          ], 'soft');
           t += gap;
-          gap *= 0.9;
+          gap *= 0.92;
         }
-        burst(t + 0.02, 0.35, 3000, 0.32, 'highpass');
+        // Final flourish
+        makeBurst(t + 0.02, 0.4, [
+          { freq: 3000, type: 'highpass', Q: 1.2, gain: 0.25, pan: 0 },
+          { freq: 6000, type: 'highshelf', Q: 0.4, gain: 0.15, pan: 0 },
+        ], 'sharp');
       } else if (id === 'trumpet') {
-        const notes = [523.25, 659.25, 783.99, 1046.5];
-        notes.forEach((freq, index) => {
-          const at = now + index * 0.16;
-          const dur = index === notes.length - 1 ? 0.5 : 0.15;
-          const osc = ctx.createOscillator();
-          osc.type = 'sawtooth';
-          osc.frequency.value = freq;
-          const filter = ctx.createBiquadFilter();
-          filter.type = 'lowpass';
-          filter.frequency.value = 2800;
-          filter.Q.value = 2;
-          const g = ctx.createGain();
-          g.gain.setValueAtTime(0.0001, at);
-          g.gain.exponentialRampToValueAtTime(0.2, at + 0.025);
-          g.gain.exponentialRampToValueAtTime(0.0001, at + dur);
-          osc.connect(filter);
-          filter.connect(g);
-          g.connect(master);
-          osc.start(at);
-          osc.stop(at + dur + 0.05);
+        // Tromba: harmonic-rich brass synthesis with filter envelope
+        const notes = [
+          { freq: 523.25, dur: 0.18, pan: -0.2 },
+          { freq: 659.25, dur: 0.18, pan: 0.2 },
+          { freq: 783.99, dur: 0.18, pan: -0.15 },
+          { freq: 1046.5, dur: 0.55, pan: 0 },
+        ];
+        notes.forEach(({ freq, dur, pan }, index) => {
+          const at = now + index * 0.14;
+          // Fundamental + harmonics
+          [1, 2, 3, 4, 5].forEach((harm, h) => {
+            const harmFreq = freq * harm;
+            const harmGain = (0.12 / (h + 1)) * Math.exp(-h * 0.3);
+            makeTone(at, dur, harmFreq, 'sawtooth', harmGain,
+              { start: freq * 1.02, end: freq, time: 0.03 },
+              { freq: 3500 - h * 400, Q: 2 + h * 0.3, type: 'lowpass' },
+              pan
+            );
+          });
+          // Attack transient (lip buzz)
+          makeBurst(at, 0.03, [
+            { freq: 800, type: 'bandpass', Q: 3, gain: 0.15, pan },
+            { freq: 2000, type: 'highshelf', Q: 0.8, gain: 0.08, pan },
+          ], 'sharp');
         });
       }
+
+      // Cleanup
+      setTimeout(() => {
+        try { crowdSend.disconnect(); crowdVerb.disconnect(); crowdVerbWet.disconnect(); } catch {}
+      }, 5000);
     },
     [ensureAudio],
   );

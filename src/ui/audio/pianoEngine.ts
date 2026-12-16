@@ -391,6 +391,7 @@ export class PianoEngine {
   private vocoderGain: GainNode | null = null;
   private carrierOsc: OscillatorNode | null = null;
   private carrierGain: GainNode | null = null;
+  private limiter: DynamicsCompressorNode | null = null;
   micError: string | null = null;
   micReady = false;
   vocoderOn = false;
@@ -403,15 +404,27 @@ export class PianoEngine {
     this.ctx = ctx;
     this.noiseBuffer = makeNoiseBuffer(ctx);
 
+    // Master gain (pre-limiter)
     const master = ctx.createGain();
-    master.gain.value = 0.85;
+    master.gain.value = 0.75; // Reduced to leave headroom for limiter
+    
+    // Limiter (safety compressor) - placed after master, before analyser/destination
+    const limiter = ctx.createDynamicsCompressor();
+    limiter.threshold.value = -3; // dB
+    limiter.knee.value = 6;
+    limiter.ratio.value = 12; // High ratio for limiting
+    limiter.attack.value = 0.001; // Fast attack
+    limiter.release.value = 0.1; // Medium release
+    master.connect(limiter);
+    
     const analyser = ctx.createAnalyser();
     analyser.fftSize = 256;
     analyser.smoothingTimeConstant = 0.78;
-    master.connect(analyser);
+    limiter.connect(analyser);
     analyser.connect(ctx.destination);
     this.master = master;
     this.analyser = analyser;
+    this.limiter = limiter;
 
     const input = ctx.createGain();
     input.gain.value = 1;
@@ -427,7 +440,7 @@ export class PianoEngine {
     const convolver = ctx.createConvolver();
     convolver.buffer = makeReverbImpulse(ctx);
     const reverbWet = ctx.createGain();
-    reverbWet.gain.value = this.fx.reverb;
+    reverbWet.gain.value = this.fx.reverb * 0.6; // Normalized
     input.connect(convolver);
     convolver.connect(reverbWet);
     reverbWet.connect(master);
@@ -442,10 +455,10 @@ export class PianoEngine {
     const delayR = ctx.createDelay(1.5);
     delayR.delayTime.value = 0.42;
     const delayFeedback = ctx.createGain();
-    delayFeedback.gain.value = 0.38;
+    delayFeedback.gain.value = 0.35; // Slightly reduced
     const delayMerge = ctx.createGain();
     const delayWet = ctx.createGain();
-    delayWet.gain.value = this.fx.delay * 0.75;
+    delayWet.gain.value = this.fx.delay * 0.6; // Normalized
     delaySend.connect(delayL);
     delayL.connect(delayR);
     delayR.connect(delayFeedback);
@@ -468,7 +481,7 @@ export class PianoEngine {
     const phaserDry = ctx.createGain();
     phaserDry.gain.value = 1;
     const phaserWet = ctx.createGain();
-    phaserWet.gain.value = this.fx.phaser * 0.8;
+    phaserWet.gain.value = this.fx.phaser * 0.5; // Normalized - was 0.8
     input.connect(phaserDry);
     phaserDry.connect(master);
     let node: AudioNode = input;
@@ -476,13 +489,13 @@ export class PianoEngine {
     lfo.type = 'sine';
     lfo.frequency.value = 0.35;
     const lfoGain = ctx.createGain();
-    lfoGain.gain.value = 900;
+    lfoGain.gain.value = 700; // Reduced from 900
     lfo.connect(lfoGain);
     for (let i = 0; i < 4; i += 1) {
       const ap = ctx.createBiquadFilter();
       ap.type = 'allpass';
       ap.frequency.value = 500 + i * 480;
-      ap.Q.value = 0.9;
+      ap.Q.value = 0.8; // Slightly reduced
       lfoGain.connect(ap.frequency);
       node.connect(ap);
       node = ap;
@@ -502,12 +515,12 @@ export class PianoEngine {
     const flangerDelay = ctx.createDelay(0.1);
     flangerDelay.delayTime.value = 0.003;
     const flangerWet = ctx.createGain();
-    flangerWet.gain.value = this.fx.flanger * 0.75;
+    flangerWet.gain.value = this.fx.flanger * 0.5; // Normalized - was 0.75
     const flangerLfo = ctx.createOscillator();
     flangerLfo.type = 'sine';
     flangerLfo.frequency.value = 0.25;
     const flangerLfoGain = ctx.createGain();
-    flangerLfoGain.gain.value = 0.0018;
+    flangerLfoGain.gain.value = 0.0015; // Reduced
     flangerLfo.connect(flangerLfoGain);
     flangerLfoGain.connect(flangerDelay.delayTime);
     input.connect(flangerDelay);
@@ -523,9 +536,9 @@ export class PianoEngine {
     input.connect(bitDry);
     bitDry.connect(master);
     const shaper = ctx.createWaveShaper();
-    shaper.curve = makeBitCurve(3);
+    shaper.curve = makeBitCurve(4); // Slightly more bits = less harsh
     const bitWet = ctx.createGain();
-    bitWet.gain.value = this.fx.bitcrush * 0.7;
+    bitWet.gain.value = this.fx.bitcrush * 0.5; // Normalized - was 0.7
     input.connect(shaper);
     shaper.connect(bitWet);
     bitWet.connect(master);
@@ -538,14 +551,14 @@ export class PianoEngine {
     input.connect(formantDry);
     formantDry.connect(master);
     const formantWet = ctx.createGain();
-    formantWet.gain.value = this.fx.formant * 0.85;
+    formantWet.gain.value = this.fx.formant * 0.6; // Normalized - was 0.85
     [620, 1100, 2600].forEach((freq, index) => {
       const bp = ctx.createBiquadFilter();
       bp.type = 'bandpass';
       bp.frequency.value = freq;
-      bp.Q.value = 5.5;
+      bp.Q.value = 4.5; // Slightly reduced for smoother sound
       const g = ctx.createGain();
-      g.gain.value = index === 0 ? 1 : 0.6;
+      g.gain.value = index === 0 ? 0.8 : 0.5; // Reduced gains
       input.connect(bp);
       bp.connect(g);
       g.connect(formantWet);
@@ -563,7 +576,7 @@ export class PianoEngine {
     carrierOsc.type = 'sawtooth';
     carrierOsc.frequency.value = 220;
     const carrierGain = ctx.createGain();
-    carrierGain.gain.value = 0.18;
+    carrierGain.gain.value = 0.12; // Reduced from 0.18
     carrierOsc.connect(carrierGain);
     carrierGain.connect(vocoderGain);
     carrierOsc.start();
@@ -674,22 +687,22 @@ export class PianoEngine {
     const now = this.ctx.currentTime;
     switch (name) {
       case 'reverb':
-        this.reverbWet?.gain.setTargetAtTime(v, now, 0.03);
+        this.reverbWet?.gain.setTargetAtTime(v * 0.6, now, 0.03);
         break;
       case 'delay':
-        this.delayWet?.gain.setTargetAtTime(v * 0.75, now, 0.03);
+        this.delayWet?.gain.setTargetAtTime(v * 0.6, now, 0.03);
         break;
       case 'phaser':
-        this.phaserWet?.gain.setTargetAtTime(v * 0.8, now, 0.03);
+        this.phaserWet?.gain.setTargetAtTime(v * 0.5, now, 0.03);
         break;
       case 'flanger':
-        this.flangerWet?.gain.setTargetAtTime(v * 0.75, now, 0.03);
+        this.flangerWet?.gain.setTargetAtTime(v * 0.5, now, 0.03);
         break;
       case 'bitcrush':
-        this.bitWet?.gain.setTargetAtTime(v * 0.7, now, 0.03);
+        this.bitWet?.gain.setTargetAtTime(v * 0.5, now, 0.03);
         break;
       case 'formant':
-        this.formantWet?.gain.setTargetAtTime(v * 0.85, now, 0.03);
+        this.formantWet?.gain.setTargetAtTime(v * 0.6, now, 0.03);
         break;
       default:
         break;
@@ -1056,8 +1069,8 @@ export class PianoEngine {
     this.vocoderOn = on;
     if (!this.ctx) return;
     const now = this.ctx.currentTime;
-    this.micDry?.gain.setTargetAtTime(on ? 0.08 : 0.9, now, 0.03);
-    this.vocoderGain?.gain.setTargetAtTime(on ? 0.9 : 0, now, 0.05);
+    this.micDry?.gain.setTargetAtTime(on ? 0.1 : 0.8, now, 0.03);
+    this.vocoderGain?.gain.setTargetAtTime(on ? 0.6 : 0, now, 0.05); // Reduced from 0.9
   }
 
   stopMic(): void {
