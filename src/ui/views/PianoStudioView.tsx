@@ -2,8 +2,6 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowLeft,
   AudioWaveform,
-  ChevronDown,
-  ChevronUp,
   Circle,
   Keyboard,
   Maximize,
@@ -29,7 +27,6 @@ const KEY_BOARD_MAP: Record<string, number> = {
 };
 const SEQ_OFFSETS = [0, 3, 5, 7, 10, 12, 15];
 
-// 8 Pad labels for the hardware panel
 const HARDWARE_PADS = [
   { id: 1, label: 'KICK', note: 36 },
   { id: 2, label: 'SNARE', note: 38 },
@@ -90,8 +87,7 @@ export default function PianoStudioView({ embedded = false, onBack }: PianoStudi
   const [micNote, setMicNote] = useState<{ note: string; cents: number } | null>(null);
   const [micError, setMicError] = useState<string | null>(null);
   const [fullscreen, setFullscreen] = useState(false);
-  const [trayOpen, setTrayOpen] = useState(false); // Start closed for hardware look
-  const [showPadMode, setShowPadMode] = useState<'seq' | 'drum'>('seq'); // seq or drum pad mode
+  const [showPadMode, setShowPadMode] = useState<'seq' | 'drum'>('seq');
   const [activePad, setActivePad] = useState<number | null>(null);
 
   useEffect(() => {
@@ -110,13 +106,7 @@ export default function PianoStudioView({ embedded = false, onBack }: PianoStudi
 
   const preset = SYNTH_PRESETS.find((p) => p.id === presetId) ?? SYNTH_PRESETS[0];
   const baseMidi = (octave + 1) * 12;
-  const rangeEnd = baseMidi + 36; // 3 ottave
-
-  useEffect(() => {
-    const onResize = () => {};
-    window.addEventListener('resize', onResize);
-    return () => window.removeEventListener('resize', onResize);
-  }, []);
+  const rangeEnd = baseMidi + 36;
 
   useEffect(() => () => engine.dispose(), [engine]);
 
@@ -129,23 +119,17 @@ export default function PianoStudioView({ embedded = false, onBack }: PianoStudi
     engine.setFx('formant', fx.formant);
   }, [engine, fx]);
 
-  const pressNote = useCallback(
-    (midi: number, velocity = 0.85) => {
-      heldRef.current.add(midi);
-      engine.noteOn(midi, velocity);
-      setDownKeys(new Set(heldRef.current));
-    },
-    [engine],
-  );
+  const pressNote = useCallback((midi: number, velocity = 0.85) => {
+    heldRef.current.add(midi);
+    engine.noteOn(midi, velocity);
+    setDownKeys(new Set(heldRef.current));
+  }, [engine]);
 
-  const releaseNote = useCallback(
-    (midi: number) => {
-      heldRef.current.delete(midi);
-      engine.noteOff(midi);
-      setDownKeys(new Set(heldRef.current));
-    },
-    [engine],
-  );
+  const releaseNote = useCallback((midi: number) => {
+    heldRef.current.delete(midi);
+    engine.noteOff(midi);
+    setDownKeys(new Set(heldRef.current));
+  }, [engine]);
 
   const selectPreset = (id: string) => {
     const found = SYNTH_PRESETS.find((p) => p.id === id);
@@ -180,7 +164,6 @@ export default function PianoStudioView({ embedded = false, onBack }: PianoStudi
   useEffect(() => engine.setPitchBend(bend), [engine, bend]);
   useEffect(() => engine.setModulation(mod), [engine, mod]);
 
-  // PC Keyboard
   useEffect(() => {
     const isTyping = (target: EventTarget | null) =>
       target instanceof HTMLElement && ['INPUT', 'SELECT', 'TEXTAREA'].includes(target.tagName);
@@ -220,7 +203,6 @@ export default function PianoStudioView({ embedded = false, onBack }: PianoStudi
     };
   }, [baseMidi, pressNote, releaseNote]);
 
-  // Web MIDI
   useEffect(() => {
     let cancelled = false;
     const attach = (access: MIDIAccess) => {
@@ -248,7 +230,6 @@ export default function PianoStudioView({ embedded = false, onBack }: PianoStudi
     return () => { cancelled = true; };
   }, [pressNote, releaseNote]);
 
-  // Arpeggiator / Step Sequencer
   useEffect(() => {
     if (!arpOn && !seqOn) return;
     const intervalMs = arpOn
@@ -288,7 +269,6 @@ export default function PianoStudioView({ embedded = false, onBack }: PianoStudi
     if (!seqOn) { setCurrentStep(-1); seqIndexRef.current = 0; }
   }, [seqOn]);
 
-  // Mic pitch analyzer
   useEffect(() => {
     if (!micReady) { setMicNote(null); return; }
     let raf = 0; let last = 0;
@@ -359,16 +339,6 @@ export default function PianoStudioView({ embedded = false, onBack }: PianoStudi
     else setMod(Math.round(ratio * 100) / 100);
   };
 
-  const fxRows: Array<{ id: PianoFxName; label: string }> = [
-    { id: 'reverb', label: 'Space Reverb' },
-    { id: 'delay', label: 'Ping-Pong Delay' },
-    { id: 'phaser', label: 'Phaser' },
-    { id: 'flanger', label: 'Flanger' },
-    { id: 'bitcrush', label: 'Bitcrusher' },
-    { id: 'formant', label: 'Formant Shifter' },
-  ];
-
-  // Hardware knobs: Cutoff, Resonance, Attack, Release, Reverb, Delay, Chorus/Phaser, Mic FX
   const hardwareKnobs: Array<{
     id: string; label: string; value: number; min: number; max: number; step: number;
     onChange: (v: number) => void; unit?: string;
@@ -386,7 +356,6 @@ export default function PianoStudioView({ embedded = false, onBack }: PianoStudi
   const goBack = () => { if (onBack) onBack(); else closeDetachedModuleWindow(); };
   const closeModule = () => { if (onBack) onBack(); else closeDetachedModuleWindow(); };
 
-  // Handle pad press (drum mode)
   const handlePadPress = (padNote: number, padIndex: number) => {
     setActivePad(padIndex);
     padPressRef.current.set(padIndex, padNote);
@@ -402,8 +371,8 @@ export default function PianoStudioView({ embedded = false, onBack }: PianoStudi
   };
 
   return (
-    <div className={`module-view piano-view ${embedded ? 'module-view--embedded' : ''} ${trayOpen ? '' : 'is-tray-closed'}`}>
-      {/* ===== HARDWARE TOP PANEL ===== */}
+    <div className={`module-view piano-view ${embedded ? 'module-view--embedded' : ''}`}>
+      {/* ===== HARDWARE TOP PANEL (~48% height, z-index: 10) ===== */}
       <header className="piano-hardware-panel">
         {/* LEFT: Pitch Bend / Mod Wheels + Octave / Sustain / Arp */}
         <div className="hw-section hw-left">
@@ -537,7 +506,7 @@ export default function PianoStudioView({ embedded = false, onBack }: PianoStudi
         </div>
       </header>
 
-      {/* ===== KEYBOARD SECTION (Lower Half) ===== */}
+      {/* ===== KEYBOARD SECTION (Lower ~52%, fills to bottom edge) ===== */}
       <main className="piano-keyboard-section" role="region" aria-label="Musical Keyboard">
         <div className="piano-keyboard-wrap">
           <div className="piano-keyboard" aria-label="Multi-octave touch keyboard">
@@ -567,92 +536,8 @@ export default function PianoStudioView({ embedded = false, onBack }: PianoStudi
               />
             ))}
           </div>
-          <div className="piano-keyboard-hint">
-            <span>Mouse / Touch / MIDI / PC: <kbd>A W S E D F T G Y H U J K</kbd> · Ottava <kbd>Z</kbd> <kbd>X</kbd> · Sustain <kbd>Space</kbd></span>
-            <span>Pitch ±2 st · Mod Wheel · {whiteKeys.length} tasti ({noteName(baseMidi)} – {noteName(rangeEnd)})</span>
-          </div>
         </div>
       </main>
-
-      {/* ===== BOTTOM TRANSPORT / SEQUENCER (Collapsible Tray) ===== */}
-      <footer className="piano-bottom-tray">
-        <button className="piano-tray-toggle" onClick={() => setTrayOpen((o) => !o)} aria-expanded={trayOpen} aria-controls="piano-tray-content">
-          {trayOpen ? <ChevronUp size={16} /> : <ChevronDown size={16} />}
-          <span>{trayOpen ? 'NASCONDI CONTROLLI' : 'MOSTRA CONTROLLI'}</span>
-        </button>
-        <div id="piano-tray-content" className="piano-tray-content" hidden={!trayOpen}>
-          <div className="piano-transport-row">
-            <button className={`module-chip ${sustain ? 'is-active' : ''}`} onClick={() => setSustain((v) => !v)} title="Sustain">Sustain</button>
-            <div className="piano-octave">
-              <button className="module-chip" onClick={() => setOctave((v) => clamp(v - 1, 1, 6))}>−</button>
-              <span>OTT {octave}</span>
-              <button className="module-chip" onClick={() => setOctave((v) => clamp(v + 1, 1, 6))}>+</button>
-            </div>
-            <button className={`module-chip ${arpOn ? 'is-active' : ''}`} onClick={() => setArpOn((v) => !v)} title="Arpeggiator">
-              {arpOn ? <Square size={12} /> : <Play size={12} />} Arp
-            </button>
-            <select value={arpDivision} onChange={(e) => setArpDivision(e.target.value as '8' | '16' | '32')} className="kpro-input" style={{ width: 62 }}>
-              <option value="8">1/8</option><option value="16">1/16</option><option value="32">1/32</option>
-            </select>
-            <label className="piano-slider-row" style={{ width: 100 }}>
-              <span style={{ width: 26 }}>BPM</span>
-              <input type="range" min={60} max={200} value={bpm} onChange={(e) => setBpm(Number(e.target.value))} />
-              <em>{bpm}</em>
-            </label>
-            <div style={{ flex: 1 }} />
-            <button className="module-chip module-chip--primary" onClick={goBack}><ArrowLeft size={13} /> Torna alla Consolle DJ</button>
-            <button className="module-chip module-chip--close" onClick={closeModule}><X size={13} /> Chiudi</button>
-          </div>
-
-          <div className="piano-sequencer-tray">
-            <div className="piano-panel__title"><span>Step Sequencer · 16 step</span> <small>Root {noteName(seqRoot)} · click attiva step, tasto destro cambia nota</small></div>
-            <div className="piano-step-grid">
-              {seqSteps.map((step, index) => (
-                <button key={index} type="button" className={`piano-step ${step.on ? 'is-on' : ''} ${currentStep === index ? 'is-current' : ''}`}
-                  onClick={() => setSeqSteps((prev) => prev.map((item, i) => i === index ? { ...item, on: !item.on } : item))}
-                  onContextMenu={(e) => { e.preventDefault(); setSeqSteps((prev) => prev.map((item, i) => i === index ? { ...item, offsetIndex: (item.offsetIndex + 1) % SEQ_OFFSETS.length } : item)); }}
-                  aria-pressed={step.on} title={`Step ${index + 1} · ${noteName(seqRoot + SEQ_OFFSETS[step.offsetIndex])}`}
-                >{index + 1}<small>{NOTE_NAMES[(seqRoot + SEQ_OFFSETS[step.offsetIndex]) % 12]}</small></button>
-              ))}
-            </div>
-            <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
-              <button className={`module-chip ${seqOn ? 'is-active' : ''}`} onClick={() => { if (!seqOn) void engine.resume(); setSeqOn((v) => !v); }}>{seqOn ? <Square size={12} /> : <Play size={12} />} {seqOn ? 'Ferma' : 'Play Seq'}</button>
-              <button className="module-chip" onClick={() => setSeqRoot(60)}><StepForward size={12} /> Root C4</button>
-              <button className="module-chip" onClick={() => setSeqSteps(EMPTY_STEPS.map((s) => ({ ...s })))}><Circle size={12} /> Pulisci</button>
-              <span className="kpro-topbar-toggle"><Mic size={11} /> {micReady ? (vocoder ? 'Vocoder live' : 'Mic live') : <><MicOff size={11} /> Mic off</>}</span>
-            </div>
-          </div>
-
-          <div className="piano-fx-tray">
-            <div className="piano-panel__title"><span>Effetti Spaziali</span></div>
-            <div className="piano-control-group">
-              {fxRows.map((row) => (
-                <label key={row.id} className="piano-slider-row">
-                  <span title={row.label}>{row.label}</span>
-                  <input type="range" min={0} max={100} value={Math.round(fx[row.id] * 100)} onChange={(e) => setFx((p) => ({ ...p, [row.id]: Number(e.target.value) / 100 }))} />
-                  <em>{Math.round(fx[row.id] * 100)}%</em>
-                </label>
-              ))}
-            </div>
-            <div className="piano-panel__title" style={{ marginTop: 8 }}><span>Filtro &amp; ADSR</span></div>
-            <div className="piano-control-group">
-              <label className="piano-slider-row"><span>Cutoff</span><input type="range" min={0} max={100} value={Math.round(cutoff)} onChange={(e) => setCutoff(Number(e.target.value))} /><em>{Math.round(cutoff)}</em></label>
-              <label className="piano-slider-row"><span>Resonance</span><input type="range" min={0} max={100} value={Math.round(resonance)} onChange={(e) => setResonance(Number(e.target.value))} /><em>{Math.round(resonance)}</em></label>
-              <label className="piano-slider-row"><span>Attack</span><input type="range" min={2} max={1500} value={Math.round(adsr.attack * 1000)} onChange={(e) => setAdsr((p) => ({ ...p, attack: Number(e.target.value) / 1000 }))} /><em>{Math.round(adsr.attack * 1000)}ms</em></label>
-              <label className="piano-slider-row"><span>Decay</span><input type="range" min={20} max={2500} value={Math.round(adsr.decay * 1000)} onChange={(e) => setAdsr((p) => ({ ...p, decay: Number(e.target.value) / 1000 }))} /><em>{Math.round(adsr.decay * 1000)}ms</em></label>
-              <label className="piano-slider-row"><span>Sustain</span><input type="range" min={0} max={100} value={Math.round(adsr.sustain * 100)} onChange={(e) => setAdsr((p) => ({ ...p, sustain: Number(e.target.value) / 100 }))} /><em>{Math.round(adsr.sustain * 100)}%</em></label>
-              <label className="piano-slider-row"><span>Release</span><input type="range" min={30} max={2500} value={Math.round(adsr.release * 1000)} onChange={(e) => setAdsr((p) => ({ ...p, release: Number(e.target.value) / 1000 }))} /><em>{Math.round(adsr.release * 1000)}ms</em></label>
-            </div>
-            <div className="piano-panel__title" style={{ marginTop: 8 }}><span>Voce &amp; Vocoder</span></div>
-            <div className="piano-grid-2">
-              <button className={`piano-fx-btn ${micReady ? 'is-active' : ''}`} onClick={toggleMic}>{micReady ? '● Mic ON' : '○ Mic Live'}</button>
-              <button className={`piano-fx-btn ${vocoder ? 'is-active' : ''}`} onClick={toggleVocoder}>Vocoder / Auto-Tune</button>
-            </div>
-            <div className={`piano-mic-status ${micError ? 'is-error' : ''}`}>{micError ?? (vocoder ? 'Vocoder & Auto-Tune live attivo' : micReady ? 'Microfono attivo' : 'Attiva microfono per vocoder')}</div>
-            <div className="piano-mic-status" style={{ minHeight: 30 }}>{micNote ? <span>Nota: <strong style={{ color: 'var(--accent)' }}>{micNote.note}</strong> {micNote.cents > 0 ? '+' : ''}{micNote.cents}¢</span> : <span>Analizzatore intonazione: in attesa…</span>}</div>
-          </div>
-        </div>
-      </footer>
     </div>
   );
 }

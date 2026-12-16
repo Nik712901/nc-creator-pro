@@ -417,29 +417,31 @@ export default function KaraokeProView({ embedded = false, onBack }: KaraokeProV
 
   const triggerCrowdFx = useCallback(
     async (id: string) => {
+      // Ensure audio context is unlocked and running
       const ctx = await ensureAudio();
-      const master = masterRef.current!;
+      await ctx.resume();
+      
       const now = ctx.currentTime + 0.01;
       const noise = noiseRef.current ?? makeNoise(ctx);
       const impulse = impulseRef.current ?? makeImpulse(ctx);
       setHitPad(id);
       window.setTimeout(() => setHitPad((current) => (current === id ? null : current)), 240);
 
-      // Create a dedicated send/return for crowd FX with stereo reverb
-      const crowdSend = ctx.createGain();
-      crowdSend.gain.value = 1;
-      crowdSend.connect(master);
+      // Master gain for crowd FX - direct to destination with gain 0.75
+      const crowdMaster = ctx.createGain();
+      crowdMaster.gain.value = 0.75;
+      crowdMaster.connect(ctx.destination);
 
       // Stereo reverb for crowd FX
       const crowdVerb = ctx.createConvolver();
       crowdVerb.buffer = impulse;
       const crowdVerbWet = ctx.createGain();
-      crowdVerbWet.gain.value = 0.35;
-      crowdSend.connect(crowdVerb);
+      crowdVerbWet.gain.value = 0.25;
+      crowdMaster.connect(crowdVerb);
       crowdVerb.connect(crowdVerbWet);
-      crowdVerbWet.connect(master);
+      crowdVerbWet.connect(ctx.destination);
 
-      // High-quality filtered noise burst with realistic envelope
+      // Helper: filtered noise burst with realistic envelope
       const makeBurst = (
         at: number,
         dur: number,
@@ -455,9 +457,9 @@ export default function KaraokeProView({ embedded = false, onBack }: KaraokeProV
           filter.frequency.value = freq;
           filter.Q.value = Q;
           const g = ctx.createGain();
-          const peakGain = gain * 0.5; // Reduced to prevent clipping
-          const attackTime = envelope === 'sharp' ? 0.003 : envelope === 'soft' ? 0.02 : 0.05;
-          const decayTime = dur * (envelope === 'sustain' ? 0.8 : 0.4);
+          const peakGain = gain;
+          const attackTime = envelope === 'sharp' ? 0.001 : envelope === 'soft' ? 0.01 : 0.03;
+          const decayTime = dur * (envelope === 'sustain' ? 0.7 : 0.3);
           g.gain.setValueAtTime(0.0001, at);
           g.gain.exponentialRampToValueAtTime(peakGain, at + attackTime);
           if (envelope === 'sustain') {
@@ -473,12 +475,12 @@ export default function KaraokeProView({ embedded = false, onBack }: KaraokeProV
           g.connect(panNode);
           panNode.connect(merger, 0, bandIndex % 2);
         });
-        merger.connect(crowdSend);
+        merger.connect(crowdMaster);
         src.start(at);
         src.stop(at + dur + 0.1);
       };
 
-      // Oscillator-based tonal elements (drum body, trumpet)
+      // Helper: oscillator tone (for drum body, trumpet)
       const makeTone = (
         at: number,
         dur: number,
@@ -508,118 +510,129 @@ export default function KaraokeProView({ embedded = false, onBack }: KaraokeProV
         }
         const g = ctx.createGain();
         g.gain.setValueAtTime(0.0001, at);
-        g.gain.exponentialRampToValueAtTime(gainPeak, at + 0.01);
+        g.gain.exponentialRampToValueAtTime(gainPeak, at + 0.005);
         g.gain.exponentialRampToValueAtTime(0.0001, at + dur);
         const panNode = ctx.createStereoPanner();
         panNode.pan.value = pan;
         osc.connect(filter);
         filter.connect(g);
         g.connect(panNode);
-        panNode.connect(master);
+        panNode.connect(crowdMaster);
         osc.start(at);
         osc.stop(at + dur + 0.05);
       };
 
       if (id === 'applause') {
-        // Applausi: multi-band noise clusters with hand-clap transients
-        for (let i = 0; i < 18; i += 1) {
-          const at = now + Math.random() * 1.6;
-          const dur = 0.08 + Math.random() * 0.12;
+        // Applausi: multi-band filtered noise (bandpass 900-2800Hz) with rapid overlapping envelopes
+        // Realistic hand claps stereo
+        for (let i = 0; i < 24; i += 1) {
+          const at = now + Math.random() * 1.8;
+          const dur = 0.06 + Math.random() * 0.08;
           makeBurst(at, dur, [
-            { freq: 800 + Math.random() * 600, type: 'bandpass', Q: 2.5, gain: 0.25, pan: (Math.random() - 0.5) * 1.8 },
-            { freq: 2200 + Math.random() * 1800, type: 'highshelf', Q: 0.8, gain: 0.18, pan: (Math.random() - 0.5) * 1.6 },
-            { freq: 4000 + Math.random() * 3000, type: 'highshelf', Q: 0.6, gain: 0.12, pan: (Math.random() - 0.5) * 1.4 },
+            { freq: 900 + Math.random() * 400, type: 'bandpass', Q: 4, gain: 0.35, pan: (Math.random() - 0.5) * 1.6 },
+            { freq: 1600 + Math.random() * 1200, type: 'bandpass', Q: 3, gain: 0.25, pan: (Math.random() - 0.5) * 1.4 },
+            { freq: 2800 + Math.random() * 800, type: 'bandpass', Q: 2.5, gain: 0.18, pan: (Math.random() - 0.5) * 1.2 },
           ], 'sharp');
         }
         // Sustained wash
-        makeBurst(now, 1.8, [
-          { freq: 1200, type: 'bandpass', Q: 1.5, gain: 0.15, pan: -0.3 },
-          { freq: 2800, type: 'highshelf', Q: 0.7, gain: 0.12, pan: 0.3 },
-          { freq: 6000, type: 'highshelf', Q: 0.5, gain: 0.08, pan: 0 },
+        makeBurst(now, 1.5, [
+          { freq: 1200, type: 'bandpass', Q: 2, gain: 0.12, pan: -0.3 },
+          { freq: 2400, type: 'bandpass', Q: 1.5, gain: 0.1, pan: 0.3 },
         ], 'soft');
       } else if (id === 'ovation') {
-        // Ovazione: dense crowd roar with low rumble and high energy
-        for (let i = 0; i < 32; i += 1) {
+        // Ovazione: filtered crowd with gradual 2.5s crescendo + reverb
+        for (let i = 0; i < 40; i += 1) {
           const at = now + Math.random() * 2.5;
-          const dur = 0.15 + Math.random() * 0.25;
+          const dur = 0.2 + Math.random() * 0.3;
           makeBurst(at, dur, [
-            { freq: 600 + Math.random() * 500, type: 'bandpass', Q: 2, gain: 0.22, pan: (Math.random() - 0.5) * 1.8 },
-            { freq: 1800 + Math.random() * 1200, type: 'bandpass', Q: 1.8, gain: 0.18, pan: (Math.random() - 0.5) * 1.5 },
-            { freq: 3500 + Math.random() * 2500, type: 'highshelf', Q: 0.6, gain: 0.14, pan: (Math.random() - 0.5) * 1.2 },
-            { freq: 7000 + Math.random() * 2000, type: 'highshelf', Q: 0.4, gain: 0.08, pan: (Math.random() - 0.5) * 1.0 },
+            { freq: 500 + Math.random() * 400, type: 'bandpass', Q: 2.5, gain: 0.2, pan: (Math.random() - 0.5) * 1.8 },
+            { freq: 1400 + Math.random() * 1000, type: 'bandpass', Q: 2, gain: 0.18, pan: (Math.random() - 0.5) * 1.5 },
+            { freq: 3000 + Math.random() * 2000, type: 'highshelf', Q: 0.6, gain: 0.12, pan: (Math.random() - 0.5) * 1.2 },
           ], 'soft');
         }
-        // Low rumble foundation
-        makeBurst(now, 3.2, [
-          { freq: 120, type: 'lowpass', Q: 1.2, gain: 0.18, pan: 0 },
-          { freq: 280, type: 'bandpass', Q: 2, gain: 0.14, pan: 0 },
+        // Low rumble foundation with crescendo
+        makeBurst(now, 2.5, [
+          { freq: 100, type: 'lowpass', Q: 1.5, gain: 0.2, pan: 0 },
+          { freq: 250, type: 'bandpass', Q: 2, gain: 0.15, pan: 0 },
         ], 'sustain');
-        // Sustained high-energy wash
-        makeBurst(now + 0.3, 2.8, [
-          { freq: 2200, type: 'bandpass', Q: 1.2, gain: 0.16, pan: -0.2 },
-          { freq: 4500, type: 'highshelf', Q: 0.5, gain: 0.12, pan: 0.2 },
+        // Crescendoing high-energy wash
+        makeBurst(now, 2.5, [
+          { freq: 1800, type: 'bandpass', Q: 1.5, gain: 0.08, pan: -0.2 },
+          { freq: 4000, type: 'highshelf', Q: 0.5, gain: 0.06, pan: 0.2 },
         ], 'sustain');
+        // Rising crescendo burst at 1.5s
+        makeBurst(now + 1.5, 1.0, [
+          { freq: 800, type: 'bandpass', Q: 2, gain: 0.18, pan: -0.3 },
+          { freq: 2000, type: 'bandpass', Q: 1.5, gain: 0.16, pan: 0.3 },
+          { freq: 5000, type: 'highshelf', Q: 0.5, gain: 0.1, pan: 0 },
+        ], 'soft');
       } else if (id === 'drums') {
-        // Rullo di tamburi: realistic drum roll with body and snare wires
+        // Rullo: drum roll with hits every 65ms crescendoing to final cymbal crash
         let t = now;
-        let gap = 0.105;
-        for (let i = 0; i < 28 && gap > 0.025; i += 1) {
-          // Stick impact (transient)
-          makeBurst(t, 0.04, [
-            { freq: 2500 + Math.random() * 1500, type: 'bandpass', Q: 3, gain: 0.35, pan: (i % 2 === 0 ? -0.4 : 0.4) },
-            { freq: 6000, type: 'highshelf', Q: 0.5, gain: 0.15, pan: (i % 2 === 0 ? -0.4 : 0.4) },
+        const totalHits = 32;
+        for (let i = 0; i < totalHits; i += 1) {
+          const progress = i / totalHits;
+          const gap = 0.065; // 65ms between hits
+          const velocity = 0.3 + progress * 0.7; // crescendo
+          
+          // Stick impact
+          makeBurst(t, 0.03, [
+            { freq: 2500 + Math.random() * 1000, type: 'bandpass', Q: 4, gain: 0.4 * velocity, pan: (i % 2 === 0 ? -0.5 : 0.5) },
+            { freq: 6000, type: 'highshelf', Q: 0.6, gain: 0.2 * velocity, pan: (i % 2 === 0 ? -0.5 : 0.5) },
           ], 'sharp');
+          
           // Drum body resonance
-          makeTone(t, 0.12, 160 + Math.random() * 40, 'sine', 0.18,
-            { start: 180 + Math.random() * 30, end: 110, time: 0.1 },
-            { freq: 800, Q: 1.5, type: 'lowpass' },
-            (i % 2 === 0 ? -0.3 : 0.3)
+          makeTone(t, 0.1, 150 + Math.random() * 50, 'sine', 0.2 * velocity,
+            { start: 180, end: 100, time: 0.08 },
+            { freq: 800, Q: 2, type: 'lowpass' },
+            (i % 2 === 0 ? -0.4 : 0.4)
           );
+          
           // Snare wire buzz
-          makeBurst(t + 0.01, 0.08, [
-            { freq: 3200, type: 'bandpass', Q: 2.5, gain: 0.12, pan: (i % 2 === 0 ? -0.4 : 0.4) },
-            { freq: 5500, type: 'highshelf', Q: 0.6, gain: 0.08, pan: (i % 2 === 0 ? -0.4 : 0.4) },
+          makeBurst(t + 0.005, 0.06, [
+            { freq: 3200, type: 'bandpass', Q: 3, gain: 0.15 * velocity, pan: (i % 2 === 0 ? -0.4 : 0.4) },
+            { freq: 5500, type: 'highshelf', Q: 0.6, gain: 0.1 * velocity, pan: (i % 2 === 0 ? -0.4 : 0.4) },
           ], 'soft');
+          
           t += gap;
-          gap *= 0.92;
         }
-        // Final flourish
-        makeBurst(t + 0.02, 0.4, [
-          { freq: 3000, type: 'highpass', Q: 1.2, gain: 0.25, pan: 0 },
-          { freq: 6000, type: 'highshelf', Q: 0.4, gain: 0.15, pan: 0 },
-        ], 'sharp');
+        // Final cymbal crash
+        makeBurst(t + 0.02, 0.8, [
+          { freq: 3000, type: 'highpass', Q: 1.5, gain: 0.35, pan: -0.3 },
+          { freq: 6000, type: 'highshelf', Q: 0.5, gain: 0.25, pan: 0.3 },
+          { freq: 10000, type: 'highshelf', Q: 0.3, gain: 0.15, pan: 0 },
+        ], 'soft');
       } else if (id === 'trumpet') {
-        // Tromba: harmonic-rich brass synthesis with filter envelope
+        // Tromba: 3-note fanfare (C5 - E5 - G5) with sawtooth filtered
         const notes = [
-          { freq: 523.25, dur: 0.18, pan: -0.2 },
-          { freq: 659.25, dur: 0.18, pan: 0.2 },
-          { freq: 783.99, dur: 0.18, pan: -0.15 },
-          { freq: 1046.5, dur: 0.55, pan: 0 },
+          { freq: 523.25, dur: 0.35, pan: -0.25 },  // C5
+          { freq: 659.25, dur: 0.35, pan: 0.25 },   // E5
+          { freq: 783.99, dur: 0.55, pan: 0 },      // G5
         ];
         notes.forEach(({ freq, dur, pan }, index) => {
-          const at = now + index * 0.14;
-          // Fundamental + harmonics
+          const at = now + index * 0.22;
+          // Fundamental + 5 harmonics with sawtooth
           [1, 2, 3, 4, 5].forEach((harm, h) => {
             const harmFreq = freq * harm;
-            const harmGain = (0.12 / (h + 1)) * Math.exp(-h * 0.3);
+            const harmGain = (0.15 / (h + 1)) * Math.exp(-h * 0.25);
             makeTone(at, dur, harmFreq, 'sawtooth', harmGain,
-              { start: freq * 1.02, end: freq, time: 0.03 },
-              { freq: 3500 - h * 400, Q: 2 + h * 0.3, type: 'lowpass' },
+              { start: freq * 1.015, end: freq, time: 0.02 },
+              { freq: 4000 - h * 500, Q: 2.5 + h * 0.2, type: 'lowpass' },
               pan
             );
           });
           // Attack transient (lip buzz)
-          makeBurst(at, 0.03, [
-            { freq: 800, type: 'bandpass', Q: 3, gain: 0.15, pan },
-            { freq: 2000, type: 'highshelf', Q: 0.8, gain: 0.08, pan },
+          makeBurst(at, 0.02, [
+            { freq: 800, type: 'bandpass', Q: 4, gain: 0.18, pan },
+            { freq: 2000, type: 'highshelf', Q: 0.8, gain: 0.1, pan },
           ], 'sharp');
         });
       }
 
       // Cleanup
       setTimeout(() => {
-        try { crowdSend.disconnect(); crowdVerb.disconnect(); crowdVerbWet.disconnect(); } catch {}
-      }, 5000);
+        try { crowdMaster.disconnect(); crowdVerb.disconnect(); crowdVerbWet.disconnect(); } catch {}
+      }, 6000);
     },
     [ensureAudio],
   );
