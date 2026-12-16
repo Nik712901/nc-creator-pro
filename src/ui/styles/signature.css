@@ -149,19 +149,48 @@
   }
 }
 
-/* Posizionamento sulle due estetiche dei deck */
+/* Firma dentro il centro del piatto: fissa rispetto al telaio mentre
+   vinile e anello LED ruotano. */
+.tt-signature,
+.cdj-signature {
+  position: static;
+  left: auto;
+  bottom: auto;
+  top: auto;
+  transform: none;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  display: flex;
+  justify-content: center;
+  flex: none;
+}
+
 .tt-signature {
-  left: 50%;
-  bottom: 1.2%;
-  transform: translateX(-50%);
-  --sig-size: clamp(7px, 1.2dvh, 10.5px);
+  --sig-size: clamp(5.5px, 1.02dvh, 8.5px);
 }
 
 .cdj-signature {
-  left: 50%;
-  bottom: 0.8%;
-  transform: translateX(-50%);
-  --sig-size: clamp(8px, 1.25dvh, 11.5px);
+  --sig-size: clamp(5px, 0.92dvh, 8px);
+}
+
+.tt-signature .deck-signature__plate,
+.cdj-signature .deck-signature__plate {
+  padding: 0.14em 0.5em 0.18em;
+  border-radius: 999px;
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.12), transparent 48%),
+    linear-gradient(180deg, rgba(7, 9, 13, 0.9), rgba(18, 22, 29, 0.74));
+}
+
+.tt-signature .deck-signature__name,
+.cdj-signature .deck-signature__name {
+  letter-spacing: 0.08em;
+}
+
+/* Preview nelle Impostazioni: resta in flusso normale e ben leggibile. */
+.settings-signature-preview .deck-signature__name {
+  letter-spacing: 0.2em;
 }
 
 /* ---------- Controlli Impostazioni per firma e stile deck ---------- */

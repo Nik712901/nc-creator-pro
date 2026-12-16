@@ -201,6 +201,11 @@ export const CHOIR_PADS: SamplerPadDef[] = [
   { id: 'choirAngelic', label: 'ANGELIC CHOIR', color: '#f2ff00' },
   { id: 'tranceDiva', label: 'TRANCE DIVA', color: '#ff5ad1' },
   { id: 'etherealPad', label: 'ETHEREAL PAD', color: '#67e8f9' },
+  { id: 'choirSoprano', label: 'SOPRANO SKYLINE', color: '#7dd3fc' },
+  { id: 'choirEuphoria', label: 'EUPHORIA ANTHEM', color: '#a3e635' },
+  { id: 'choirGospel', label: 'GOSPEL REVIVAL', color: '#fbbf24' },
+  { id: 'choirCelestial', label: 'CELESTIAL HALLELUJAH', color: '#c4b5fd' },
+  { id: 'choirAnthem', label: 'TRANCE CATHEDRAL', color: '#fb7185' },
 ];
 
 export const CLUB_FX_PADS: ClubPadDef[] = [
@@ -271,7 +276,7 @@ export const THEME_OPTIONS: Array<{
   { id: 'light', label: 'Chiaro', swatch: ['#f4f6fb', '#2563eb'] },
   { id: 'dark', label: 'Scuro', swatch: ['#0b1020', '#38bdf8'] },
   { id: 'club-neon', label: 'Club Neon', swatch: ['#0a0418', '#ff2bd6'] },
-  { id: 'studio-gold', label: 'Studio Gold', swatch: ['#1a120b', '#e0b45a'] },
+  { id: 'studio-gold', label: 'Studio Gold', swatch: ['#070605', '#ffd700'] },
   { id: 'midnight-blue', label: 'Midnight Blue', swatch: ['#081a33', '#5eb3ff'] },
   { id: 'acid-rave', label: 'Acid Rave Fluo', swatch: ['#060a05', '#f2ff00'] },
 ];

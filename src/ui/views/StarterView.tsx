@@ -282,11 +282,21 @@ export default function StarterView() {
   const {
     decks,
     setPitch,
+    setDeckTool,
     starterFxOpen,
     setStarterFxOpen,
     playClubFx,
     playSampler,
   } = useConsole();
+
+  // Su smartphone Starter mostra sempre i due piatti nudi: eventuali pannelli
+  // strumento rimasti aperti da Classic vengono richiusi all'ingresso.
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    if (!window.matchMedia('(max-width: 767px), (max-height: 539px)').matches) return;
+    setDeckTool('A', 'turntable');
+    setDeckTool('B', 'turntable');
+  }, [setDeckTool]);
 
   return (
     <div className={`console-view starter-view ${starterFxOpen ? 'is-fx-open' : ''}`}>

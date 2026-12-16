@@ -28,8 +28,10 @@ function ToastRow({ toast }: { toast: ToastMessage }) {
 export default function NcStudio() {
   const { mode, modal, closeModal, toasts } = useConsole();
 
+  const moduleOpen = modal === 'karaoke' || modal === 'tastiera';
+
   return (
-    <div className={`nc-app nc-mode-${mode}`}>
+    <div className={`nc-app nc-mode-${mode} ${moduleOpen ? 'nc-app--module-open' : ''}`}>
       <TopBar />
 
       <main className="nc-main">

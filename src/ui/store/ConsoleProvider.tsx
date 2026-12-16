@@ -253,7 +253,8 @@ export function ConsoleProvider({ children }: { children: ReactNode }) {
     [applyDecks],
   );
 
-  const [loadingDeck, setLoadingDeck] = useState<DeckSide | null>(null);
+  const [loadingDecks, setLoadingDecks] = useState<Record<DeckSide, boolean>>({ A: false, B: false });
+  const loadingDeck: DeckSide | null = loadingDecks.A ? 'A' : loadingDecks.B ? 'B' : null;
   const [monitor, setMonitor] = useState<Record<DeckSide, boolean>>({ A: false, B: false });
 
   // ---------- Crossfader / mixer ----------
@@ -307,7 +308,8 @@ export function ConsoleProvider({ children }: { children: ReactNode }) {
   // ---------- Deck actions ----------
   const loadTrackInternal = useCallback(
     async (side: DeckSide, file: File): Promise<boolean> => {
-      setLoadingDeck(side);
+      // Stato di caricamento indipendente per lato: caricare B non tocca A.
+      setLoadingDecks((prev) => ({ ...prev, [side]: true }));
       try {
         await engine.unlock();
         const meta = await engine.loadFile(side, file);
@@ -337,7 +339,7 @@ export function ConsoleProvider({ children }: { children: ReactNode }) {
         pushToast(`Impossibile caricare "${file.name}": ${message}`, 'danger');
         return false;
       } finally {
-        setLoadingDeck((current) => (current === side ? null : current));
+        setLoadingDecks((prev) => ({ ...prev, [side]: false }));
       }
     },
     [engine, pushToast, updateDeck],
@@ -1139,6 +1141,7 @@ export function ConsoleProvider({ children }: { children: ReactNode }) {
       toggleDeckStyle,
       decks,
       loadingDeck,
+      loadingDecks,
       loadTrack,
       togglePlay,
       setCue,
@@ -1218,6 +1221,7 @@ export function ConsoleProvider({ children }: { children: ReactNode }) {
       toggleDeckStyle,
       decks,
       loadingDeck,
+      loadingDecks,
       loadTrack,
       togglePlay,
       setCue,

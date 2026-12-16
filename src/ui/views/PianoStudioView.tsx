@@ -2,6 +2,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowLeft,
   AudioWaveform,
+  ChevronDown,
+  ChevronUp,
   Circle,
   Keyboard,
   Maximize,
@@ -93,6 +95,7 @@ export default function PianoStudioView({ embedded = false, onBack }: PianoStudi
   const [micError, setMicError] = useState<string | null>(null);
   const [narrow, setNarrow] = useState(() => (typeof window !== 'undefined' ? window.innerWidth < 768 : false));
   const [fullscreen, setFullscreen] = useState(false);
+  const [trayOpen, setTrayOpen] = useState(true);
 
   useEffect(() => {
     const onFs = () => setFullscreen(Boolean(document.fullscreenElement));
@@ -426,10 +429,18 @@ export default function PianoStudioView({ embedded = false, onBack }: PianoStudi
     { id: 'formant', label: 'Formant Shifter' },
   ];
 
-  const showBack = embedded || narrow;
+  const goBack = () => {
+    if (onBack) onBack();
+    else closeDetachedModuleWindow();
+  };
+  const closeModule = () => {
+    if (onBack) onBack();
+    else closeDetachedModuleWindow();
+  };
+  void narrow;
 
   return (
-    <div className="module-view piano-view">
+    <div className={`module-view piano-view ${embedded ? 'module-view--embedded' : ''} ${trayOpen ? '' : 'is-tray-closed'}`}>
       <header className="module-topbar">
         <div className="module-topbar__left">
           <div className="module-title">
@@ -443,33 +454,36 @@ export default function PianoStudioView({ embedded = false, onBack }: PianoStudi
           </div>
         </div>
         <div className="module-topbar__right">
-          <span className="module-chip is-active" title="Tempo arpeggiatore e sequencer">
+          <span className="module-chip is-active module-chip--hide-phone" title="Tempo arpeggiatore e sequencer">
             <AudioWaveform size={13} /> {bpm} BPM
           </span>
-          <span className="module-chip" title="Tonalità tastiera">
+          <span className="module-chip module-chip--hide-phone" title="Tonalità tastiera">
             {noteName(baseMidi)} – {noteName(rangeEnd)}
           </span>
           <button
             type="button"
-            className={`module-chip ${fullscreen ? 'is-active' : ''}`}
+            className={`module-chip module-chip--tray ${trayOpen ? '' : 'is-active'}`}
+            onClick={() => setTrayOpen((open) => !open)}
+            title={trayOpen ? 'Chiudi a tendina i pannelli laterali e libera la tastiera' : 'Riapri i pannelli laterali'}
+            aria-pressed={!trayOpen}
+          >
+            {trayOpen ? <ChevronUp size={13} /> : <ChevronDown size={13} />}
+            <span className="module-chip__label">{trayOpen ? 'Tenda Controlli' : 'Tastiera Libera'}</span>
+          </button>
+          <button
+            type="button"
+            className={`module-chip module-chip--hide-phone ${fullscreen ? 'is-active' : ''}`}
             onClick={async () => setFullscreen(await toggleAppFullscreen())}
             title="Schermo intero (F11)"
           >
             {fullscreen ? <Minimize size={13} /> : <Maximize size={13} />} SCHERMO INTERO
           </button>
-          {showBack ? (
-            <button
-              type="button"
-              className="module-chip module-chip--primary"
-              onClick={() => (onBack ? onBack() : closeDetachedModuleWindow())}
-            >
-              <ArrowLeft size={13} /> Torna alla Consolle DJ
-            </button>
-          ) : (
-            <button type="button" className="module-chip" onClick={() => closeDetachedModuleWindow()}>
-              <X size={13} /> Chiudi
-            </button>
-          )}
+          <button type="button" className="module-chip module-chip--primary" onClick={goBack}>
+            <ArrowLeft size={13} /> Torna alla Consolle DJ
+          </button>
+          <button type="button" className="module-chip module-chip--close" onClick={closeModule}>
+            <X size={13} /> Chiudi
+          </button>
         </div>
       </header>
 

@@ -178,6 +178,7 @@ export default function Turntable({
 
         <div className="tt-label">
           <CoverArt title={title} side={side} className="tt-cover" />
+          <DeckSignature className="tt-signature" />
           <div className="tt-bpm" aria-label={hasTrack ? `${bpm} BPM` : 'Nessuna traccia caricata'}>
             <span className="tt-bpm__value">{hasTrack ? bpm : '—'}</span>
             <span className="tt-bpm__unit">BPM</span>
@@ -253,8 +254,6 @@ export default function Turntable({
           </g>
         </g>
       </svg>
-
-      <DeckSignature className="tt-signature" />
 
       {!hasTrack && (
         <div className="tt-idle" aria-hidden>

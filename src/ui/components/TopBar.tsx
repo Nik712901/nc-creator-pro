@@ -77,11 +77,11 @@ function KaraokeLiveChip({ live }: { live: KaraokeLiveState }) {
 }
 
 function LoadButton({ side }: { side: DeckSide }) {
-  const { decks, loadingDeck, loadTrack, crossfader } = useConsole();
+  const { decks, loadingDecks, loadTrack, crossfader } = useConsole();
   const inputRef = useRef<HTMLInputElement>(null);
   const deck = decks[side];
   const hasTrack = Boolean(deck.track);
-  const isLoading = loadingDeck === side;
+  const isLoading = loadingDecks[side];
   // Il lato più "aperto" dal crossfader evidenzia il deck corrispondente
   const sideOpen = side === 'A' ? crossfader <= 0.05 : crossfader >= -0.05;
 
@@ -183,7 +183,7 @@ export default function TopBar() {
             <div className="topbar-tools">
               <button
                 type="button"
-                className={`topbar-tool-btn ${deckStyle === 'cdj' ? 'is-cdj' : ''}`}
+                className={`topbar-tool-btn topbar-tool-btn--style ${deckStyle === 'cdj' ? 'is-cdj' : ''}`}
                 onClick={toggleDeckStyle}
                 title={deckStyle === 'cdj' ? 'Passa al giradischi Vinile Classico' : 'Passa al jog CDJ Club Pro'}
                 aria-label="Cambia stile deck"

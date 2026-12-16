@@ -72,25 +72,51 @@ const BASE_BPM = 128;
 const NEUTRAL_EQ: EQBand = { low: 12, mid: 12, high: 12 };
 const PEAK_BUCKETS = 512;
 
-function computePeaks(buffer: AudioBuffer, bucketCount: number = PEAK_BUCKETS): Float32Array {
-  const left = buffer.getChannelData(0);
+/**
+ * Calcola i picchi waveform in modo asincrono a blocchi (chunked) e con
+ * campionamento a passo: su brani lunghi 20–60+ minuti non blocca il thread
+ * principale, così la rotazione del deck e il resto della UI restano fluidi.
+ */
+async function computePeaksAsync(
+  buffer: AudioBuffer,
+  bucketCount: number = PEAK_BUCKETS,
+  isCancelled?: () => boolean,
+): Promise<Float32Array> {
   const channelCount = buffer.numberOfChannels;
+  const channels: Float32Array[] = [];
+  for (let c = 0; c < channelCount; c += 1) channels.push(buffer.getChannelData(c));
+  const primary = channels[0];
   const peaks = new Float32Array(bucketCount);
-  const blockSize = Math.max(1, Math.floor(left.length / bucketCount));
+  const blockSize = Math.max(1, Math.floor(primary.length / bucketCount));
+  // Per bucket enormi (file molto lunghi) limitiamo il numero di campioni letti.
+  const stride = Math.max(1, Math.floor(blockSize / 1024));
   let peakMax = 0;
 
+  const yieldToUi = () =>
+    new Promise<void>((resolve) => {
+      setTimeout(resolve, 0);
+    });
+
+  let lastYield = performance.now();
   for (let i = 0; i < bucketCount; i += 1) {
+    if (isCancelled?.()) return new Float32Array(0);
     const start = i * blockSize;
-    const end = Math.min(start + blockSize, left.length);
+    const end = Math.min(start + blockSize, primary.length);
     let peak = 0;
-    for (let s = start; s < end; s += 1) {
+    for (let s = start; s < end; s += stride) {
       for (let c = 0; c < channelCount; c += 1) {
-        const value = Math.abs(buffer.getChannelData(c)[s]);
+        const value = Math.abs(channels[c][s]);
         if (value > peak) peak = value;
       }
     }
     peaks[i] = peak;
     if (peak > peakMax) peakMax = peak;
+
+    const now = performance.now();
+    if ((i + 1) % 32 === 0 && now - lastYield > 6) {
+      lastYield = now;
+      await yieldToUi();
+    }
   }
 
   const norm = peakMax > 0 ? peakMax : 1;
@@ -169,6 +195,7 @@ export class DJEngine {
   private scratchStates: Partial<Record<DeckKey, ScratchState>> = {};
   private reversedBuffers: Partial<Record<DeckKey, AudioBuffer>> = {};
   private vocalIsolation: Record<DeckKey, boolean> = { A: false, B: false, C: false, D: false };
+  private loadTokens: Record<DeckKey, number> = { A: 0, B: 0, C: 0, D: 0 };
 
   private ensureContext(): AudioContext {
     if (!this.ctx) {
@@ -572,10 +599,17 @@ export class DJEngine {
   }
 
   async loadFile(deckKey: DeckKey, file: File): Promise<TrackMeta> {
+    const token = (this.loadTokens[deckKey] += 1);
     const ctx = await this.unlock();
     const arrayBuffer = await file.arrayBuffer();
     const buffer = await ctx.decodeAudioData(arrayBuffer);
+    // Un caricamento più recente sullo stesso deck invalida quello precedente.
+    if (this.loadTokens[deckKey] !== token) {
+      return { title: formatTitle(file.name), duration: buffer.duration };
+    }
 
+    // Interveniamo esclusivamente sul deck richiesto: l'altro deck continua a
+    // suonare e ruotare senza alcuna interruzione.
     this.stopSource(deckKey);
     this.sources[deckKey] = null;
 
@@ -585,7 +619,7 @@ export class DJEngine {
 
     this.buffers[deckKey] = buffer;
     this.durations[deckKey] = buffer.duration;
-    this.peaks[deckKey] = computePeaks(buffer);
+    this.peaks[deckKey] = new Float32Array(0);
     this.offsets[deckKey] = 0;
     this.rates[deckKey] = 1;
     this.startTimes[deckKey] = 0;
@@ -597,6 +631,17 @@ export class DJEngine {
     this.applyEQ10(deckKey, NEUTRAL_EQ10);
     this.setMonitor(deckKey, false);
     this.applyCrossGain();
+
+    // Analisi waveform asincrona a blocchi: cede il controllo alla UI tra un
+    // blocco e l'altro così rotazione/beat e AutoMix restano fluidi.
+    const peaks = await computePeaksAsync(
+      buffer,
+      PEAK_BUCKETS,
+      () => this.loadTokens[deckKey] !== token,
+    );
+    if (this.loadTokens[deckKey] === token && peaks.length > 0) {
+      this.peaks[deckKey] = peaks;
+    }
 
     return { title: formatTitle(file.name), duration: buffer.duration };
   }

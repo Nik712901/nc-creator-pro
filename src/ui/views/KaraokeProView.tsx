@@ -1307,9 +1307,17 @@ export default function KaraokeProView({ embedded = false, onBack }: KaraokeProV
   const nextLine = activeLyrics[activeIndex + 1] ?? (activeIndex < 0 ? activeLyrics[0] : null);
   const lyricOffset = activeEntry?.parsedLyrics?.offsetSec ?? 0;
   void lyricOffset;
-  const showBack = embedded || narrow;
+  void narrow;
   const canUseDeck = Boolean(activeEntry);
   const isMidiActive = Boolean(midiSong);
+  const goBack = () => {
+    if (onBack) onBack();
+    else closeDetachedModuleWindow();
+  };
+  const closeModule = () => {
+    if (onBack) onBack();
+    else closeDetachedModuleWindow();
+  };
 
   return (
     <div ref={rootRef} className={`module-view kpro-view ${embedded ? 'module-view--embedded' : ''}`}>
@@ -1326,23 +1334,16 @@ export default function KaraokeProView({ embedded = false, onBack }: KaraokeProV
           </div>
         </div>
         <div className="module-topbar__right">
-          <button type="button" className="kpro-fullscreen-btn" onClick={() => void toggleFullscreen()}>
+          <button type="button" className="kpro-fullscreen-btn module-chip--hide-phone" onClick={() => void toggleFullscreen()}>
             {isFullscreen ? <Minimize size={14} /> : <Maximize size={14} />}
             {isFullscreen ? 'RIDUCI' : 'SCHERMO INTERO'}
           </button>
-          {showBack ? (
-            <button
-              type="button"
-              className="module-chip module-chip--primary"
-              onClick={() => (onBack ? onBack() : closeDetachedModuleWindow())}
-            >
-              <ArrowLeft size={13} /> Torna alla Consolle DJ
-            </button>
-          ) : (
-            <button type="button" className="module-chip" onClick={() => closeDetachedModuleWindow()}>
-              <X size={13} /> Chiudi
-            </button>
-          )}
+          <button type="button" className="module-chip module-chip--primary" onClick={goBack}>
+            <ArrowLeft size={13} /> Torna alla Consolle DJ
+          </button>
+          <button type="button" className="module-chip module-chip--close" onClick={closeModule}>
+            <X size={13} /> Chiudi
+          </button>
         </div>
       </header>
 

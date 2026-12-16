@@ -80,8 +80,8 @@ export default function Deck({ side, variant, showPitch = true, large = false }:
       className={`deck deck-${side.toLowerCase()} deck--${variant} deck--style-${deckStyle} ${
         large ? 'deck--large' : ''
       } ${hasTrack ? 'has-track' : 'is-empty'} ${deck.isPlaying ? 'is-playing' : ''} ${
-        showPitch && side === 'A' ? 'deck--pitch-left' : ''
-      }`}
+        deck.tool !== 'turntable' ? 'deck--tool-open' : ''
+      } ${showPitch && side === 'A' ? 'deck--pitch-left' : ''}`}
       aria-label={`Deck ${side}`}
     >
       <header className="deck-head">
