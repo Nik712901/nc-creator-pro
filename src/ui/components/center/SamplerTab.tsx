@@ -1,11 +1,20 @@
 import { useEffect, useRef, useState } from 'react';
 import { Grid3X3 } from 'lucide-react';
 import { useConsole } from '@/ui/store/ConsoleContext';
-import { SAMPLER_PADS, type SamplerPadDef } from '@/ui/types';
+import { CHOIR_PADS, SAMPLER_PADS, VOCAL_CLUB_PADS, type SamplerPadDef } from '@/ui/types';
+
+type SamplerBank = 'classic' | 'vocal' | 'choir';
+
+const BANKS: Array<{ id: SamplerBank; label: string; pads: SamplerPadDef[] }> = [
+  { id: 'classic', label: 'Club Classic', pads: SAMPLER_PADS },
+  { id: 'vocal', label: 'Vocalist & Club FX', pads: VOCAL_CLUB_PADS },
+  { id: 'choir', label: 'Coriste Trance', pads: CHOIR_PADS },
+];
 
 export default function SamplerTab() {
   const { playSampler } = useConsole();
-  const [hitId, setHitId] = useState<SamplerPadDef['id'] | null>(null);
+  const [bank, setBank] = useState<SamplerBank>('classic');
+  const [hitId, setHitId] = useState<string | null>(null);
   const timerRef = useRef<number | null>(null);
 
   useEffect(
@@ -14,6 +23,8 @@ export default function SamplerTab() {
     },
     [],
   );
+
+  const activeBank = BANKS.find((entry) => entry.id === bank) ?? BANKS[0];
 
   const trigger = (pad: SamplerPadDef) => {
     playSampler(pad.id);
@@ -28,10 +39,26 @@ export default function SamplerTab() {
         <span>
           <Grid3X3 size={13} /> SAMPLER / LOOPER
         </span>
-        <small>8 pad · trigger sul master</small>
+        <small>{activeBank.pads.length} pad · trigger sul master</small>
       </div>
+
+      <div className="sampler-banks" role="tablist" aria-label="Banco sampler">
+        {BANKS.map((entry) => (
+          <button
+            key={entry.id}
+            type="button"
+            role="tab"
+            aria-selected={bank === entry.id}
+            className={`sampler-bank-btn ${bank === entry.id ? 'is-active' : ''}`}
+            onClick={() => setBank(entry.id)}
+          >
+            {entry.label}
+          </button>
+        ))}
+      </div>
+
       <div className="sampler-grid">
-        {SAMPLER_PADS.map((pad, index) => (
+        {activeBank.pads.map((pad, index) => (
           <button
             key={pad.id}
             type="button"
@@ -39,6 +66,7 @@ export default function SamplerTab() {
             style={{ ['--pad-color' as string]: pad.color }}
             onClick={() => trigger(pad)}
             aria-label={`Pad sampler ${pad.label}`}
+            title={pad.label}
           >
             <span className="sampler-pad__num">{index + 1}</span>
             <span className="sampler-pad__label">{pad.label}</span>
@@ -47,7 +75,7 @@ export default function SamplerTab() {
         ))}
       </div>
       <div className="sampler-foot">
-        <span className="sampler-foot__led" /> Pronto · campioni sintetizzati Web Audio
+        <span className="sampler-foot__led" /> {activeBank.label} · campioni sintetizzati Web Audio
       </div>
     </div>
   );

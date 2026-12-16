@@ -1,9 +1,10 @@
 import { useState } from 'react';
-import { Disc3, Grid3X3, Layers, Move, SlidersHorizontal } from 'lucide-react';
+import { Disc3, Grid3X3, Layers, Mic, Move, SlidersHorizontal } from 'lucide-react';
 import XyPad from '@/ui/components/XyPad';
 import HotCuesPanel from './HotCuesPanel';
 import EqFilterPanel from './EqFilterPanel';
 import StemsPanel from './StemsPanel';
+import VocalFxPanel from './VocalFxPanel';
 import { useConsole } from '@/ui/store/ConsoleContext';
 import { applyEngineEq } from '@/ui/audio/stems';
 import { applyXyEffect, resetXyDeckFx } from '@/ui/audio/fx';
@@ -15,6 +16,7 @@ const TABS: Array<{ id: DeckToolTab; label: string; shortLabel: string; Icon: ty
   { id: 'xy', label: 'Pad X/Y FX', shortLabel: 'X/Y', Icon: Move },
   { id: 'eq', label: 'EQ & Filter', shortLabel: 'EQ', Icon: SlidersHorizontal },
   { id: 'stems', label: 'Stems', shortLabel: 'Stems', Icon: Layers },
+  { id: 'vocal', label: 'Vocal & FX', shortLabel: 'Vocal', Icon: Mic },
 ];
 
 export default function DeckToolPanel({ side }: { side: DeckSide }) {
@@ -59,6 +61,7 @@ export default function DeckToolPanel({ side }: { side: DeckSide }) {
         {deck.tool === 'cues' && <HotCuesPanel side={side} />}
         {deck.tool === 'eq' && <EqFilterPanel side={side} />}
         {deck.tool === 'stems' && <StemsPanel side={side} />}
+        {deck.tool === 'vocal' && <VocalFxPanel side={side} />}
         {deck.tool === 'xy' && (
           <div className="xy-panel">
             <div className="xy-effects">

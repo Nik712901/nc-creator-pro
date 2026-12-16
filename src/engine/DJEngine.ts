@@ -6,6 +6,33 @@ export interface TrackMeta {
   duration: number;
 }
 
+export interface DeckReactivity {
+  /** Picco del segnale (0..1) del deck. */
+  level: number;
+  /** Energia delle basse frequenze (0..1), con decadimento morbido. */
+  bass: number;
+  /** Impulso ritmico (0..1) che sale sul colpo di cassa e decade rapidamente. */
+  beat: number;
+}
+
+interface PulseState {
+  bass: number;
+  prevBass: number;
+  beat: number;
+  last: number;
+}
+
+interface ScratchState {
+  wasPlaying: boolean;
+  source: AudioBufferSourceNode | null;
+  gain: GainNode | null;
+  reversedActive: boolean;
+  lastTarget: number;
+  lastTime: number;
+  position: number;
+  velocity: number;
+}
+
 interface DeckRuntime {
   eqLow: BiquadFilterNode;
   eqMid: BiquadFilterNode;
@@ -109,6 +136,10 @@ export class DJEngine {
   private levelBufferL: Float32Array | null = null;
   private levelBufferR: Float32Array | null = null;
   private deckLevelBuffers: Partial<Record<DeckKey, Float32Array>> = {};
+  private deckFreqBuffers: Partial<Record<DeckKey, Uint8Array>> = {};
+  private deckPulseStates: Partial<Record<DeckKey, PulseState>> = {};
+  private masterFreqBuffer: Uint8Array | null = null;
+  private masterPulseState: PulseState = { bass: 0, prevBass: 0, beat: 0, last: 0 };
   private runtimes: Partial<Record<DeckKey, DeckRuntime>> = {};
   private buffers: Record<DeckKey, AudioBuffer | null> = { A: null, B: null, C: null, D: null };
   private durations: Record<DeckKey, number> = { A: 0, B: 0, C: 0, D: 0 };
@@ -135,8 +166,8 @@ export class DJEngine {
     D: { in: null, out: null, enabled: false },
   };
   private pitchBends: Record<DeckKey, number> = { A: 0, B: 0, C: 0, D: 0 };
-  private scratchStates: Partial<Record<DeckKey, { wasPlaying: boolean }>> = {};
-  private lastScratchGrain: Record<DeckKey, number> = { A: 0, B: 0, C: 0, D: 0 };
+  private scratchStates: Partial<Record<DeckKey, ScratchState>> = {};
+  private reversedBuffers: Partial<Record<DeckKey, AudioBuffer>> = {};
   private vocalIsolation: Record<DeckKey, boolean> = { A: false, B: false, C: false, D: false };
 
   private ensureContext(): AudioContext {
@@ -266,6 +297,76 @@ export class DJEngine {
     const res = this.readAnalyserPeak(runtime.analyser, this.deckLevelBuffers[deckKey] ?? null);
     this.deckLevelBuffers[deckKey] = res.buf ?? undefined;
     return res.peak;
+  }
+
+  private stepPulse(state: PulseState, bassRaw: number, now: number): PulseState {
+    const dt = state.last > 0 ? Math.min(0.1, Math.max(0, (now - state.last) / 1000)) : 1 / 60;
+    state.last = now;
+    const rising = bassRaw - state.prevBass;
+    state.prevBass += (bassRaw - state.prevBass) * Math.min(1, dt * 20);
+    state.bass += (bassRaw - state.bass) * Math.min(1, dt * 18);
+    // Colpo di cassa: fronte di salita rapido dell'energia bassa.
+    if (bassRaw > 0.24 && rising > 0.05 && state.beat < 0.7) {
+      state.beat = 1;
+    }
+    state.beat = Math.max(state.bass * 0.32, state.beat - dt * 2.7);
+    if (state.beat > 1) state.beat = 1;
+    return state;
+  }
+
+  private readBassEnergy(analyser: AnalyserNode, buf: Uint8Array | null): { bass: number; buf: Uint8Array } {
+    let data = buf;
+    if (!data || data.length !== analyser.frequencyBinCount) {
+      data = new Uint8Array(analyser.frequencyBinCount);
+    }
+    analyser.getByteFrequencyData(data);
+    // I primi 4 bin coprono circa 0–650 Hz: cassa, sub e basse.
+    const bins = Math.min(4, data.length);
+    let sum = 0;
+    for (let i = 0; i < bins; i += 1) sum += data[i];
+    const average = bins > 0 ? sum / (bins * 255) : 0;
+    return { bass: Math.min(1, average * 1.9), buf: data };
+  }
+
+  /** Analisi audio del deck: livello, basse e impulso beat per illuminare la UI. */
+  getDeckReactivity(deckKey: DeckKey): DeckReactivity {
+    const runtime = this.runtimes[deckKey];
+    if (!runtime || !this.isContextRunning() || !this.playing[deckKey]) {
+      const state = this.deckPulseStates[deckKey];
+      if (state) {
+        state.bass = 0;
+        state.prevBass = 0;
+        state.beat = 0;
+        state.last = 0;
+      }
+      return { level: 0, bass: 0, beat: 0 };
+    }
+    const level = this.getDeckLevel(deckKey);
+    const { bass, buf } = this.readBassEnergy(runtime.analyser, this.deckFreqBuffers[deckKey] ?? null);
+    this.deckFreqBuffers[deckKey] = buf;
+    const state = this.stepPulse(
+      this.deckPulseStates[deckKey] ?? { bass: 0, prevBass: 0, beat: 0, last: 0 },
+      bass,
+      performance.now(),
+    );
+    this.deckPulseStates[deckKey] = state;
+    return { level, bass: state.bass, beat: state.beat };
+  }
+
+  /** Analisi audio del master: usata da mixer centrale e VU meter. */
+  getMasterReactivity(): DeckReactivity {
+    if (!this.analyser || !this.isContextRunning() || !this.isAnyPlaying()) {
+      this.masterPulseState.bass = 0;
+      this.masterPulseState.prevBass = 0;
+      this.masterPulseState.beat = 0;
+      this.masterPulseState.last = 0;
+      return { level: 0, bass: 0, beat: 0 };
+    }
+    const level = this.getMasterLevel();
+    const { bass, buf } = this.readBassEnergy(this.analyser, this.masterFreqBuffer);
+    this.masterFreqBuffer = buf;
+    this.masterPulseState = this.stepPulse(this.masterPulseState, bass, performance.now());
+    return { level, bass: this.masterPulseState.bass, beat: this.masterPulseState.beat };
   }
 
   private getRuntime(deckKey: DeckKey): DeckRuntime {
@@ -478,6 +579,10 @@ export class DJEngine {
     this.stopSource(deckKey);
     this.sources[deckKey] = null;
 
+    this.stopScratchSource(deckKey);
+    this.scratchStates[deckKey] = undefined;
+    delete this.reversedBuffers[deckKey];
+
     this.buffers[deckKey] = buffer;
     this.durations[deckKey] = buffer.duration;
     this.peaks[deckKey] = computePeaks(buffer);
@@ -508,6 +613,8 @@ export class DJEngine {
     const ctx = this.ctx;
     const buffer = this.buffers[deckKey];
     if (!ctx || !buffer) return 0;
+    const scratch = this.scratchStates[deckKey];
+    if (scratch) return scratch.position;
     if (!this.playing[deckKey]) return this.offsets[deckKey];
     const rate = this.rates[deckKey];
     const position = this.offsets[deckKey] + rate * Math.max(0, ctx.currentTime - this.startTimes[deckKey]);
@@ -616,6 +723,10 @@ export class DJEngine {
   }
 
   stop(deckKey: DeckKey): void {
+    if (this.scratchStates[deckKey]) {
+      this.stopScratchSource(deckKey, 0.01);
+      this.scratchStates[deckKey] = undefined;
+    }
     const source = this.sources[deckKey];
     const ctx = this.ctx;
     const trailing = this.echoTrailing[deckKey] ?? 0.8;
@@ -650,70 +761,206 @@ export class DJEngine {
     this.startSource(deckKey, clamped);
   }
 
+  /** Crea (e memorizza) una copia invertita del buffer per il reverse reale. */
+  private getReversedBuffer(deckKey: DeckKey): AudioBuffer | null {
+    const cached = this.reversedBuffers[deckKey];
+    if (cached) return cached;
+    const buffer = this.buffers[deckKey];
+    const ctx = this.ctx;
+    if (!buffer || !ctx) return null;
+    const reversed = ctx.createBuffer(buffer.numberOfChannels, buffer.length, buffer.sampleRate);
+    for (let ch = 0; ch < buffer.numberOfChannels; ch += 1) {
+      const source = buffer.getChannelData(ch);
+      const target = reversed.getChannelData(ch);
+      for (let i = 0, j = buffer.length - 1; i < buffer.length; i += 1, j -= 1) {
+        target[i] = source[j];
+      }
+    }
+    this.reversedBuffers[deckKey] = reversed;
+    return reversed;
+  }
+
   /**
    * VINYL: inizia lo scratch. Se la traccia suonava la ferma e memorizza lo
    * stato per riprenderla esattamente al rilascio del piatto.
    */
   beginScratch(deckKey: DeckKey): boolean {
+    if (!this.buffers[deckKey]) return false;
+    if (this.scratchStates[deckKey]) this.endScratch(deckKey, false);
     const wasPlaying = this.playing[deckKey];
+    const position = this.getPosition(deckKey);
     if (wasPlaying) this.pause(deckKey);
-    this.scratchStates[deckKey] = { wasPlaying };
+    const buffer = this.buffers[deckKey] as AudioBuffer;
+    const clamped = Math.max(0, Math.min(position, Math.max(0, buffer.duration - 0.05)));
+    this.offsets[deckKey] = clamped;
+    this.scratchStates[deckKey] = {
+      wasPlaying,
+      source: null,
+      gain: null,
+      reversedActive: false,
+      lastTarget: clamped,
+      lastTime: performance.now(),
+      position: clamped,
+      velocity: 0,
+    };
     return wasPlaying;
   }
 
-  /** VINYL: sposta la testina e genera micro-grani audio per lo scratch reale. */
+  /** Ferma il source di scratch (con micro-fade anti-click). */
+  private stopScratchSource(deckKey: DeckKey, fade = 0.008): void {
+    const state = this.scratchStates[deckKey];
+    if (!state) return;
+    const source = state.source;
+    const gain = state.gain;
+    state.source = null;
+    state.gain = null;
+    if (!source) {
+      try {
+        gain?.disconnect();
+      } catch {
+        // già scollegato
+      }
+      return;
+    }
+    const ctx = source.context;
+    const when = ctx.currentTime;
+    try {
+      if (gain) {
+        gain.gain.cancelScheduledValues(when);
+        gain.gain.setValueAtTime(Math.max(0.0001, gain.gain.value), when);
+        gain.gain.exponentialRampToValueAtTime(0.0001, when + fade);
+      }
+      source.stop(when + fade + 0.002);
+    } catch {
+      // source già fermo
+    }
+    source.onended = () => {
+      try {
+        source.disconnect();
+        gain?.disconnect();
+      } catch {
+        // già scollegato
+      }
+    };
+  }
+
+  /** Avvia un source di scratch nella direzione indicata, alla posizione target. */
+  private startScratchSource(
+    deckKey: DeckKey,
+    state: ScratchState,
+    position: number,
+    velocity: number,
+    reverse: boolean,
+  ): void {
+    const ctx = this.ctx;
+    const buffer = this.buffers[deckKey];
+    if (!ctx || !buffer) return;
+    const runtime = this.getRuntime(deckKey);
+    const scratchBuffer = reverse ? this.getReversedBuffer(deckKey) : buffer;
+    if (!scratchBuffer) return;
+
+    const source = ctx.createBufferSource();
+    source.buffer = scratchBuffer;
+    source.playbackRate.value = Math.max(0.02, Math.min(4, velocity));
+
+    const gain = ctx.createGain();
+    const now = ctx.currentTime;
+    gain.gain.setValueAtTime(0.0001, now);
+    gain.gain.exponentialRampToValueAtTime(0.92, now + 0.004);
+    source.connect(gain);
+    gain.connect(runtime.vocalDry);
+    gain.connect(runtime.vocalSplitter);
+
+    const maxOffset = Math.max(0, scratchBuffer.duration - 0.02);
+    const mapped = reverse ? scratchBuffer.duration - position : position;
+    const offset = Math.max(0, Math.min(mapped, maxOffset));
+    try {
+      source.start(now, offset);
+    } catch {
+      try {
+        gain.disconnect();
+      } catch {
+        // ignorato
+      }
+      return;
+    }
+    state.source = source;
+    state.gain = gain;
+    state.reversedActive = reverse;
+  }
+
+  /**
+   * VINYL: riproduce lo scratch reale. Il playbackRate del source segue la
+   * velocità della mano; in reverse usa il buffer invertito, così il brano
+   * suona realmente all'indietro senza scatti.
+   */
   scratchTo(deckKey: DeckKey, seconds: number, direction = 0): void {
     const buffer = this.buffers[deckKey];
-    if (!buffer) return;
-    const clamped = Math.max(0, Math.min(seconds, Math.max(0, buffer.duration - 0.05)));
-    this.offsets[deckKey] = clamped;
+    const state = this.scratchStates[deckKey];
+    if (!buffer || !state) return;
     const ctx = this.ctx;
     if (!ctx) return;
-    const now = performance.now();
-    if (now - this.lastScratchGrain[deckKey] < 45) return;
-    this.lastScratchGrain[deckKey] = now;
-    this.playScratchGrain(deckKey, clamped, direction);
+    const clamped = Math.max(0, Math.min(seconds, Math.max(0, buffer.duration - 0.05)));
+    const nowPerf = performance.now();
+    const dt = Math.max(0.004, (nowPerf - state.lastTime) / 1000);
+    const delta = clamped - state.lastTarget;
+    state.lastTime = nowPerf;
+    state.lastTarget = clamped;
+    state.position = clamped;
+    this.offsets[deckKey] = clamped;
+
+    const moved = Math.abs(delta) > 0.00008;
+    if (!moved) {
+      // Mano ferma sul piatto: il suono si ferma dolcemente.
+      if (state.source && state.gain) {
+        const when = ctx.currentTime;
+        state.gain.gain.setTargetAtTime(0.0001, when, 0.02);
+        state.source.playbackRate.setTargetAtTime(0.02, when, 0.02);
+      }
+      return;
+    }
+
+    const sign = delta !== 0 ? Math.sign(delta) : direction >= 0 ? 1 : -1;
+    const reverse = sign < 0;
+    // Velocità della mano normalizzata (1 = velocità nominale del brano).
+    const velocity = Math.max(0.08, Math.min(4, Math.abs(delta) / dt));
+    state.velocity = velocity;
+
+    if (!state.source || state.reversedActive !== reverse) {
+      this.stopScratchSource(deckKey, 0.006);
+      this.startScratchSource(deckKey, state, clamped, velocity, reverse);
+      return;
+    }
+
+    const when = ctx.currentTime;
+    try {
+      state.source.playbackRate.setTargetAtTime(velocity, when, 0.014);
+    } catch {
+      state.source.playbackRate.value = velocity;
+    }
+    if (state.gain) {
+      state.gain.gain.cancelScheduledValues(when);
+      state.gain.gain.setTargetAtTime(0.92, when, 0.01);
+    }
   }
 
   /** VINYL: rilascia il piatto e (opzionalmente) riprende la riproduzione. */
   endScratch(deckKey: DeckKey, resume = true): void {
     const state = this.scratchStates[deckKey];
+    if (!state) return;
+    const buffer = this.buffers[deckKey];
+    const position = buffer
+      ? Math.max(0, Math.min(state.position, Math.max(0, buffer.duration - 0.05)))
+      : state.position;
+
+    this.stopScratchSource(deckKey, 0.012);
     this.scratchStates[deckKey] = undefined;
     this.setPitchBend(deckKey, 0);
-    if (state?.wasPlaying && resume && this.buffers[deckKey]) {
-      this.startSource(deckKey, this.offsets[deckKey]);
+    this.offsets[deckKey] = position;
+    if (state.wasPlaying && resume && buffer) {
+      // Ripresa morbida dal punto esatto raggiunto con lo scratch.
+      this.startSource(deckKey, position);
     }
-  }
-
-  private playScratchGrain(deckKey: DeckKey, offset: number, direction: number): void {
-    const ctx = this.ctx;
-    const buffer = this.buffers[deckKey];
-    if (!ctx || !buffer) return;
-    const runtime = this.getRuntime(deckKey);
-    const grainLength = 0.075;
-    const start = Math.max(0, Math.min(buffer.duration - 0.02, direction < 0 ? offset - grainLength : offset));
-    const source = ctx.createBufferSource();
-    source.buffer = buffer;
-    source.playbackRate.value = 1.15;
-    const grainGain = ctx.createGain();
-    const when = ctx.currentTime;
-    grainGain.gain.setValueAtTime(0.0001, when);
-    grainGain.gain.exponentialRampToValueAtTime(0.7, when + 0.006);
-    grainGain.gain.exponentialRampToValueAtTime(0.0001, when + grainLength);
-    source.connect(grainGain);
-    grainGain.connect(runtime.eqLow);
-    try {
-      source.start(when, start, grainLength + 0.02);
-    } catch {
-      return;
-    }
-    source.onended = () => {
-      try {
-        grainGain.disconnect();
-      } catch {
-        // già scollegato
-      }
-    };
   }
 
   setRate(deckKey: DeckKey, rate: number): void {

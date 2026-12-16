@@ -19,6 +19,7 @@ export default function VuMeter({ engine, className = '', label = true }: VuMete
   const rightRef = useRef<HTMLDivElement>(null);
   const peakLRef = useRef<HTMLDivElement>(null);
   const peakRRef = useRef<HTMLDivElement>(null);
+  const rootRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     let raf = 0;
@@ -52,6 +53,9 @@ export default function VuMeter({ engine, className = '', label = true }: VuMete
       }
       if (peakLRef.current) peakLRef.current.style.bottom = `${(peakL * 100).toFixed(1)}%`;
       if (peakRRef.current) peakRRef.current.style.bottom = `${(peakR * 100).toFixed(1)}%`;
+      if (rootRef.current) {
+        rootRef.current.style.setProperty('--vu-level', Math.max(smoothL, smoothR).toFixed(3));
+      }
 
       raf = requestAnimationFrame(tick);
     };
@@ -60,7 +64,7 @@ export default function VuMeter({ engine, className = '', label = true }: VuMete
   }, [engine]);
 
   return (
-    <div className={`vu ${className}`.trim()} role="meter" aria-label="VU meter master stereo">
+    <div ref={rootRef} className={`vu ${className}`.trim()} role="meter" aria-label="VU meter master stereo">
       <div className="vu-channel">
         <div className="vu-bar">
           <div className="vu-fill" ref={leftRef} />

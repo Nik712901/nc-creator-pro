@@ -7,11 +7,11 @@ const isDev = !app.isPackaged;
 const MODULE_ORDER = ['piano', 'vocals', 'fx', 'video', 'library'];
 const MODULES = new Set(MODULE_ORDER);
 const MODULE_TITLES = {
-  piano: 'Pianoforte / Synth — DJ.NC.AY',
-  vocals: 'Vocali 1-Touch — DJ.NC.AY',
-  fx: 'Effetti & Stems — DJ.NC.AY',
-  video: 'Video / Karaoke — DJ.NC.AY',
-  library: 'Libreria Brani — DJ.NC.AY',
+  piano: 'Studio Tastiera — NC CREATOR PRO',
+  vocals: 'Vocali 1-Touch — NC CREATOR PRO',
+  fx: 'Effetti & Stems — NC CREATOR PRO',
+  video: 'Suite Karaoke Pro — NC CREATOR PRO',
+  library: 'Libreria Brani — NC CREATOR PRO',
 };
 
 let mainWindow = null;

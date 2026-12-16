@@ -20,7 +20,16 @@ export type SamplerId =
   | 'riser'
   | 'drop'
   | 'spin'
-  | 'laser';
+  | 'laser'
+  | 'voxChop'
+  | 'voxHey'
+  | 'voxYeah'
+  | 'voxOh'
+  | 'voxUp'
+  | 'voxDown'
+  | 'choirAngelic'
+  | 'tranceDiva'
+  | 'etherealPad';
 
 const NOISE_SECONDS = 1;
 
@@ -129,6 +138,65 @@ export class SamplerEngine {
     osc.stop(when + duration + 0.05);
   }
 
+  /** Voce sintetica con formanti (vocal chops / one-shot). */
+  private voice(
+    when: number,
+    frequency: number,
+    endFrequency: number,
+    vowel: [number, number, number],
+    duration: number,
+    peak: number,
+    vibrato = 0,
+  ): void {
+    const ctx = this.ctx;
+    const osc = ctx.createOscillator();
+    osc.type = 'sawtooth';
+    osc.frequency.setValueAtTime(Math.max(40, frequency), when);
+    if (endFrequency !== frequency) {
+      osc.frequency.exponentialRampToValueAtTime(Math.max(40, endFrequency), when + duration);
+    }
+    if (vibrato > 0) {
+      const lfo = ctx.createOscillator();
+      lfo.type = 'sine';
+      lfo.frequency.value = 5.4;
+      const lfoGain = ctx.createGain();
+      lfoGain.gain.value = vibrato;
+      lfo.connect(lfoGain);
+      lfoGain.connect(osc.frequency);
+      lfo.start(when);
+      lfo.stop(when + duration + 0.05);
+    }
+    const gain = ctx.createGain();
+    const attack = Math.min(0.03, duration * 0.18);
+    gain.gain.setValueAtTime(0.0001, when);
+    gain.gain.exponentialRampToValueAtTime(Math.max(0.03, peak), when + attack);
+    gain.gain.setValueAtTime(Math.max(0.03, peak), when + duration * 0.72);
+    gain.gain.exponentialRampToValueAtTime(0.0001, when + duration);
+    osc.connect(gain);
+    vowel.forEach((formant, index) => {
+      const filter = ctx.createBiquadFilter();
+      filter.type = 'bandpass';
+      filter.frequency.setValueAtTime(formant, when);
+      filter.Q.value = 5.5 + index * 1.5;
+      const bandGain = ctx.createGain();
+      bandGain.gain.value = index === 0 ? 1 : 0.55;
+      osc.connect(filter);
+      filter.connect(bandGain);
+      bandGain.connect(gain);
+    });
+    const direct = ctx.createBiquadFilter();
+    direct.type = 'lowpass';
+    direct.frequency.value = 1200;
+    const directGain = ctx.createGain();
+    directGain.gain.value = 0.16;
+    osc.connect(direct);
+    direct.connect(directGain);
+    directGain.connect(gain);
+    gain.connect(this.out);
+    osc.start(when);
+    osc.stop(when + duration + 0.05);
+  }
+
   /** Rumore con filtro che spazza (riser / drop / spin). */
   private noiseSweep(
     when: number,
@@ -155,6 +223,147 @@ export class SamplerEngine {
     gain.connect(this.out);
     source.start(when);
     source.stop(when + duration + 0.05);
+  }
+
+  /**
+   * Coriste trance: ensemble vocale formantico stereo con chorus ampio e
+   * riverbero celestiale a feedback delay. Nessun campione esterno richiesto.
+   */
+  private choir(
+    when: number,
+    midiNotes: number[],
+    vowel: [number, number, number],
+    duration: number,
+    peak: number,
+    opts: { chorus: number; vibrato: number; celestial: boolean; attack?: number },
+  ): void {
+    const ctx = this.ctx;
+    const master = ctx.createGain();
+    master.gain.value = peak;
+    const attack = opts.attack ?? Math.min(0.22, duration * 0.16);
+    master.gain.setValueAtTime(0.0001, when);
+    master.gain.exponentialRampToValueAtTime(peak, when + attack);
+    master.gain.setValueAtTime(peak, when + duration * 0.68);
+    master.gain.exponentialRampToValueAtTime(0.0001, when + duration);
+    master.connect(this.out);
+
+    const voiceBus = ctx.createGain();
+    voiceBus.gain.value = 1;
+
+    midiNotes.forEach((midi, noteIndex) => {
+      const baseFreq = 440 * Math.pow(2, (midi - 69) / 12);
+      const pan = ctx.createStereoPanner();
+      pan.pan.value = midiNotes.length > 1 ? (noteIndex % 2 === 0 ? -0.62 : 0.62) : -0.25;
+      pan.connect(voiceBus);
+
+      // Piccolo coro per nota: 3 voci detunate con vibrato espressivo.
+      const detunes = [-11, 0, 12];
+      detunes.forEach((detune, voiceIndex) => {
+        const osc = ctx.createOscillator();
+        osc.type = voiceIndex === 1 ? 'triangle' : 'sawtooth';
+        osc.frequency.value = baseFreq;
+        osc.detune.value = detune + (noteIndex % 2 ? 4 : -4);
+        if (opts.vibrato > 0) {
+          const lfo = ctx.createOscillator();
+          lfo.type = 'sine';
+          lfo.frequency.value = 4.8 + voiceIndex * 0.35;
+          const depth = ctx.createGain();
+          depth.gain.value = opts.vibrato;
+          lfo.connect(depth);
+          depth.connect(osc.detune);
+          lfo.start(when);
+          lfo.stop(when + duration + 0.15);
+        }
+        // Formanti vocali stereo: leggero scostamento per voce per allargare l'immagine.
+        vowel.forEach((formant, formantIndex) => {
+          const bp = ctx.createBiquadFilter();
+          bp.type = 'bandpass';
+          bp.frequency.value = formant * (1 + (voiceIndex - 1) * 0.018);
+          bp.Q.value = 6.5 + formantIndex * 1.4;
+          const bg = ctx.createGain();
+          bg.gain.value = formantIndex === 0 ? 0.9 : formantIndex === 1 ? 0.5 : 0.28;
+          osc.connect(bp);
+          bp.connect(bg);
+          bg.connect(pan);
+        });
+        const body = ctx.createBiquadFilter();
+        body.type = 'lowpass';
+        body.frequency.value = 1500;
+        const bodyGain = ctx.createGain();
+        bodyGain.gain.value = 0.1;
+        osc.connect(body);
+        body.connect(bodyGain);
+        bodyGain.connect(pan);
+        osc.start(when);
+        osc.stop(when + duration + 0.1);
+      });
+    });
+
+    // Chorus stereo ampio con due linee di delay modulate.
+    const preFx = ctx.createGain();
+    preFx.gain.value = 1;
+    const dry = ctx.createGain();
+    dry.gain.value = 0.68;
+    voiceBus.connect(dry);
+    dry.connect(preFx);
+
+    const chorusWet = ctx.createGain();
+    chorusWet.gain.value = 0.5 * opts.chorus + 0.14;
+    chorusWet.connect(preFx);
+    const lines: Array<[number, number, number, number]> = [
+      [0.018, 0.31, 0.0045, -0.85],
+      [0.027, 0.44, 0.006, 0.85],
+      [0.012, 0.25, 0.0032, 0.2],
+    ];
+    lines.forEach(([baseDelay, rate, depthValue, panValue]) => {
+      const delay = ctx.createDelay(0.09);
+      delay.delayTime.value = baseDelay;
+      const lfo = ctx.createOscillator();
+      lfo.type = 'sine';
+      lfo.frequency.value = rate;
+      const depth = ctx.createGain();
+      depth.gain.value = depthValue;
+      lfo.connect(depth);
+      depth.connect(delay.delayTime);
+      lfo.start(when);
+      lfo.stop(when + duration + 0.5);
+      const panner = ctx.createStereoPanner();
+      panner.pan.value = panValue;
+      voiceBus.connect(delay);
+      delay.connect(panner);
+      panner.connect(chorusWet);
+    });
+
+    preFx.connect(master);
+
+    // Riverbero celestiale: delay network stereo con damping e feedback ampio.
+    if (opts.celestial) {
+      const celestial = ctx.createGain();
+      celestial.gain.value = 0.52;
+      celestial.connect(this.out);
+      const taps: Array<[number, number, number, number]> = [
+        [0.19, 0.42, 3600, -0.75],
+        [0.31, 0.46, 2800, 0.75],
+        [0.47, 0.38, 2200, 0.1],
+      ];
+      taps.forEach(([delayTime, feedback, cutoff, panValue]) => {
+        const delay = ctx.createDelay(1.4);
+        delay.delayTime.value = delayTime;
+        const fb = ctx.createGain();
+        fb.gain.value = feedback;
+        const damp = ctx.createBiquadFilter();
+        damp.type = 'lowpass';
+        damp.frequency.value = cutoff;
+        const panner = ctx.createStereoPanner();
+        panner.pan.value = panValue;
+        preFx.connect(delay);
+        delay.connect(damp);
+        damp.connect(fb);
+        fb.connect(delay);
+        damp.connect(panner);
+        panner.connect(celestial);
+      });
+    }
   }
 
   play(id: SamplerId): void {
@@ -238,6 +447,54 @@ export class SamplerEngine {
       case 'laser':
         this.sweep(now, 2600, 160, 'sawtooth', 0.28, 0.4);
         this.sweep(now + 0.03, 3200, 220, 'square', 0.22, 0.18);
+        break;
+      case 'voxChop':
+        this.voice(now, 392, 392, [720, 1150, 2500], 0.14, 0.42);
+        this.voice(now + 0.16, 523.25, 440, [540, 980, 2400], 0.16, 0.36);
+        break;
+      case 'voxHey':
+        this.voice(now, 440, 349.23, [560, 1020, 2450], 0.34, 0.4, 4);
+        this.voice(now + 0.05, 880, 698.46, [560, 1020, 2450], 0.3, 0.12);
+        break;
+      case 'voxYeah':
+        this.voice(now, 329.63, 392, [520, 900, 2350], 0.22, 0.38, 3);
+        this.voice(now + 0.24, 440, 392, [780, 1250, 2600], 0.42, 0.42, 5);
+        break;
+      case 'voxOh':
+        this.voice(now, 349.23, 329.63, [470, 820, 2400], 0.62, 0.4, 5);
+        break;
+      case 'voxUp':
+        this.voice(now, 220, 523.25, [660, 1100, 2500], 0.5, 0.38, 4);
+        break;
+      case 'voxDown':
+        this.voice(now, 523.25, 196, [460, 860, 2350], 0.55, 0.38, 4);
+        break;
+      case 'choirAngelic':
+        // Angelic Female Choir: accordo sospeso di coriste celesti.
+        this.choir(now, [69, 73, 76, 81], [820, 1280, 2960], 2.6, 0.34, {
+          chorus: 0.85,
+          vibrato: 15,
+          celestial: true,
+          attack: 0.38,
+        });
+        break;
+      case 'tranceDiva':
+        // Trance Diva Vocal: voce solista da anthem con doppio raddoppio.
+        this.choir(now, [69, 76], [680, 1180, 2840], 1.9, 0.38, {
+          chorus: 0.62,
+          vibrato: 22,
+          celestial: true,
+          attack: 0.09,
+        });
+        break;
+      case 'etherealPad':
+        // Ethereal Heavenly Pad: pad corale immenso, lento e riverberato.
+        this.choir(now, [57, 64, 69, 76, 81], [620, 1020, 2620], 3.6, 0.3, {
+          chorus: 0.95,
+          vibrato: 9,
+          celestial: true,
+          attack: 0.85,
+        });
         break;
       default:
         break;

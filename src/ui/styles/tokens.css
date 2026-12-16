@@ -1,5 +1,5 @@
 /* ==========================================================================
-   NC CREATOR PRO — Design tokens e temi (5 temi)
+   NC CREATOR PRO — Design tokens e temi (6 temi)
    ========================================================================== */
 
 :root {
@@ -183,6 +183,42 @@
   --hairline: rgba(255, 255, 255, 0.07);
   --glow: rgba(94, 179, 255, 0.36);
   --deck-sheen: rgba(255, 255, 255, 0.05);
+  color-scheme: dark;
+}
+
+:root[data-theme='acid-rave'] {
+  --bg: #060a05;
+  --bg-grad:
+    radial-gradient(1100px 660px at 8% -10%, rgba(234, 255, 0, 0.24), transparent 60%),
+    radial-gradient(1050px 700px at 94% 110%, rgba(0, 255, 136, 0.22), transparent 60%),
+    linear-gradient(160deg, #060a05 0%, #0c140a 55%, #050804 100%);
+  --panel: #0d130b;
+  --panel-2: #131b10;
+  --panel-3: #1b2716;
+  --well: #050904;
+  --border: rgba(234, 255, 0, 0.22);
+  --border-strong: rgba(234, 255, 0, 0.48);
+  --text: #f6ffd9;
+  --text-soft: #d9f0b8;
+  --muted: #9bb784;
+  --accent: #eaff00;
+  --accent-2: #00ff88;
+  --accent-contrast: #070c00;
+  --deck-a: #eaff00;
+  --deck-b: #00ff88;
+  --danger: #ff3d7f;
+  --ok: #00ff88;
+  --warn: #eaff00;
+  --shadow: rgba(0, 0, 0, 0.7);
+  --topbar-bg: rgba(6, 10, 5, 0.92);
+  --menu-bg: rgba(10, 16, 9, 0.98);
+  --menu-card: rgba(234, 255, 0, 0.07);
+  --input-bg: rgba(234, 255, 0, 0.075);
+  --chrome-1: #202d18;
+  --chrome-2: #070b05;
+  --hairline: rgba(234, 255, 0, 0.13);
+  --glow: rgba(234, 255, 0, 0.58);
+  --deck-sheen: rgba(234, 255, 0, 0.085);
   color-scheme: dark;
 }
 

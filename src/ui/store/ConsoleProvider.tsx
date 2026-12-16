@@ -9,8 +9,10 @@ import { applyEngineEq } from '@/ui/audio/stems';
 import { useWebMidi } from '@/ui/hooks/useWebMidi';
 import {
   BASE_BPM,
+  DEFAULT_SIGNATURE_NAME,
   LOOP_BEATS_OPTIONS,
   PITCH_RANGE,
+  SIGNATURE_COLORS,
   THEME_OPTIONS,
   createDeckState,
   type AutomixItem,
@@ -20,9 +22,12 @@ import {
   type ConsoleMode,
   type CrossfaderFxId,
   type DeckSide,
+  type DeckStyle,
   type DeckToolTab,
   type MixTransition,
+  MIX_TRANSITIONS,
   type ModalId,
+  type SignatureColorId,
   type StarterFxTab,
   type StemId,
   type StemState,
@@ -57,6 +62,34 @@ function readStoredMode(): ConsoleMode {
   }
 }
 
+function readStoredSignatureName(): string {
+  try {
+    const value = localStorage.getItem('nc-dj-signature');
+    const trimmed = value?.trim();
+    return trimmed ? value! : DEFAULT_SIGNATURE_NAME;
+  } catch {
+    return DEFAULT_SIGNATURE_NAME;
+  }
+}
+
+function readStoredSignatureColor(): SignatureColorId {
+  try {
+    const value = localStorage.getItem('nc-signature-color');
+    return SIGNATURE_COLORS.some((option) => option.id === value) ? (value as SignatureColorId) : 'gold24k';
+  } catch {
+    return 'gold24k';
+  }
+}
+
+function readStoredDeckStyle(): DeckStyle {
+  try {
+    const value = localStorage.getItem('nc-deck-style');
+    return value === 'cdj' ? 'cdj' : 'vinyl';
+  } catch {
+    return 'vinyl';
+  }
+}
+
 function probeDuration(file: File): Promise<number> {
   return new Promise((resolve) => {
     const url = URL.createObjectURL(file);
@@ -83,8 +116,9 @@ function probeDuration(file: File): Promise<number> {
 function createAutomixState(): AutomixState {
   return {
     queue: [],
-    transition: 'fade',
+    transition: 'smooth',
     beats: 8,
+    mixPoint: 80,
     auto: false,
     activeDeck: 'A',
     transitioning: false,
@@ -98,6 +132,9 @@ export function ConsoleProvider({ children }: { children: ReactNode }) {
   // ---------- Shell state ----------
   const [theme, setThemeState] = useState<ThemeId>(readStoredTheme);
   const [mode, setModeState] = useState<ConsoleMode>(readStoredMode);
+  const [djSignature, setDjSignatureState] = useState<string>(readStoredSignatureName);
+  const [signatureColor, setSignatureColorState] = useState<SignatureColorId>(readStoredSignatureColor);
+  const [deckStyle, setDeckStyleState] = useState<DeckStyle>(readStoredDeckStyle);
   const [starterFxOpen, setStarterFxOpenState] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   const [modal, setModal] = useState<ModalId>(null);
@@ -124,6 +161,51 @@ export function ConsoleProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     document.documentElement.setAttribute('data-theme', theme);
   }, [theme]);
+
+  const setDjSignature = useCallback((name: string) => {
+    const next = name.replace(/\s+/g, ' ').trimStart().slice(0, 32);
+    setDjSignatureState(next);
+    try {
+      localStorage.setItem('nc-dj-signature', next);
+    } catch {
+      /* storage non disponibile */
+    }
+  }, []);
+
+  const setSignatureColor = useCallback((color: SignatureColorId) => {
+    setSignatureColorState(color);
+    try {
+      localStorage.setItem('nc-signature-color', color);
+    } catch {
+      /* storage non disponibile */
+    }
+  }, []);
+
+  const setDeckStyle = useCallback(
+    (style: DeckStyle) => {
+      setDeckStyleState(style);
+      try {
+        localStorage.setItem('nc-deck-style', style);
+      } catch {
+        /* storage non disponibile */
+      }
+      pushToast(style === 'cdj' ? 'Deck: stile CDJ Club Pro' : 'Deck: stile Vinile Classico', 'info');
+    },
+    [pushToast],
+  );
+
+  const toggleDeckStyle = useCallback(() => {
+    setDeckStyleState((prev) => {
+      const next: DeckStyle = prev === 'vinyl' ? 'cdj' : 'vinyl';
+      try {
+        localStorage.setItem('nc-deck-style', next);
+      } catch {
+        /* storage non disponibile */
+      }
+      pushToast(next === 'cdj' ? 'Deck: stile CDJ Club Pro' : 'Deck: stile Vinile Classico', 'info');
+      return next;
+    });
+  }, [pushToast]);
 
   const setMode = useCallback(
     (next: ConsoleMode) => {
@@ -685,6 +767,10 @@ export function ConsoleProvider({ children }: { children: ReactNode }) {
     (beats: number) => updateAutomix((prev) => ({ ...prev, beats })),
     [updateAutomix],
   );
+  const setAutomixMixPoint = useCallback(
+    (mixPoint: number) => updateAutomix((prev) => ({ ...prev, mixPoint })),
+    [updateAutomix],
+  );
   const setAutomixAuto = useCallback(
     (auto: boolean) => {
       updateAutomix((prev) => ({ ...prev, auto }));
@@ -780,9 +866,11 @@ export function ConsoleProvider({ children }: { children: ReactNode }) {
     const bpm = sourceDeckState.bpm > 0 ? sourceDeckState.bpm : BASE_BPM;
     const baseDuration = (am.beats * 60) / Math.max(60, bpm);
     const transition = am.transition;
-    const durationSec = transition === 'cut' ? 0.22 : Math.max(0.8, Math.min(9, baseDuration));
+    const durationSec = Math.max(0.8, Math.min(12, baseDuration));
     const from = sourceSide === 'A' ? -1 : 1;
     const to = -from;
+    const sourceEq = { ...sourceDeckState.eq };
+    const targetEq = { ...decksRef.current[targetSide].eq };
 
     // Porta il crossfader sul deck sorgente e avvia il deck di arrivo.
     engine.setCrossfader(from);
@@ -790,11 +878,21 @@ export function ConsoleProvider({ children }: { children: ReactNode }) {
     setCrossfaderValue(from);
     engine.setFilter(sourceSide, sourceDeckState.filter);
     engine.setEchoStrength(sourceSide, 0);
+    engine.setFX(sourceSide, 2, 0);
     engine.setFilter(targetSide, decksRef.current[targetSide].filter);
+    engine.setEchoStrength(targetSide, 0);
+    if (transition === 'eq') {
+      engine.setEQ(sourceSide, { ...sourceEq, low: sourceEq.low * 0.25 });
+      engine.setEQ(targetSide, { ...targetEq, low: 0 });
+    }
+    if (transition === 'neural') {
+      engine.setVocalIsolation(sourceSide, true);
+      engine.setVocalIsolation(targetSide, false);
+    }
 
     const started = await engine.play(targetSide);
     updateDeck(targetSide, (deck) => ({ ...deck, isPlaying: started }));
-    pushToast(`Mix in corso: ${targetTitle}`, 'info');
+    pushToast(`Mix in corso (${MIX_TRANSITIONS.find((entry) => entry.id === transition)?.label ?? transition}): ${targetTitle}`, 'info');
 
     const startedAt = performance.now();
     let lastProgressAt = 0;
@@ -805,9 +903,14 @@ export function ConsoleProvider({ children }: { children: ReactNode }) {
       engine.pause(sourceSide);
       engine.seek(sourceSide, 0);
       engine.setEchoStrength(sourceSide, 0);
+      engine.setEchoStrength(targetSide, 0);
       engine.setFX(sourceSide, 2, 0);
       engine.setFilter(sourceSide, decksRef.current[sourceSide].filter);
       engine.setFilter(targetSide, decksRef.current[targetSide].filter);
+      engine.setVocalIsolation(sourceSide, false);
+      engine.setVocalIsolation(targetSide, false);
+      applyEngineEq(engine, sourceSide, decksRef.current[sourceSide]);
+      applyEngineEq(engine, targetSide, decksRef.current[targetSide]);
       updateDeck(sourceSide, (deck) => ({ ...deck, isPlaying: false }));
       updateDeck(targetSide, (deck) => ({ ...deck, isPlaying: engine.isDeckPlaying(targetSide) }));
       updateAutomix((prev) => ({
@@ -831,7 +934,7 @@ export function ConsoleProvider({ children }: { children: ReactNode }) {
     const step = () => {
       const elapsed = performance.now() - startedAt;
       const t = Math.min(1, elapsed / (durationSec * 1000));
-      const eased = t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
+      const eased = t * t * (3 - 2 * t);
       const value = from + (to - from) * eased;
       engine.setCrossfader(value);
       crossfaderRef.current = value;
@@ -842,6 +945,17 @@ export function ConsoleProvider({ children }: { children: ReactNode }) {
         engine.setFilter(targetSide, Math.round((1 - eased) * 65));
       } else if (transition === 'echo') {
         engine.setEchoStrength(sourceSide, Math.round(eased * 85));
+      } else if (transition === 'dissolve') {
+        engine.setEchoStrength(sourceSide, Math.round(eased * 45));
+        engine.setFilter(targetSide, Math.round((1 - eased) * 40));
+      } else if (transition === 'eq') {
+        engine.setEQ(sourceSide, { ...sourceEq, low: Math.max(0, sourceEq.low * (1 - eased)) });
+        engine.setEQ(targetSide, { ...targetEq, low: targetEq.low * eased });
+        engine.setFilter(sourceSide, Math.round(sourceDeckState.filter + eased * 18));
+      } else if (transition === 'neural') {
+        // Neural Mix: la voce del deck sorgente si dissolve mentre entra il target.
+        engine.setVocalIsolation(targetSide, eased > 0.5);
+        engine.setFilter(sourceSide, Math.round(sourceDeckState.filter + eased * 22));
       }
 
       if (elapsed - lastProgressAt >= 90 || t >= 1) {
@@ -886,9 +1000,12 @@ export function ConsoleProvider({ children }: { children: ReactNode }) {
         if (pos <= 0.6 || dur - pos <= 0.4) void mixNowRef.current();
         return;
       }
-      const remaining = engine.getDuration(activeSide) - engine.getPosition(activeSide);
+      const position = engine.getPosition(activeSide);
+      const duration = engine.getDuration(activeSide);
+      const remaining = duration - position;
       const transitionSec = (am.beats * 60) / Math.max(60, state.bpm || BASE_BPM);
-      if (remaining <= Math.max(0.35, transitionSec)) {
+      const reachedMixPoint = duration > 1 && (position / duration) * 100 >= am.mixPoint;
+      if (remaining <= Math.max(0.35, transitionSec) || reachedMixPoint) {
         void mixNowRef.current();
       }
     }, 250);
@@ -1013,6 +1130,13 @@ export function ConsoleProvider({ children }: { children: ReactNode }) {
       closeModal,
       toasts,
       pushToast,
+      djSignature,
+      setDjSignature,
+      signatureColor,
+      setSignatureColor,
+      deckStyle,
+      setDeckStyle,
+      toggleDeckStyle,
       decks,
       loadingDeck,
       loadTrack,
@@ -1064,6 +1188,7 @@ export function ConsoleProvider({ children }: { children: ReactNode }) {
       loadAutomixItem,
       setAutomixTransition,
       setAutomixBeats,
+      setAutomixMixPoint,
       setAutomixAuto,
       mixNow,
       playSampler,
@@ -1084,6 +1209,13 @@ export function ConsoleProvider({ children }: { children: ReactNode }) {
       closeModal,
       toasts,
       pushToast,
+      djSignature,
+      setDjSignature,
+      signatureColor,
+      setSignatureColor,
+      deckStyle,
+      setDeckStyle,
+      toggleDeckStyle,
       decks,
       loadingDeck,
       loadTrack,
@@ -1130,6 +1262,7 @@ export function ConsoleProvider({ children }: { children: ReactNode }) {
       loadAutomixItem,
       setAutomixTransition,
       setAutomixBeats,
+      setAutomixMixPoint,
       setAutomixAuto,
       mixNow,
       playSampler,

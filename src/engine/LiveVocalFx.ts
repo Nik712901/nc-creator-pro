@@ -19,7 +19,8 @@ export type VoicePresetId =
   | 'chipmunk'
   | 'demon'
   | 'arena'
-  | 'megaphone';
+  | 'megaphone'
+  | 'radio';
 
 export interface VoicePreset {
   id: VoicePresetId;
@@ -50,6 +51,7 @@ export const VOICE_PRESETS: VoicePreset[] = [
   { id: 'demon', label: 'Demone', emoji: '😈', semitones: -12, formant: -9, ringHz: 18, ringDepth: 0.4, bandHz: 0, drive: 0.25, delay: 0.2, reverb: 0.28 },
   { id: 'arena', label: 'Eco Arena', emoji: '🏟️', semitones: 0, formant: 0, ringHz: 0, ringDepth: 0, bandHz: 0, drive: 0, delay: 0.55, reverb: 0.6 },
   { id: 'megaphone', label: 'Megafono', emoji: '📢', semitones: 2, formant: 4, ringHz: 0, ringDepth: 0, bandHz: 1500, drive: 0.6, delay: 0.1, reverb: 0.12 },
+  { id: 'radio', label: 'Radio', emoji: '📻', semitones: 0, formant: 3, ringHz: 0, ringDepth: 0, bandHz: 1900, drive: 0.35, delay: 0.08, reverb: 0.08 },
 ];
 
 export const VOICE_PRESET_MAP: Record<VoicePresetId, VoicePreset> = VOICE_PRESETS.reduce(
@@ -229,6 +231,7 @@ export class LiveVocalFx {
   private autoTuneStrength = 0.9;
   private baseDelay = 0.25;
   private baseReverb = 0.3;
+  private monitorEnabled = true;
   private targetRate = 1;
   private currentRate = 1;
   private pitchTimer: number | null = null;
@@ -384,7 +387,7 @@ export class LiveVocalFx {
     reverbWet.gain.value = 0.2;
 
     const outGain = ctx.createGain();
-    outGain.gain.value = 1;
+    outGain.gain.value = this.monitorEnabled ? 1 : 0.0001;
 
     // Catena principale.
     source.connect(highpass);
@@ -576,6 +579,14 @@ export class LiveVocalFx {
 
   getScale(): ScaleInfo {
     return this.scale;
+  }
+
+  /** Abilita/disabilita il monitoraggio della voce sul master. */
+  setMonitor(enabled: boolean): void {
+    this.monitorEnabled = enabled;
+    if (this.outGain) {
+      this.outGain.gain.setTargetAtTime(enabled ? 1 : 0.0001, this.ctx?.currentTime ?? 0, 0.02);
+    }
   }
 
   /** Livello di ingresso microfono 0..100. */

@@ -2,6 +2,7 @@ import {
   Cable,
   Check,
   Gauge,
+  Keyboard,
   LayoutDashboard,
   ListMusic,
   Mic,
@@ -11,6 +12,7 @@ import {
 } from 'lucide-react';
 import { useConsole } from '@/ui/store/ConsoleContext';
 import { MODE_CARDS, THEME_OPTIONS, formatRecTime, type ConsoleMode } from '@/ui/types';
+import { openDetachedModule, openKaraokeWindow } from '@/utils/detachedWindows';
 
 const MODE_ICONS: Record<ConsoleMode, typeof Gauge> = {
   starter: Gauge,
@@ -33,6 +35,26 @@ export default function LogoMenu() {
     openModal,
     midi,
   } = useConsole();
+
+  const launchTastiera = () => {
+    closeMenu();
+    if (typeof window !== 'undefined' && window.innerWidth < 768) {
+      openModal('tastiera');
+      return;
+    }
+    const opened = openDetachedModule('piano');
+    if (!opened) openModal('tastiera');
+  };
+
+  const launchKaraoke = () => {
+    closeMenu();
+    if (typeof window !== 'undefined' && window.innerWidth < 768) {
+      openModal('karaoke');
+      return;
+    }
+    const opened = openKaraokeWindow();
+    if (!opened) openModal('karaoke');
+  };
 
   return (
     <div className={`logo-menu-layer ${menuOpen ? 'is-open' : ''}`} aria-hidden={!menuOpen}>
@@ -98,8 +120,17 @@ export default function LogoMenu() {
             <button
               type="button"
               className="quick-btn"
-              onClick={() => openModal('karaoke')}
-              title="Karaoke Pro: effetti voce live"
+              onClick={launchTastiera}
+              title="Studio Tastiera: workstation synth in finestra dedicata"
+            >
+              <Keyboard size={15} />
+              <span>Studio Tastiera</span>
+            </button>
+            <button
+              type="button"
+              className="quick-btn"
+              onClick={launchKaraoke}
+              title="Suite Karaoke Pro: player universale e regia cantanti"
             >
               <Mic size={15} />
               <span>Karaoke Pro</span>

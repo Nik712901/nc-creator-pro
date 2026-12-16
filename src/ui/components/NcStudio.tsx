@@ -4,9 +4,10 @@ import LogoMenu from './LogoMenu';
 import ClassicStudioView from '@/ui/views/ClassicStudioView';
 import StarterView from '@/ui/views/StarterView';
 import AutomixView from '@/ui/views/AutomixView';
+import PianoStudioView from '@/ui/views/PianoStudioView';
+import KaraokeProView from '@/ui/views/KaraokeProView';
 import SettingsModal from './modals/SettingsModal';
 import MidiModal from './modals/MidiModal';
-import KaraokeModal from './modals/KaraokeModal';
 import type { ToastMessage } from '@/ui/types';
 
 function ToastRow({ toast }: { toast: ToastMessage }) {
@@ -25,7 +26,7 @@ function ToastRow({ toast }: { toast: ToastMessage }) {
 }
 
 export default function NcStudio() {
-  const { mode, modal, toasts } = useConsole();
+  const { mode, modal, closeModal, toasts } = useConsole();
 
   return (
     <div className={`nc-app nc-mode-${mode}`}>
@@ -40,7 +41,8 @@ export default function NcStudio() {
       <LogoMenu />
       {modal === 'settings' && <SettingsModal />}
       {modal === 'midi' && <MidiModal />}
-      {modal === 'karaoke' && <KaraokeModal />}
+      {modal === 'karaoke' && <KaraokeProView embedded onBack={closeModal} />}
+      {modal === 'tastiera' && <PianoStudioView embedded onBack={closeModal} />}
 
       {toasts.length > 0 && (
         <div className="toast-stack" aria-live="polite">

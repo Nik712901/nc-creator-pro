@@ -242,11 +242,75 @@ ul {
 
 .topbar-center {
   display: flex;
-  flex-direction: column;
+  flex-direction: row;
   align-items: center;
   justify-content: center;
-  gap: 2px;
+  gap: 8px;
   min-width: 0;
+}
+
+.topbar-brand {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.topbar-brand__labels {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 3px;
+  min-width: 0;
+}
+
+.topbar-tools {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-wrap: nowrap;
+}
+
+.topbar-tool-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  height: clamp(17px, 2.4dvh, 22px);
+  padding: 0 6px;
+  border-radius: 7px;
+  border: 1px solid var(--border);
+  background: linear-gradient(180deg, var(--panel-2), var(--panel));
+  color: var(--text-soft);
+  font-family: Orbitron, Inter, sans-serif;
+  font-size: 7.5px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  white-space: nowrap;
+  box-shadow: inset 0 1px 0 var(--hairline), 0 4px 10px -8px var(--shadow);
+  transition: color 0.16s, border-color 0.16s, box-shadow 0.16s, transform 0.12s;
+}
+
+.topbar-tool-btn:hover {
+  color: var(--text);
+  border-color: var(--border-strong);
+  transform: translateY(-1px);
+}
+
+.topbar-tool-btn.is-cdj,
+.topbar-tool-btn.is-active {
+  color: #05110a;
+  border-color: transparent;
+  background: linear-gradient(180deg, var(--accent), color-mix(in srgb, var(--accent) 62%, #00ff7f));
+  box-shadow: 0 0 12px -3px var(--accent);
+}
+
+@media (max-width: 760px) {
+  .topbar-tool-btn span {
+    display: none;
+  }
+  .topbar-tool-btn {
+    padding: 0 5px;
+  }
 }
 
 .logo-btn {

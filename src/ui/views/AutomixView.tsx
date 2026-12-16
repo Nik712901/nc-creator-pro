@@ -11,10 +11,12 @@ import {
   X,
   Zap,
 } from 'lucide-react';
+import Deck from '@/ui/components/Deck';
 import DeckTime from '@/ui/components/DeckTime';
 import { useConsole } from '@/ui/store/ConsoleContext';
 import {
   AUTOMIX_BEATS_OPTIONS,
+  AUTOMIX_MIX_POINT_OPTIONS,
   MIX_TRANSITIONS,
   formatTime,
   type DeckSide,
@@ -38,6 +40,7 @@ export default function AutomixView() {
     loadAutomixItem,
     setAutomixTransition,
     setAutomixBeats,
+    setAutomixMixPoint,
     setAutomixAuto,
     mixNow,
     togglePlay,
@@ -49,130 +52,20 @@ export default function AutomixView() {
   const queuedCount = automix.queue.filter((item) => item.status === 'queued').length;
   const activeTitle = activeDeck.track?.title ?? 'Nessun brano in onda';
   const otherSide: DeckSide = activeSide === 'A' ? 'B' : 'A';
+  const nextQueued = automix.queue.find((item) => item.status === 'queued');
 
   return (
     <div className="console-view automix-view">
-      <section className="automix-queue panel">
-        <header className="automix-head">
-          <div className="automix-head__title">
-            <h2>
-              <ListMusic size={17} /> CODA BRANI
-            </h2>
-            <p>
-              {automix.queue.length === 0
-                ? 'Aggiungi i tuoi brani per creare una scaletta automatica'
-                : `${automix.queue.length} brani · ${queuedCount} in attesa`}
-            </p>
-          </div>
-          <div className="automix-head__actions">
-            <input
-              ref={inputRef}
-              type="file"
-              className="sr-only"
-              multiple
-              accept="audio/*,.mp3,.wav,.ogg,.m4a,.aac,.flac,.opus"
-              onChange={(event) => {
-                if (event.target.files?.length) void addAutomixFiles(event.target.files);
-                event.target.value = '';
-              }}
-              aria-label="Aggiungi brani alla coda"
-            />
-            <button type="button" className="primary-btn" onClick={() => inputRef.current?.click()}>
-              <FolderPlus size={15} /> Aggiungi brani
-            </button>
-            <button
-              type="button"
-              className="ghost-btn"
-              onClick={clearAutomix}
-              disabled={automix.queue.length === 0}
-            >
-              <Trash2 size={14} /> Svuota
-            </button>
-          </div>
-        </header>
+      <section className="automix-decks" aria-label="Due giradischi AutoMix">
+        <Deck side="A" variant="automix" showPitch={false} large />
 
-        <div className="automix-list">
-          {automix.queue.length === 0 ? (
-            <div className="automix-empty">
-              <span className="automix-empty__icon">
-                <Plus size={26} />
-              </span>
-              <strong>La coda è vuota</strong>
-              <p>Carica più tracce audio: AutoMix le collegherà con la transizione scelta.</p>
-              <button type="button" className="primary-btn" onClick={() => inputRef.current?.click()}>
-                <FolderPlus size={15} /> Seleziona file audio
-              </button>
-            </div>
-          ) : (
-            automix.queue.map((item, index) => (
-              <div key={item.id} className={`automix-item is-${item.status}`}>
-                <span className="automix-index">
-                  {item.status === 'on-air' ? <span className="eq-bars"><i /><i /><i /></span> : index + 1}
-                </span>
-                <div className="automix-item__info">
-                  <span className="automix-item__title" title={item.title}>
-                    {item.title}
-                  </span>
-                  <span className="automix-item__meta">
-                    {formatTime(item.duration)} · {item.bpm} BPM · <em>{STATUS_LABEL[item.status]}</em>
-                  </span>
-                </div>
-                <div className="automix-item__actions">
-                  <button
-                    type="button"
-                    onClick={() => moveAutomixItem(item.id, -1)}
-                    disabled={index === 0}
-                    title="Sposta su"
-                    aria-label="Sposta su"
-                  >
-                    <ChevronUp size={14} />
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => moveAutomixItem(item.id, 1)}
-                    disabled={index === automix.queue.length - 1}
-                    title="Sposta giù"
-                    aria-label="Sposta giù"
-                  >
-                    <ChevronDown size={14} />
-                  </button>
-                  <button
-                    type="button"
-                    className="mini-deck-btn mini-deck-btn--a"
-                    onClick={() => void loadAutomixItem(item.id, 'A')}
-                    title="Carica sul Deck A"
-                  >
-                    A
-                  </button>
-                  <button
-                    type="button"
-                    className="mini-deck-btn mini-deck-btn--b"
-                    onClick={() => void loadAutomixItem(item.id, 'B')}
-                    title="Carica sul Deck B"
-                  >
-                    B
-                  </button>
-                  <button
-                    type="button"
-                    className="danger-icon"
-                    onClick={() => removeAutomixItem(item.id)}
-                    title="Rimuovi dalla coda"
-                    aria-label="Rimuovi dalla coda"
-                  >
-                    <X size={14} />
-                  </button>
-                </div>
-              </div>
-            ))
-          )}
-        </div>
-      </section>
-
-      <aside className="automix-side">
-        <section className={`automix-now panel deck-${activeSide.toLowerCase()}`}>
+        <aside className="automix-now panel">
           <div className="automix-panel-title">
             <span>ORA IN ONDA</span>
-            <span className="automix-deck-chip" style={{ background: activeSide === 'A' ? 'var(--deck-a)' : 'var(--deck-b)' }}>
+            <span
+              className="automix-deck-chip"
+              style={{ background: activeSide === 'A' ? 'var(--deck-a)' : 'var(--deck-b)' }}
+            >
               DECK {activeSide}
             </span>
           </div>
@@ -185,9 +78,7 @@ export default function AutomixView() {
           </div>
           <div className="automix-now__next">
             <span>Prossimo</span>
-            <strong>
-              {automix.queue.find((item) => item.status === 'queued')?.title ?? '— fine coda —'}
-            </strong>
+            <strong title={nextQueued?.title}>{nextQueued?.title ?? '— fine coda —'}</strong>
           </div>
           <div className={`automix-progress ${automix.transitioning ? 'is-active' : ''}`}>
             <div className="automix-progress__fill" style={{ width: `${Math.round(automix.progress * 100)}%` }} />
@@ -205,20 +96,149 @@ export default function AutomixView() {
             <button
               type="button"
               className="ghost-btn"
-              onClick={() => void loadAutomixItem(automix.queue.find((i) => i.status === 'queued')?.id ?? '', otherSide)}
+              onClick={() => void loadAutomixItem(nextQueued?.id ?? '', otherSide)}
               disabled={queuedCount === 0}
               title={`Precarica il prossimo brano sul Deck ${otherSide}`}
             >
-              Precarica Deck {otherSide}
+              Precarica {otherSide}
             </button>
           </div>
-        </section>
+        </aside>
 
-        <section className="automix-config panel">
+        <Deck side="B" variant="automix" showPitch={false} large />
+      </section>
+
+      <section className="automix-module panel" aria-label="Modulo AutoMix">
+        <div className="automix-queue automix-queue--compact">
+          <header className="automix-head">
+            <div className="automix-head__title">
+              <h2>
+                <ListMusic size={16} /> CODA BRANI
+              </h2>
+              <p>
+                {automix.queue.length === 0
+                  ? 'Aggiungi i tuoi brani per creare una scaletta automatica'
+                  : `${automix.queue.length} brani · ${queuedCount} in attesa`}
+              </p>
+            </div>
+            <div className="automix-head__actions">
+              <input
+                ref={inputRef}
+                type="file"
+                className="sr-only"
+                multiple
+                accept="audio/*,.mp3,.wav,.ogg,.m4a,.aac,.flac,.opus"
+                onChange={(event) => {
+                  if (event.target.files?.length) void addAutomixFiles(event.target.files);
+                  event.target.value = '';
+                }}
+                aria-label="Aggiungi brani alla coda"
+              />
+              <button type="button" className="primary-btn" onClick={() => inputRef.current?.click()}>
+                <FolderPlus size={15} /> Aggiungi brani
+              </button>
+              <button
+                type="button"
+                className="ghost-btn"
+                onClick={clearAutomix}
+                disabled={automix.queue.length === 0}
+              >
+                <Trash2 size={14} /> Svuota
+              </button>
+            </div>
+          </header>
+
+          <div className="automix-list">
+            {automix.queue.length === 0 ? (
+              <div className="automix-empty automix-empty--compact">
+                <span className="automix-empty__icon">
+                  <Plus size={22} />
+                </span>
+                <strong>La coda è vuota</strong>
+                <p>Carica tracce audio: AutoMix le collegherà con la transizione scelta.</p>
+                <button type="button" className="primary-btn" onClick={() => inputRef.current?.click()}>
+                  <FolderPlus size={15} /> Seleziona file audio
+                </button>
+              </div>
+            ) : (
+              automix.queue.map((item, index) => (
+                <div key={item.id} className={`automix-item is-${item.status}`}>
+                  <span className="automix-index">
+                    {item.status === 'on-air' ? (
+                      <span className="eq-bars">
+                        <i />
+                        <i />
+                        <i />
+                      </span>
+                    ) : (
+                      index + 1
+                    )}
+                  </span>
+                  <div className="automix-item__info">
+                    <span className="automix-item__title" title={item.title}>
+                      {item.title}
+                    </span>
+                    <span className="automix-item__meta">
+                      {formatTime(item.duration)} · {item.bpm} BPM · <em>{STATUS_LABEL[item.status]}</em>
+                    </span>
+                  </div>
+                  <div className="automix-item__actions">
+                    <button
+                      type="button"
+                      onClick={() => moveAutomixItem(item.id, -1)}
+                      disabled={index === 0}
+                      title="Sposta su"
+                      aria-label="Sposta su"
+                    >
+                      <ChevronUp size={14} />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => moveAutomixItem(item.id, 1)}
+                      disabled={index === automix.queue.length - 1}
+                      title="Sposta giù"
+                      aria-label="Sposta giù"
+                    >
+                      <ChevronDown size={14} />
+                    </button>
+                    <button
+                      type="button"
+                      className="mini-deck-btn mini-deck-btn--a"
+                      onClick={() => void loadAutomixItem(item.id, 'A')}
+                      title="Carica sul Deck A"
+                    >
+                      A
+                    </button>
+                    <button
+                      type="button"
+                      className="mini-deck-btn mini-deck-btn--b"
+                      onClick={() => void loadAutomixItem(item.id, 'B')}
+                      title="Carica sul Deck B"
+                    >
+                      B
+                    </button>
+                    <button
+                      type="button"
+                      className="danger-icon"
+                      onClick={() => removeAutomixItem(item.id)}
+                      title="Rimuovi dalla coda"
+                      aria-label="Rimuovi dalla coda"
+                    >
+                      <X size={14} />
+                    </button>
+                  </div>
+                </div>
+              ))
+            )}
+          </div>
+        </div>
+
+        <div className="automix-config automix-config--module">
           <div className="automix-panel-title">
             <span>TRANSIZIONE</span>
+            <small>{MIX_TRANSITIONS.find((item) => item.id === automix.transition)?.hint}</small>
           </div>
-          <div className="automix-transitions">
+          <div className="automix-transitions automix-transitions--six">
             {MIX_TRANSITIONS.map((transition) => (
               <button
                 key={transition.id}
@@ -234,28 +254,53 @@ export default function AutomixView() {
             ))}
           </div>
 
-          <div className="automix-panel-title automix-panel-title--spaced">
-            <span>DURATA IN BATTUTE</span>
-          </div>
-          <div className="automix-beats">
-            {AUTOMIX_BEATS_OPTIONS.map((beats) => (
-              <button
-                key={beats}
-                type="button"
-                className={`beats-btn ${automix.beats === beats ? 'is-active' : ''}`}
-                onClick={() => setAutomixBeats(beats)}
-                aria-pressed={automix.beats === beats}
-              >
-                {beats}
-                <small>beat</small>
-              </button>
-            ))}
+          <div className="automix-inline-groups">
+            <div className="automix-inline-group">
+              <div className="automix-panel-title">
+                <span>DURATA (BATTUTE)</span>
+              </div>
+              <div className="automix-beats">
+                {AUTOMIX_BEATS_OPTIONS.map((beats) => (
+                  <button
+                    key={beats}
+                    type="button"
+                    className={`beats-btn ${automix.beats === beats ? 'is-active' : ''}`}
+                    onClick={() => setAutomixBeats(beats)}
+                    aria-pressed={automix.beats === beats}
+                  >
+                    {beats}
+                    <small>battute</small>
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div className="automix-inline-group">
+              <div className="automix-panel-title">
+                <span>PUNTO DI MIX</span>
+              </div>
+              <div className="automix-beats automix-beats--point">
+                {AUTOMIX_MIX_POINT_OPTIONS.map((point) => (
+                  <button
+                    key={point}
+                    type="button"
+                    className={`beats-btn ${automix.mixPoint === point ? 'is-active' : ''}`}
+                    onClick={() => setAutomixMixPoint(point)}
+                    aria-pressed={automix.mixPoint === point}
+                    title={`Avvia la transizione al ${point}% del brano`}
+                  >
+                    {point}%
+                    <small>mix</small>
+                  </button>
+                ))}
+              </div>
+            </div>
           </div>
 
           <div className="automix-auto-row">
             <div>
               <strong>AutoMix automatico</strong>
-              <small>Avanza da solo in base alla durata scelta</small>
+              <small>Avanza da solo al punto di mix scelto</small>
             </div>
             <button
               type="button"
@@ -267,19 +312,21 @@ export default function AutomixView() {
             >
               <span />
             </button>
+            <button
+              type="button"
+              className="automix-mix-btn"
+              onClick={() => void mixNow()}
+              disabled={
+                automix.transitioning ||
+                (queuedCount === 0 && !decks[otherSide].track && !activeDeck.track)
+              }
+            >
+              <Zap size={17} />
+              <span>{automix.transitioning ? 'TRANSIZIONE IN CORSO…' : 'MIX ADESSO'}</span>
+            </button>
           </div>
-
-          <button
-            type="button"
-            className="automix-mix-btn"
-            onClick={() => void mixNow()}
-            disabled={automix.transitioning || (queuedCount === 0 && !decks[otherSide].track && !activeDeck.track)}
-          >
-            <Zap size={17} />
-            <span>{automix.transitioning ? 'TRANSIZIONE IN CORSO…' : 'MIX ADESSO'}</span>
-          </button>
-        </section>
-      </aside>
+        </div>
+      </section>
     </div>
   );
 }

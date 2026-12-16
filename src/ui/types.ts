@@ -5,15 +5,37 @@ export type DeckSide = 'A' | 'B';
 
 export type ConsoleMode = 'starter' | 'classic' | 'studio' | 'automix';
 
-export type ThemeId = 'light' | 'dark' | 'club-neon' | 'studio-gold' | 'midnight-blue';
+/** Estetica commutabile dei deck: giradischi in vinile o jog CDJ club. */
+export type DeckStyle = 'vinyl' | 'cdj';
+
+/** Finiture metalliche di lusso per la firma DJ/Producer sui deck. */
+export type SignatureColorId = 'gold24k' | 'platinum' | 'rosegold' | 'diamond' | 'fluo';
+
+export interface SignatureColorOption {
+  id: SignatureColorId;
+  label: string;
+  swatch: [string, string];
+}
+
+export const DEFAULT_SIGNATURE_NAME = 'NC CREATOR PRO';
+
+export const SIGNATURE_COLORS: SignatureColorOption[] = [
+  { id: 'gold24k', label: 'Oro Brillante 24K', swatch: ['#fff6b8', '#d4a017'] },
+  { id: 'platinum', label: 'Argento Platino', swatch: ['#ffffff', '#8b97a8'] },
+  { id: 'rosegold', label: 'Oro Rosa', swatch: ['#ffd9cf', '#c47a6a'] },
+  { id: 'diamond', label: 'Bianco Diamante', swatch: ['#ffffff', '#b9e3ff'] },
+  { id: 'fluo', label: 'Verde/Giallo Fluo', swatch: ['#f2ff00', '#00ff7f'] },
+];
+
+export type ThemeId = 'light' | 'dark' | 'club-neon' | 'studio-gold' | 'midnight-blue' | 'acid-rave';
 
 export type CenterTab = 'mixer' | 'waveform' | 'sampler';
 
-export type DeckToolTab = 'turntable' | 'cues' | 'xy' | 'eq' | 'stems';
+export type DeckToolTab = 'turntable' | 'cues' | 'xy' | 'eq' | 'stems' | 'vocal';
 
 export type CrossfaderFxId = 'off' | 'filter' | 'echo' | 'riser' | 'brake';
 
-export type ModalId = 'settings' | 'midi' | 'karaoke' | null;
+export type ModalId = 'settings' | 'midi' | 'karaoke' | 'tastiera' | null;
 
 export type StemId = 'drums' | 'harmonic' | 'vocals';
 
@@ -28,9 +50,9 @@ export type XyEffectId =
   | 'modulate'
   | 'warp';
 
-export type MixTransition = 'cut' | 'fade' | 'filter' | 'echo';
+export type MixTransition = 'smooth' | 'filter' | 'eq' | 'echo' | 'dissolve' | 'neural';
 
-export type StarterFxTab = 'xy' | 'pads' | 'sampler';
+export type StarterFxTab = 'xy' | 'pads' | 'sampler' | 'vocal';
 
 export interface ConsoleTrack {
   title: string;
@@ -77,6 +99,8 @@ export interface AutomixState {
   queue: AutomixItem[];
   transition: MixTransition;
   beats: number;
+  /** Punto di mix: percentuale del brano in cui avviare la transizione. */
+  mixPoint: number;
   auto: boolean;
   activeDeck: DeckSide;
   transitioning: boolean;
@@ -161,6 +185,24 @@ export interface ClubPadDef {
   color: string;
 }
 
+export const VOCAL_CLUB_PADS: SamplerPadDef[] = [
+  { id: 'voxChop', label: 'VOX CHOP', color: '#d9ff00' },
+  { id: 'voxHey', label: 'HEY!', color: '#00ff66' },
+  { id: 'voxYeah', label: 'YEAH!', color: '#ff2bd6' },
+  { id: 'voxOh', label: 'OH!', color: '#38bdf8' },
+  { id: 'siren', label: 'SIREN', color: '#fb7185' },
+  { id: 'riser', label: 'RISER', color: '#22d3ee' },
+  { id: 'drop', label: 'DROP', color: '#a78bfa' },
+  { id: 'laser', label: 'LASER', color: '#f59e0b' },
+];
+
+/** Banco coriste trance: sintesi formantica stereo, chorus e riverbero celestiale. */
+export const CHOIR_PADS: SamplerPadDef[] = [
+  { id: 'choirAngelic', label: 'ANGELIC CHOIR', color: '#f2ff00' },
+  { id: 'tranceDiva', label: 'TRANCE DIVA', color: '#ff5ad1' },
+  { id: 'etherealPad', label: 'ETHEREAL PAD', color: '#67e8f9' },
+];
+
 export const CLUB_FX_PADS: ClubPadDef[] = [
   { id: 'trance-riser', label: 'RISER', color: '#22d3ee' },
   { id: 'house-pump', label: 'PUMP', color: '#f59e0b' },
@@ -231,6 +273,7 @@ export const THEME_OPTIONS: Array<{
   { id: 'club-neon', label: 'Club Neon', swatch: ['#0a0418', '#ff2bd6'] },
   { id: 'studio-gold', label: 'Studio Gold', swatch: ['#1a120b', '#e0b45a'] },
   { id: 'midnight-blue', label: 'Midnight Blue', swatch: ['#081a33', '#5eb3ff'] },
+  { id: 'acid-rave', label: 'Acid Rave Fluo', swatch: ['#060a05', '#f2ff00'] },
 ];
 
 export const CROSSFADER_FX_OPTIONS: Array<{ id: CrossfaderFxId; label: string }> = [
@@ -242,10 +285,14 @@ export const CROSSFADER_FX_OPTIONS: Array<{ id: CrossfaderFxId; label: string }>
 ];
 
 export const MIX_TRANSITIONS: Array<{ id: MixTransition; label: string; hint: string }> = [
-  { id: 'cut', label: 'CUT', hint: 'Taglio immediato' },
-  { id: 'fade', label: 'FADE', hint: 'Dissolvenza lineare' },
-  { id: 'filter', label: 'FILTER', hint: 'Filtro passa-basso' },
-  { id: 'echo', label: 'ECHO', hint: 'Coda con eco' },
+  { id: 'smooth', label: 'Sfumatura', hint: 'Dissolvenza morbida' },
+  { id: 'filter', label: 'Filter', hint: 'Filtro passa-basso' },
+  { id: 'eq', label: 'EQ', hint: 'Scambio bande EQ' },
+  { id: 'echo', label: 'Echo', hint: 'Coda con eco' },
+  { id: 'dissolve', label: 'Dissolve', hint: 'Dissolvenza con coda' },
+  { id: 'neural', label: 'Neural Mix', hint: 'Isolamento voce/stems' },
 ];
 
-export const AUTOMIX_BEATS_OPTIONS = [4, 8, 16, 32];
+export const AUTOMIX_BEATS_OPTIONS = [2, 4, 8, 16];
+
+export const AUTOMIX_MIX_POINT_OPTIONS = [50, 65, 80, 90];

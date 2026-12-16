@@ -1,3 +1,4 @@
+import { useEffect, useRef } from 'react';
 import {
   ChevronLeft,
   ChevronRight,
@@ -10,6 +11,7 @@ import {
   Undo2,
 } from 'lucide-react';
 import Turntable from './Turntable';
+import CdjJog from './CdjJog';
 import DeckTime from './DeckTime';
 import DeckToolPanel from './deckPanels/DeckToolPanel';
 import VerticalFader from './controls/VerticalFader';
@@ -40,18 +42,46 @@ export default function Deck({ side, variant, showPitch = true, large = false }:
     scratchMove,
     endScratch,
     toggleMonitor,
+    deckStyle,
   } = useConsole();
 
   const deck = decks[side];
   const hasTrack = Boolean(deck.track);
   const title = deck.track?.title ?? '';
   const accent = side === 'A' ? 'var(--deck-a)' : 'var(--deck-b)';
+  const deckRef = useRef<HTMLElement>(null);
+
+  // Reattività audio -> CSS custom properties sul deck (senza re-render React).
+  useEffect(() => {
+    let raf = 0;
+    let level = 0;
+    let last = performance.now();
+    const tick = (now: number) => {
+      const dt = Math.min(0.1, (now - last) / 1000);
+      last = now;
+      const active = engine.isContextRunning() && engine.isDeckPlaying(side);
+      const data = active ? engine.getDeckReactivity(side) : { level: 0, bass: 0, beat: 0 };
+      level = data.level > level ? data.level : Math.max(data.level, level - dt * 2.4);
+      const el = deckRef.current;
+      if (el) {
+        el.style.setProperty('--deck-level', level.toFixed(3));
+        el.style.setProperty('--deck-bass', data.bass.toFixed(3));
+        el.style.setProperty('--deck-beat', data.beat.toFixed(3));
+      }
+      raf = requestAnimationFrame(tick);
+    };
+    raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
+  }, [engine, side]);
 
   return (
     <section
-      className={`deck deck-${side.toLowerCase()} deck--${variant} ${large ? 'deck--large' : ''} ${
-        hasTrack ? 'has-track' : 'is-empty'
-      } ${showPitch && side === 'A' ? 'deck--pitch-left' : ''}`}
+      ref={deckRef}
+      className={`deck deck-${side.toLowerCase()} deck--${variant} deck--style-${deckStyle} ${
+        large ? 'deck--large' : ''
+      } ${hasTrack ? 'has-track' : 'is-empty'} ${deck.isPlaying ? 'is-playing' : ''} ${
+        showPitch && side === 'A' ? 'deck--pitch-left' : ''
+      }`}
       aria-label={`Deck ${side}`}
     >
       <header className="deck-head">
@@ -81,19 +111,35 @@ export default function Deck({ side, variant, showPitch = true, large = false }:
         <div className="platter-area">
           {deck.tool === 'turntable' ? (
             <>
-              <Turntable
-                side={side}
-                title={title}
-                hasTrack={hasTrack}
-                bpm={deck.bpm}
-                isPlaying={deck.isPlaying}
-                rate={1 + deck.pitch / 100}
-                loopActive={deck.loopActive}
-                onTogglePlay={() => void togglePlay(side)}
-                onScratchStart={() => beginScratch(side)}
-                onScratchMove={(deltaSeconds, direction) => scratchMove(side, deltaSeconds, direction)}
-                onScratchEnd={() => endScratch(side)}
-              />
+              {deckStyle === 'cdj' ? (
+                <CdjJog
+                  side={side}
+                  title={title}
+                  hasTrack={hasTrack}
+                  bpm={deck.bpm}
+                  isPlaying={deck.isPlaying}
+                  rate={1 + deck.pitch / 100}
+                  loopActive={deck.loopActive}
+                  onTogglePlay={() => void togglePlay(side)}
+                  onScratchStart={() => beginScratch(side)}
+                  onScratchMove={(deltaSeconds, direction) => scratchMove(side, deltaSeconds, direction)}
+                  onScratchEnd={() => endScratch(side)}
+                />
+              ) : (
+                <Turntable
+                  side={side}
+                  title={title}
+                  hasTrack={hasTrack}
+                  bpm={deck.bpm}
+                  isPlaying={deck.isPlaying}
+                  rate={1 + deck.pitch / 100}
+                  loopActive={deck.loopActive}
+                  onTogglePlay={() => void togglePlay(side)}
+                  onScratchStart={() => beginScratch(side)}
+                  onScratchMove={(deltaSeconds, direction) => scratchMove(side, deltaSeconds, direction)}
+                  onScratchEnd={() => endScratch(side)}
+                />
+              )}
               <button
                 type="button"
                 className="deck-functions-btn"

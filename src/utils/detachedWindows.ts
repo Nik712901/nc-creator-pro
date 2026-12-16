@@ -1,11 +1,11 @@
 export type DetachedModuleId = 'piano' | 'vocals' | 'fx' | 'video' | 'library';
 
 const MODULE_TITLES: Record<DetachedModuleId, string> = {
-  piano: 'Pianoforte / Synth — DJ.NC.AY',
-  vocals: 'Vocali 1-Touch — DJ.NC.AY',
-  fx: 'Effetti & Stems — DJ.NC.AY',
-  video: 'Video / Karaoke — DJ.NC.AY',
-  library: 'Libreria Brani — DJ.NC.AY',
+  piano: 'Studio Tastiera — NC CREATOR PRO',
+  vocals: 'Vocali 1-Touch — NC CREATOR PRO',
+  fx: 'Effetti & Stems — NC CREATOR PRO',
+  video: 'Suite Karaoke Pro — NC CREATOR PRO',
+  library: 'Libreria Brani — NC CREATOR PRO',
 };
 
 export function detachedModuleTitle(id: DetachedModuleId): string {

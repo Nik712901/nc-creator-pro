@@ -11,9 +11,11 @@ import type {
   ConsoleMode,
   CrossfaderFxId,
   DeckSide,
+  DeckStyle,
   DeckToolTab,
   MixTransition,
   ModalId,
+  SignatureColorId,
   StarterFxTab,
   StemId,
   StemState,
@@ -38,6 +40,15 @@ export interface ConsoleContextValue {
   closeModal: () => void;
   toasts: ToastMessage[];
   pushToast: (text: string, tone?: ToastMessage['tone']) => void;
+
+  // Firma DJ/Producer & estetica deck
+  djSignature: string;
+  setDjSignature: (name: string) => void;
+  signatureColor: SignatureColorId;
+  setSignatureColor: (color: SignatureColorId) => void;
+  deckStyle: DeckStyle;
+  setDeckStyle: (style: DeckStyle) => void;
+  toggleDeckStyle: () => void;
 
   // Deck
   decks: Record<DeckSide, ConsoleDeckState>;
@@ -97,6 +108,7 @@ export interface ConsoleContextValue {
   loadAutomixItem: (id: string, side: DeckSide) => Promise<void>;
   setAutomixTransition: (transition: MixTransition) => void;
   setAutomixBeats: (beats: number) => void;
+  setAutomixMixPoint: (mixPoint: number) => void;
   setAutomixAuto: (auto: boolean) => void;
   mixNow: () => Promise<void>;
 
