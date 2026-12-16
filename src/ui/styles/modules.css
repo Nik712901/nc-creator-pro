@@ -280,8 +280,12 @@
 .sampler-banks {
   flex: none;
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 4px;
+}
+
+.sampler-bank-btn__short {
+  display: none;
 }
 
 .sampler-bank-btn {
@@ -653,7 +657,17 @@
 }
 
 .module-view--embedded {
-  z-index: 90;
+  z-index: 200;
+  background-color: var(--bg);
+  isolation: isolate;
+}
+
+/* Con un modulo aperto (Karaoke / Tastiera) i deck e la topbar sottostanti
+   vengono nascosti completamente: nessun fader o controllo traspare. */
+.nc-app--module-open .nc-main,
+.nc-app--module-open .topbar {
+  visibility: hidden;
+  pointer-events: none;
 }
 
 .module-topbar {
@@ -778,6 +792,74 @@
 
 .module-chip--primary:hover:not(:disabled) {
   color: var(--accent-contrast);
+}
+
+.module-chip--close {
+  color: var(--text-soft);
+  border-color: var(--border-strong);
+  background: var(--input-bg);
+}
+
+.module-chip--close:hover:not(:disabled) {
+  color: #fff;
+  border-color: var(--danger);
+  background: color-mix(in srgb, var(--danger) 18%, transparent);
+}
+
+.module-chip--tray.is-active {
+  color: var(--accent-contrast);
+  background: linear-gradient(180deg, color-mix(in srgb, var(--accent) 86%, white), var(--accent));
+  border-color: var(--accent);
+}
+
+/* ---------- Studio Tastiera: tenda controlli / tastiera libera ---------- */
+
+.piano-view .piano-layout {
+  transition:
+    grid-template-columns 0.34s cubic-bezier(0.22, 0.8, 0.24, 1),
+    grid-template-rows 0.34s cubic-bezier(0.22, 0.8, 0.24, 1),
+    gap 0.3s ease;
+}
+
+.piano-view .piano-panel,
+.piano-view .piano-bottom {
+  transition:
+    opacity 0.24s ease,
+    padding 0.3s ease,
+    border-width 0.3s ease;
+}
+
+.piano-view.is-tray-closed .piano-layout {
+  grid-template-columns: 0 minmax(0, 1fr) 0;
+  grid-template-rows: minmax(0, 1fr) 0;
+  gap: 0;
+}
+
+.piano-view.is-tray-closed .piano-panel--left,
+.piano-view.is-tray-closed .piano-panel--right,
+.piano-view.is-tray-closed .piano-bottom {
+  opacity: 0;
+  padding: 0;
+  gap: 0;
+  border-width: 0;
+  overflow: hidden;
+  pointer-events: none;
+  min-height: 0;
+  max-height: 0;
+}
+
+.piano-view.is-tray-closed .piano-panel--center {
+  grid-column: 2;
+  grid-row: 1 / -1;
+}
+
+.piano-view.is-tray-closed .piano-wheels {
+  display: none;
+}
+
+.piano-view.is-tray-closed .piano-keyboard {
+  height: clamp(230px, 38dvh, 360px);
+  min-height: 230px;
 }
 
 /* ---------- Studio Tastiera ---------- */
@@ -2073,6 +2155,137 @@
   }
   .kpro-bottom {
     grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* Smartphone (landscape basso o portrait stretto) e tablet in orizzontale
+   compatto: moduli scrollabili con topbar sticky e controlli mai tagliati. */
+@media (max-width: 767px), (max-height: 539px) {
+  .module-view,
+  .module-view--embedded {
+    overflow-y: auto;
+    overflow-x: hidden;
+    -webkit-overflow-scrolling: touch;
+    overscroll-behavior: contain;
+    touch-action: pan-y;
+  }
+  .module-topbar {
+    position: sticky;
+    top: 0;
+    z-index: 20;
+    flex-wrap: wrap;
+    padding: 5px 7px;
+    gap: 5px;
+  }
+  .module-topbar__right {
+    flex-wrap: wrap;
+    gap: 4px;
+    justify-content: flex-end;
+  }
+  .module-chip {
+    height: 28px;
+    padding: 0 7px;
+    font-size: 8.5px;
+    gap: 3px;
+  }
+  .module-chip--hide-phone {
+    display: none;
+  }
+  .module-title__badge {
+    width: 26px;
+    height: 26px;
+  }
+  .module-title h1 {
+    font-size: 10.5px;
+  }
+  .module-topbar__left {
+    flex: 1 1 auto;
+  }
+  .piano-view,
+  .kpro-view {
+    overflow-y: auto;
+    overflow-x: hidden;
+    height: 100%;
+    -webkit-overflow-scrolling: touch;
+  }
+  .piano-layout {
+    flex: none;
+    min-height: 0;
+    overflow: visible;
+    padding: 6px;
+    gap: 6px;
+  }
+  .piano-panel {
+    flex: none;
+    min-height: 0;
+    max-height: none;
+    padding: 7px;
+    gap: 6px;
+  }
+  .piano-panel--center {
+    min-height: 250px;
+    order: 1;
+  }
+  .piano-panel--left {
+    order: 2;
+  }
+  .piano-panel--right {
+    order: 3;
+    overflow: visible;
+  }
+  .piano-bottom {
+    flex: none;
+    order: 4;
+  }
+  .piano-keyboard {
+    height: clamp(170px, 44vh, 230px);
+    min-height: 170px;
+  }
+  .piano-bank-list {
+    max-height: 160px;
+  }
+  .piano-view.is-tray-closed .piano-layout {
+    display: flex;
+    flex-direction: column;
+  }
+  .piano-view.is-tray-closed .piano-panel--left,
+  .piano-view.is-tray-closed .piano-panel--right,
+  .piano-view.is-tray-closed .piano-bottom {
+    display: none;
+  }
+  .piano-view.is-tray-closed .piano-panel--center {
+    flex: 1 1 auto;
+    min-height: 60vh;
+  }
+  .kpro-body {
+    flex: none;
+    min-height: 0;
+    overflow: visible;
+    padding: 6px;
+    gap: 6px;
+  }
+  .kpro-main {
+    flex: none;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto auto;
+    gap: 6px;
+  }
+  .kpro-stage {
+    min-height: clamp(200px, 58vh, 340px);
+  }
+  .kpro-side {
+    max-height: none;
+    overflow: visible;
+    flex-direction: column;
+  }
+  .kpro-card--queue {
+    max-height: 240px;
+  }
+  .kpro-bottom {
+    margin-bottom: 14px;
+  }
+  .kpro-pads {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
   }
 }
 

@@ -53,6 +53,7 @@ export interface ConsoleContextValue {
   // Deck
   decks: Record<DeckSide, ConsoleDeckState>;
   loadingDeck: DeckSide | null;
+  loadingDecks: Record<DeckSide, boolean>;
   loadTrack: (side: DeckSide, file: File) => Promise<void>;
   togglePlay: (side: DeckSide) => Promise<void>;
   setCue: (side: DeckSide) => void;

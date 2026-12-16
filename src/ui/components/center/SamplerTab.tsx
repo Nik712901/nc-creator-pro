@@ -5,10 +5,10 @@ import { CHOIR_PADS, SAMPLER_PADS, VOCAL_CLUB_PADS, type SamplerPadDef } from '@
 
 type SamplerBank = 'classic' | 'vocal' | 'choir';
 
-const BANKS: Array<{ id: SamplerBank; label: string; pads: SamplerPadDef[] }> = [
-  { id: 'classic', label: 'Club Classic', pads: SAMPLER_PADS },
-  { id: 'vocal', label: 'Vocalist & Club FX', pads: VOCAL_CLUB_PADS },
-  { id: 'choir', label: 'Coriste Trance', pads: CHOIR_PADS },
+const BANKS: Array<{ id: SamplerBank; label: string; shortLabel: string; pads: SamplerPadDef[] }> = [
+  { id: 'classic', label: 'Club Classic', shortLabel: 'Classic', pads: SAMPLER_PADS },
+  { id: 'vocal', label: 'Vocalist & Club FX', shortLabel: 'Vocal FX', pads: VOCAL_CLUB_PADS },
+  { id: 'choir', label: 'Coriste Trance', shortLabel: 'Coriste', pads: CHOIR_PADS },
 ];
 
 export default function SamplerTab() {
@@ -52,27 +52,40 @@ export default function SamplerTab() {
             className={`sampler-bank-btn ${bank === entry.id ? 'is-active' : ''}`}
             onClick={() => setBank(entry.id)}
           >
-            {entry.label}
+            <span className="sampler-bank-btn__long">{entry.label}</span>
+            <span className="sampler-bank-btn__short">{entry.shortLabel}</span>
           </button>
         ))}
       </div>
 
-      <div className="sampler-grid">
-        {activeBank.pads.map((pad, index) => (
-          <button
-            key={pad.id}
-            type="button"
-            className={`sampler-pad ${hitId === pad.id ? 'is-hit' : ''}`}
-            style={{ ['--pad-color' as string]: pad.color }}
-            onClick={() => trigger(pad)}
-            aria-label={`Pad sampler ${pad.label}`}
-            title={pad.label}
-          >
-            <span className="sampler-pad__num">{index + 1}</span>
-            <span className="sampler-pad__label">{pad.label}</span>
-            <span className="sampler-pad__dot" />
-          </button>
-        ))}
+      <div className={`sampler-grid ${bank === 'choir' ? 'sampler-grid--choir' : ''}`}>
+        {activeBank.pads.map((pad, index) => {
+          const scrolling = bank === 'choir';
+          return (
+            <button
+              key={pad.id}
+              type="button"
+              className={`sampler-pad ${bank === 'choir' ? 'sampler-pad--choir' : ''} ${
+                hitId === pad.id ? 'is-hit' : ''
+              }`}
+              style={{ ['--pad-color' as string]: pad.color }}
+              onClick={() => trigger(pad)}
+              aria-label={`Pad sampler ${pad.label}`}
+              title={pad.label}
+            >
+              <span className="sampler-pad__num">{index + 1}</span>
+              <span className={`sampler-pad__marquee ${scrolling ? 'is-scrolling' : ''}`}>
+                <span className="sampler-pad__label">{pad.label}</span>
+                {scrolling && (
+                  <span className="sampler-pad__label sampler-pad__label--dup" aria-hidden="true">
+                    {pad.label}
+                  </span>
+                )}
+              </span>
+              <span className="sampler-pad__dot" />
+            </button>
+          );
+        })}
       </div>
       <div className="sampler-foot">
         <span className="sampler-foot__led" /> {activeBank.label} · campioni sintetizzati Web Audio

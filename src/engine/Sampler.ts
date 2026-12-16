@@ -29,7 +29,12 @@ export type SamplerId =
   | 'voxDown'
   | 'choirAngelic'
   | 'tranceDiva'
-  | 'etherealPad';
+  | 'etherealPad'
+  | 'choirSoprano'
+  | 'choirEuphoria'
+  | 'choirGospel'
+  | 'choirCelestial'
+  | 'choirAnthem';
 
 const NOISE_SECONDS = 1;
 
@@ -494,6 +499,51 @@ export class SamplerEngine {
           vibrato: 9,
           celestial: true,
           attack: 0.85,
+        });
+        break;
+      case 'choirSoprano':
+        // Soprano Skyline: coro di soprani aperto e luminoso.
+        this.choir(now, [72, 76, 79, 84], [780, 1320, 3020], 2.4, 0.3, {
+          chorus: 0.9,
+          vibrato: 17,
+          celestial: true,
+          attack: 0.3,
+        });
+        break;
+      case 'choirEuphoria':
+        // Euphoria Anthem: coriste trance in crescendo su accordo maggiore.
+        this.choir(now, [64, 69, 73, 76, 81], [740, 1240, 2900], 2.2, 0.36, {
+          chorus: 0.8,
+          vibrato: 20,
+          celestial: true,
+          attack: 0.16,
+        });
+        break;
+      case 'choirGospel':
+        // Gospel Revival: coro pieno stile house/gospel con vocalità calda.
+        this.choir(now, [60, 64, 67, 72], [560, 980, 2520], 1.8, 0.36, {
+          chorus: 0.7,
+          vibrato: 14,
+          celestial: false,
+          attack: 0.1,
+        });
+        break;
+      case 'choirCelestial':
+        // Celestial Hallelujah: grande coro celestiale con coda lunga.
+        this.choir(now, [57, 62, 69, 74, 78, 81], [820, 1300, 3000], 3.2, 0.28, {
+          chorus: 1,
+          vibrato: 11,
+          celestial: true,
+          attack: 0.6,
+        });
+        break;
+      case 'choirAnthem':
+        // Trance Cathedral: coriste in accordo sospeso minore, ampio respiro.
+        this.choir(now, [62, 69, 73, 77, 81], [700, 1160, 2780], 3, 0.34, {
+          chorus: 0.92,
+          vibrato: 18,
+          celestial: true,
+          attack: 0.35,
         });
         break;
       default:

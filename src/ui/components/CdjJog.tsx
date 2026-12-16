@@ -224,6 +224,7 @@ export default function CdjJog({
                 0:00
               </span>
             </div>
+            <DeckSignature className="cdj-signature" />
           </div>
         </div>
 
@@ -241,8 +242,6 @@ export default function CdjJog({
 
         {loopActive && <div className="tt-loop-badge cdj-loop-badge">LOOP</div>}
       </div>
-
-      <DeckSignature className="cdj-signature" />
 
       {!hasTrack && (
         <div className="cdj-idle" aria-hidden>
