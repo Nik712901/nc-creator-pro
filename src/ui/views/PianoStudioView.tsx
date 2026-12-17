@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
-import { ArrowLeft, Mic, MicOff, Play, Square, X } from 'lucide-react';
+import { ArrowLeft, Maximize, Mic, MicOff, Minimize, Play, Square, X } from 'lucide-react';
 import { SYNTH_PRESETS, PianoEngine, type PianoFxName } from '@/ui/audio/pianoEngine';
-import { closeDetachedModuleWindow } from '@/utils/detachedWindows';
+import { closeDetachedModuleWindow, isDetachedModuleWindow } from '@/utils/detachedWindows';
+import { toggleAppFullscreen } from '@/utils/fullscreen';
 
 const NOTE_NAMES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
 const WHITE_PCS = new Set([0, 2, 4, 5, 7, 9, 11]);
@@ -160,6 +161,7 @@ export default function PianoStudioView({ embedded = false, onBack }: PianoStudi
   const [micError, setMicError] = useState<string | null>(null);
   const [jogAngle, setJogAngle] = useState(0);
   const [jogLoop, setJogLoop] = useState(false);
+  const [isFullscreen, setIsFullscreen] = useState(false);
 
   const heldRef = useRef<Set<number>>(new Set());
   const arpIndexRef = useRef(0);
@@ -175,6 +177,12 @@ export default function PianoStudioView({ embedded = false, onBack }: PianoStudi
   const rangeEnd = baseMidi + 24;
 
   useEffect(() => () => engine.dispose(), [engine]);
+
+  useEffect(() => {
+    const onFs = () => setIsFullscreen(Boolean(document.fullscreenElement));
+    document.addEventListener('fullscreenchange', onFs);
+    return () => document.removeEventListener('fullscreenchange', onFs);
+  }, []);
 
   useEffect(() => {
     engine.setFx('reverb', fx.reverb);
@@ -463,12 +471,17 @@ export default function PianoStudioView({ embedded = false, onBack }: PianoStudi
     else setMod(Math.round(ratio * 100) / 100);
   };
 
+  const toggleFullscreen = useCallback(async () => {
+    const next = await toggleAppFullscreen();
+    setIsFullscreen(next);
+  }, []);
+
   const goBack = useCallback(() => {
     if (onBack) {
       onBack();
       return;
     }
-    if (typeof window !== 'undefined' && window.opener != null) {
+    if (typeof window !== 'undefined' && isDetachedModuleWindow()) {
       closeDetachedModuleWindow();
       return;
     }
@@ -549,6 +562,15 @@ export default function PianoStudioView({ embedded = false, onBack }: PianoStudi
     <div className={`module-view piano-view pno-workstation ${embedded ? 'module-view--embedded' : ''}`}>
       {/* Azioni overlay: tornano sempre alla Consolle DJ resettando lo stato React */}
       <div className="pno-actions">
+        <button
+          type="button"
+          className="pno-action-btn pno-action-btn--full"
+          onClick={() => void toggleFullscreen()}
+          title={isFullscreen ? 'Riduci finestra' : 'Schermo intero'}
+        >
+          {isFullscreen ? <Minimize size={11} /> : <Maximize size={11} />}
+          {isFullscreen ? 'RIDUCI' : 'SCHERMO INTERO'}
+        </button>
         <button type="button" className="pno-action-btn pno-action-btn--back" onClick={goBack}>
           <ArrowLeft size={11} /> Torna alla Consolle DJ
         </button>

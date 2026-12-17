@@ -23,6 +23,7 @@ interface NcDesktopBridge {
     bottom: number;
   }) => Promise<{ x: number; y: number; width: number; height: number } | null>;
   toggleFullscreen?: () => Promise<boolean>;
+  focusMain?: () => Promise<boolean>;
   minimize?: () => Promise<void>;
   closeWindow?: () => Promise<void>;
   isElectron?: boolean;
@@ -30,4 +31,5 @@ interface NcDesktopBridge {
 
 interface Window {
   ncDesktop?: NcDesktopBridge;
+  electronAPI?: NcDesktopBridge;
 }

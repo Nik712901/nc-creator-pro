@@ -15,6 +15,7 @@ const MODULE_TITLES = {
 };
 
 let mainWindow = null;
+let pianoWindow = null;
 let karaokeWindow = null;
 const moduleWindows = new Map();
 let tilingScheduled = false;
@@ -188,6 +189,69 @@ function createWindow() {
   return win;
 }
 
+function focusMainWindow() {
+  if (!mainWindow || mainWindow.isDestroyed()) return false;
+  if (mainWindow.isMinimized()) mainWindow.restore();
+  if (!mainWindow.isVisible()) mainWindow.show();
+  mainWindow.focus();
+  return true;
+}
+
+/**
+ * Studio Tastiera: finestra desktop ampia 1280x800, indipendente dal tiling
+ * dei pannelli stretti, ridimensionabile e massimizzabile.
+ */
+function createPianoWindow() {
+  if (pianoWindow && !pianoWindow.isDestroyed()) {
+    pianoWindow.focus();
+    return pianoWindow;
+  }
+
+  const workArea = screen.getPrimaryDisplay().workArea;
+  const width = Math.min(1280, workArea.width);
+  const height = Math.min(800, workArea.height);
+  const win = new BrowserWindow({
+    width,
+    height,
+    x: workArea.x + Math.round((workArea.width - width) / 2),
+    y: workArea.y + Math.round((workArea.height - height) / 2),
+    minWidth: 960,
+    minHeight: 600,
+    show: false,
+    backgroundColor: '#0a0f1d',
+    resizable: true,
+    maximizable: true,
+    fullscreenable: true,
+    frame: true,
+    autoHideMenuBar: true,
+    title: MODULE_TITLES.piano || 'Studio Tastiera',
+    icon: path.join(__dirname, '..', 'build', 'icons', 'icon.png'),
+    webPreferences: {
+      contextIsolation: true,
+      nodeIntegration: false,
+      sandbox: true,
+      spellcheck: false,
+      devTools: !app.isPackaged,
+      backgroundThrottling: false,
+      preload: path.join(__dirname, 'preload.cjs'),
+    },
+  });
+
+  hardenWebContents(win.webContents);
+  if (app.isPackaged) win.setMenuBarVisibility(false);
+  win.once('ready-to-show', () => {
+    if (!win.isDestroyed()) win.show();
+  });
+  win.on('closed', () => {
+    if (pianoWindow === win) pianoWindow = null;
+    focusMainWindow();
+  });
+
+  loadWindow(win, 'piano');
+  pianoWindow = win;
+  return win;
+}
+
 function createModuleWindow(moduleId, parent) {
   if (!MODULES.has(moduleId)) return null;
   const existing = moduleWindows.get(moduleId);
@@ -254,8 +318,8 @@ function createKaraokeWindow() {
   }
 
   const workArea = screen.getPrimaryDisplay().workArea;
-  const width = Math.min(1440, Math.max(960, Math.round(workArea.width * 0.82)));
-  const height = Math.min(900, Math.max(640, Math.round(workArea.height * 0.82)));
+  const width = Math.min(1280, workArea.width);
+  const height = Math.min(800, workArea.height);
   const win = new BrowserWindow({
     width,
     height,
@@ -290,6 +354,7 @@ function createKaraokeWindow() {
   });
   win.on('closed', () => {
     if (karaokeWindow === win) karaokeWindow = null;
+    focusMainWindow();
   });
 
   loadWindow(win, 'video');
@@ -323,7 +388,8 @@ ipcMain.handle('nc:trusted-time', async () => {
 
 ipcMain.handle('nc:open-module', (event, moduleId) => {
   const parent = BrowserWindow.fromWebContents(event.sender);
-  if (moduleId === 'video') return Boolean(createKaraokeWindow());
+  if (moduleId === 'video' || moduleId === 'karaoke') return Boolean(createKaraokeWindow());
+  if (moduleId === 'piano' || moduleId === 'tastiera') return Boolean(createPianoWindow());
   return Boolean(createModuleWindow(moduleId, parent));
 });
 
@@ -395,6 +461,8 @@ ipcMain.handle('nc:window-toggle-fullscreen', (event) => {
   return next;
 });
 
+ipcMain.handle('nc:window-focus-main', () => focusMainWindow());
+
 ipcMain.handle('nc:window-minimize', (event) => {
   const win = BrowserWindow.fromWebContents(event.sender);
   if (win && !win.isDestroyed()) win.minimize();
@@ -403,7 +471,9 @@ ipcMain.handle('nc:window-minimize', (event) => {
 
 ipcMain.handle('nc:window-close', (event) => {
   const win = BrowserWindow.fromWebContents(event.sender);
+  const isSecondary = win && win !== mainWindow;
   if (win && !win.isDestroyed()) win.close();
+  if (isSecondary) focusMainWindow();
   return true;
 });
 

@@ -27,7 +27,7 @@ import {
   type MidiSong,
   type ParsedLyrics,
 } from '@/ui/audio/karaokeFormats';
-import { closeDetachedModuleWindow } from '@/utils/detachedWindows';
+import { closeDetachedModuleWindow, isDetachedModuleWindow } from '@/utils/detachedWindows';
 import { toggleAppFullscreen } from '@/utils/fullscreen';
 
 type SongKind = 'video' | 'audio' | 'midi' | 'lyrics' | 'cdg';
@@ -1542,7 +1542,7 @@ export default function KaraokeProView({ embedded = false, onBack }: KaraokeProV
       onBack();
       return;
     }
-    if (typeof window !== 'undefined' && window.opener != null) {
+    if (typeof window !== 'undefined' && isDetachedModuleWindow()) {
       closeDetachedModuleWindow();
       return;
     }

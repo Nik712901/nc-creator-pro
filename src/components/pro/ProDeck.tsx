@@ -147,10 +147,12 @@ export default function ProDeck({
     };
   }, []);
 
+  const MAX_JOG_SIZE = 390;
   const fittedJogSize = Math.round(
     Math.max(
       44,
       Math.min(
+        MAX_JOG_SIZE,
         effectiveJogSize,
         jogArea.height > 0 ? jogArea.height - 2 : effectiveJogSize,
         jogArea.width > 0 ? jogArea.width - 52 : effectiveJogSize,
@@ -167,8 +169,8 @@ export default function ProDeck({
     if (w <= 0 || h <= 0) return Math.max(96, Math.round(effectiveJogSize * jogZoom));
     const availableW = sidePads ? Math.max(0, w - 56) : w;
     const base = Math.min(availableW, h);
-    const cap = Math.floor(base * 0.94);
-    return Math.max(96, Math.min(Math.floor(base * 0.88 * jogZoom), cap));
+    const cap = Math.min(MAX_JOG_SIZE, Math.floor(base * 0.94));
+    return Math.min(MAX_JOG_SIZE, Math.max(96, Math.min(Math.floor(base * 0.88 * jogZoom), cap)));
   })();
 
   useEffect(() => () => { clearPreTrigTimer(); }, []);
@@ -488,7 +490,7 @@ export default function ProDeck({
           {sidePads ? (
             /* 4 Deck: piatto a sinistra (tutta altezza) + a destra Hot Cues sopra e CUE/PLAY/SYNC sotto. */
             <div className="flex flex-1 min-h-0 min-w-0 flex-row items-center gap-2">
-              <div ref={jogAreaRef} className="relative flex h-full min-h-0 min-w-0 flex-[1.15] items-center justify-center self-stretch overflow-hidden">
+              <div ref={jogAreaRef} className="relative flex h-full max-h-[390px] min-h-0 min-w-0 max-w-[390px] flex-[1.15] items-center justify-center self-stretch overflow-hidden">
                 <JogWheel
                   isPlaying={state.isPlaying}
                   size={resolvedSidePadsJogSize}
@@ -587,7 +589,7 @@ export default function ProDeck({
           ) : (
             <>
               {/* Piatto centrato orizzontalmente e verticalmente su tutta la larghezza del deck. */}
-              <div ref={jogAreaRef} className="relative flex flex-1 min-h-0 min-w-0 items-center justify-center overflow-hidden">
+              <div ref={jogAreaRef} className="relative flex max-h-[390px] max-w-[390px] flex-1 min-h-0 min-w-0 items-center justify-center overflow-hidden">
                 <JogWheel
                   isPlaying={state.isPlaying}
                   size={fittedJogSize}

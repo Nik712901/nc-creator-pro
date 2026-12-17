@@ -3793,6 +3793,12 @@
   transform: translateY(-1px);
 }
 
+.pno-action-btn--full {
+  color: var(--text);
+  border-color: color-mix(in srgb, var(--accent) 45%, var(--border));
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+}
+
 .pno-action-btn--back {
   color: var(--accent);
   border-color: color-mix(in srgb, var(--accent) 40%, var(--border));
