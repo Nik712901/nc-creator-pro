@@ -10,7 +10,7 @@ interface DeckSignatureProps {
  */
 export default function DeckSignature({ className = '' }: DeckSignatureProps) {
   const { djSignature, signatureColor } = useConsole();
-  const label = djSignature.trim() || 'NC CREATOR PRO';
+  const label = djSignature.trim() || 'DJ-NCAY PRO';
   return (
     <div className={`deck-signature deck-signature--${signatureColor} ${className}`.trim()} aria-label={`Firma ${label}`}>
       <span className="deck-signature__plate">

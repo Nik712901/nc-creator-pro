@@ -150,6 +150,7 @@ export default function Turntable({
       data-side={side}
     >
       <div className="tt-plinth" aria-hidden />
+      <div className="tt-housing" aria-hidden />
       <div
         className="tt-platter"
         onPointerDown={onPointerDown}
@@ -166,10 +167,12 @@ export default function Turntable({
       >
         <div className="tt-rim" aria-hidden>
           <div className="tt-strobe" />
+          <div className="tt-rim-led" />
         </div>
         <div className="tt-rotor" ref={rotorRef}>
           <div className="tt-vinyl" aria-hidden>
             <div className="tt-grooves" />
+            <div className="tt-reflection" />
             <div className="tt-light-band" />
             <div className="tt-notch" />
           </div>

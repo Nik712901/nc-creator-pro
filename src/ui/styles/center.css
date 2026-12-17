@@ -865,3 +865,106 @@
     font-size: 7px;
   }
 }
+
+/* ==========================================================================
+   3D Fotorealistico — Mixer, crossfader FX e tasti FX con neon
+   ========================================================================== */
+
+.mixer-channels {
+  gap: clamp(5px, 0.8vw, 9px);
+}
+
+.mix-strip {
+  position: relative;
+  padding: 6px 4px;
+  border-radius: 12px;
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.05), transparent 22%),
+    linear-gradient(180deg, var(--panel-2), var(--well));
+  border: 1px solid var(--border);
+  box-shadow:
+    inset 0 1px 0 var(--hairline),
+    inset 0 -3px 8px rgba(0, 0, 0, 0.35),
+    0 6px 14px -10px var(--shadow);
+}
+
+.mix-strip__badge {
+  box-shadow:
+    0 3px 8px -2px rgba(0, 0, 0, 0.55),
+    inset 0 1px 0 rgba(255, 255, 255, 0.45);
+}
+
+.mix-strip__body {
+  padding: 4px 0;
+  border-radius: 8px;
+  background:
+    linear-gradient(90deg, transparent 0 44%, rgba(0, 0, 0, 0.45) 44% 56%, transparent 56%),
+    linear-gradient(180deg, rgba(0, 0, 0, 0.28), rgba(0, 0, 0, 0.1));
+  box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.55);
+}
+
+.mix-vu-wrap {
+  padding: 22px 0 6px;
+}
+
+.xfader-dock {
+  padding-top: 6px;
+  border-top: 1px solid var(--hairline);
+  box-shadow: 0 -6px 14px -12px var(--shadow);
+}
+
+.xfader-menu-btn,
+.xfader-fx-btn,
+.starter-fx-btn {
+  position: relative;
+  overflow: visible;
+}
+
+.xfader-menu-btn::after,
+.xfader-fx-btn::after,
+.starter-fx-btn::after {
+  content: '';
+  position: absolute;
+  left: 16%;
+  right: 16%;
+  bottom: -4px;
+  height: 2px;
+  border-radius: 999px;
+  background: var(--accent);
+  box-shadow:
+    0 0 6px var(--accent),
+    0 0 12px color-mix(in srgb, var(--accent) 65%, transparent);
+  opacity: 0.7;
+  pointer-events: none;
+  transition: opacity 0.15s, box-shadow 0.15s;
+}
+
+.xfader-menu-btn:hover::after,
+.xfader-menu-btn.is-open::after,
+.xfader-menu-btn.has-fx::after,
+.xfader-fx-btn.is-active::after,
+.starter-fx-btn:hover::after {
+  opacity: 1;
+  box-shadow:
+    0 0 8px var(--accent),
+    0 0 16px var(--accent);
+}
+
+.xfader-fx-btn.is-active {
+  box-shadow:
+    0 0 12px -3px var(--accent),
+    inset 0 1px 0 rgba(255, 255, 255, 0.35);
+}
+
+.mix-now-btn {
+  box-shadow:
+    0 8px 16px -10px var(--glow),
+    0 3px 12px -4px color-mix(in srgb, var(--accent) 70%, transparent),
+    inset 0 1px 0 rgba(255, 255, 255, 0.35);
+}
+
+.xfader-popover {
+  box-shadow:
+    0 22px 46px -18px var(--shadow),
+    0 0 22px -8px color-mix(in srgb, var(--accent) 55%, transparent);
+}

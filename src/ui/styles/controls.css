@@ -558,3 +558,174 @@
 @media (max-width: 1180px) {
   .xy-hint { display: none; }
 }
+
+/* ==========================================================================
+   3D Fotorealistico — Guide fader incassate, cursori con profondità e neon
+   ========================================================================== */
+
+.vf-body {
+  padding: 10px 0;
+}
+
+.vf-track {
+  width: 8px;
+  background:
+    linear-gradient(90deg, transparent 0 30%, rgba(0, 0, 0, 0.96) 30% 70%, transparent 70%),
+    linear-gradient(90deg, #06080b 0%, #1d232c 32%, #0a0d12 50%, #1d232c 68%, #06080b 100%);
+  box-shadow:
+    inset 0 2px 6px rgba(0, 0, 0, 0.95),
+    inset 0 0 0 1px rgba(255, 255, 255, 0.05),
+    0 1px 0 rgba(255, 255, 255, 0.07),
+    0 0 10px -4px color-mix(in srgb, var(--fader-color) 55%, transparent);
+}
+
+:root[data-theme='light'] .vf-track {
+  background:
+    linear-gradient(90deg, transparent 0 30%, rgba(2, 6, 12, 0.85) 30% 70%, transparent 70%),
+    linear-gradient(90deg, #1b2431 0%, #4b586a 32%, #2b3644 50%, #4b586a 68%, #1b2431 100%);
+}
+
+.vf-fill {
+  left: 1px;
+  right: 1px;
+  width: auto;
+  box-shadow:
+    0 0 8px color-mix(in srgb, var(--fader-color) 80%, transparent),
+    0 0 14px color-mix(in srgb, var(--fader-color) 45%, transparent);
+}
+
+.vf-thumb {
+  background: linear-gradient(180deg, #ffffff 0%, #dbe2ec 38%, #a7b1c0 66%, #737e8f 100%);
+  border: 1px solid rgba(0, 0, 0, 0.55);
+  box-shadow:
+    0 7px 14px -2px rgba(0, 0, 0, 0.78),
+    0 3px 5px rgba(0, 0, 0, 0.55),
+    0 0 14px -3px color-mix(in srgb, var(--fader-color) 70%, transparent),
+    inset 0 1px 0 rgba(255, 255, 255, 0.9),
+    inset 0 -2px 4px rgba(0, 0, 0, 0.4);
+}
+
+.vf-thumb::before {
+  content: '';
+  position: absolute;
+  inset: 2px;
+  border-radius: 3px;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.5), transparent 45%, rgba(0, 0, 0, 0.12));
+  pointer-events: none;
+}
+
+.vf-thumb::after {
+  content: '';
+  position: absolute;
+  left: 12%;
+  right: 12%;
+  bottom: -5px;
+  height: 3px;
+  border-radius: 999px;
+  background: var(--fader-color);
+  box-shadow:
+    0 0 8px var(--fader-color),
+    0 0 16px color-mix(in srgb, var(--fader-color) 70%, transparent);
+  opacity: 0.92;
+  pointer-events: none;
+}
+
+.vf-thumb span {
+  box-shadow:
+    0 0 6px var(--fader-color),
+    0 0 12px color-mix(in srgb, var(--fader-color) 65%, transparent);
+}
+
+.vf-track.is-active .vf-thumb {
+  box-shadow:
+    0 0 0 2px color-mix(in srgb, var(--fader-color) 40%, transparent),
+    0 9px 18px -3px rgba(0, 0, 0, 0.75),
+    0 0 18px -2px color-mix(in srgb, var(--fader-color) 80%, transparent),
+    inset 0 1px 0 rgba(255, 255, 255, 0.9);
+}
+
+.hs-track {
+  height: 7px;
+  background:
+    linear-gradient(180deg, transparent 0 28%, rgba(0, 0, 0, 0.96) 28% 72%, transparent 72%),
+    linear-gradient(180deg, #06080b 0%, #1d232c 34%, #0a0d12 50%, #1d232c 66%, #06080b 100%);
+  box-shadow:
+    inset 0 2px 6px rgba(0, 0, 0, 0.95),
+    inset 0 0 0 1px rgba(255, 255, 255, 0.05),
+    0 1px 0 rgba(255, 255, 255, 0.07),
+    0 0 10px -4px color-mix(in srgb, var(--fader-color) 55%, transparent);
+}
+
+:root[data-theme='light'] .hs-track {
+  background:
+    linear-gradient(180deg, transparent 0 28%, rgba(2, 6, 12, 0.85) 28% 72%, transparent 72%),
+    linear-gradient(180deg, #1b2431 0%, #4b586a 34%, #2b3644 50%, #4b586a 66%, #1b2431 100%);
+}
+
+.xfader-slider .hs-track {
+  height: 8px;
+  background:
+    linear-gradient(180deg, transparent 0 30%, rgba(0, 0, 0, 0.92) 30% 70%, transparent 70%),
+    linear-gradient(90deg, color-mix(in srgb, var(--deck-a) 55%, #0a0d12), #1d232c 50%, color-mix(in srgb, var(--deck-b) 55%, #0a0d12));
+}
+
+.hs-fill {
+  box-shadow:
+    0 0 8px color-mix(in srgb, var(--fader-color) 80%, transparent),
+    0 0 14px color-mix(in srgb, var(--fader-color) 45%, transparent);
+}
+
+.hs-thumb {
+  background: linear-gradient(180deg, #ffffff 0%, #dbe2ec 38%, #a7b1c0 66%, #737e8f 100%);
+  border: 1px solid rgba(0, 0, 0, 0.55);
+  box-shadow:
+    0 6px 12px -2px rgba(0, 0, 0, 0.75),
+    0 2px 4px rgba(0, 0, 0, 0.5),
+    0 0 12px -3px color-mix(in srgb, var(--fader-color) 70%, transparent),
+    inset 0 1px 0 rgba(255, 255, 255, 0.9),
+    inset 0 -2px 4px rgba(0, 0, 0, 0.4);
+}
+
+.hs-thumb::before {
+  content: '';
+  position: absolute;
+  inset: 2px;
+  border-radius: 3px;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.5), transparent 45%, rgba(0, 0, 0, 0.12));
+  pointer-events: none;
+}
+
+.hs-thumb::after {
+  content: '';
+  position: absolute;
+  top: 14%;
+  bottom: 14%;
+  right: -5px;
+  width: 3px;
+  border-radius: 999px;
+  background: var(--fader-color);
+  box-shadow:
+    0 0 8px var(--fader-color),
+    0 0 16px color-mix(in srgb, var(--fader-color) 70%, transparent);
+  opacity: 0.92;
+  pointer-events: none;
+}
+
+.xfader-slider .hs-thumb {
+  width: 16px;
+  height: 26px;
+}
+
+.hs-thumb span {
+  box-shadow:
+    0 0 6px var(--fader-color),
+    0 0 12px color-mix(in srgb, var(--fader-color) 65%, transparent);
+}
+
+.hs-track.is-active .hs-thumb {
+  box-shadow:
+    0 0 0 2px color-mix(in srgb, var(--fader-color) 40%, transparent),
+    0 6px 14px -2px rgba(0, 0, 0, 0.75),
+    0 0 18px -2px color-mix(in srgb, var(--fader-color) 80%, transparent),
+    inset 0 1px 0 rgba(255, 255, 255, 0.9);
+}

@@ -158,6 +158,7 @@ export default function CdjJog({
       className={`cdj-jog deck-${side.toLowerCase()} ${isPlaying ? 'is-spinning' : ''} ${hasTrack ? 'has-track' : ''}`}
       data-side={side}
     >
+      <div className="cdj-housing" aria-hidden />
       <div className="cdj-chassis" aria-hidden />
       {/* Anello LED perimetrale luminoso rotante */}
       <div className="cdj-led-ring" aria-hidden>
@@ -180,8 +181,10 @@ export default function CdjJog({
       >
         <div className="cdj-brushed" ref={rotorRef}>
           <div className="cdj-brushed__grain" aria-hidden />
+          <div className="cdj-reflection" aria-hidden />
           <div className="cdj-notch" aria-hidden />
         </div>
+        <div className="cdj-sheen" aria-hidden />
         <div className="cdj-touch-ring" aria-hidden />
 
         {/* Display circolare centrale */}

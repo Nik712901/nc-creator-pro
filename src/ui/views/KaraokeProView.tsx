@@ -125,11 +125,13 @@ function makeImpulse(ctx: AudioContext, seconds = 1.8): AudioBuffer {
   }
   return buf;
 }
-function makeNoise(ctx: AudioContext, seconds = 2): AudioBuffer {
+function makeNoise(ctx: AudioContext, seconds = 4): AudioBuffer {
   const len = Math.floor(ctx.sampleRate * seconds);
-  const buf = ctx.createBuffer(1, len, ctx.sampleRate);
-  const data = buf.getChannelData(0);
-  for (let i = 0; i < len; i += 1) data[i] = Math.random() * 2 - 1;
+  const buf = ctx.createBuffer(2, len, ctx.sampleRate);
+  for (let ch = 0; ch < 2; ch += 1) {
+    const data = buf.getChannelData(ch);
+    for (let i = 0; i < len; i += 1) data[i] = Math.random() * 2 - 1;
+  }
   return buf;
 }
 
@@ -417,100 +419,116 @@ export default function KaraokeProView({ embedded = false, onBack }: KaraokeProV
 
   const triggerCrowdFx = useCallback(
     async (id: string) => {
-      // Ensure audio context is unlocked and running
+      // Sblocca il contesto audio (gesture Android/iOS) e garantisce playback immediato
       const ctx = await ensureAudio();
-      await ctx.resume();
-      
-      const now = ctx.currentTime + 0.01;
-      const noise = noiseRef.current ?? makeNoise(ctx);
+      if (ctx.state === 'suspended') {
+        await ctx.resume().catch(() => undefined);
+      }
+
+      const now = ctx.currentTime + 0.02;
       const impulse = impulseRef.current ?? makeImpulse(ctx);
       setHitPad(id);
       window.setTimeout(() => setHitPad((current) => (current === id ? null : current)), 240);
 
-      // Master gain for crowd FX - direct to destination with gain 0.75
+      // Master del pubblico: diretto al destination, con riverbero naturale in parallelo
       const crowdMaster = ctx.createGain();
       crowdMaster.gain.value = 0.75;
       crowdMaster.connect(ctx.destination);
 
-      // Stereo reverb for crowd FX
       const crowdVerb = ctx.createConvolver();
       crowdVerb.buffer = impulse;
       const crowdVerbWet = ctx.createGain();
-      crowdVerbWet.gain.value = 0.25;
+      crowdVerbWet.gain.value = 0.24;
       crowdMaster.connect(crowdVerb);
       crowdVerb.connect(crowdVerbWet);
       crowdVerbWet.connect(ctx.destination);
 
-      // Helper: filtered noise burst with realistic envelope
-      const makeBurst = (
-        at: number,
-        dur: number,
-        bands: Array<{ freq: number; type: BiquadFilterType; Q: number; gain: number; pan?: number }>,
-        envelope: 'sharp' | 'soft' | 'sustain' = 'sharp'
-      ) => {
+      const sources: AudioScheduledSourceNode[] = [];
+      const noiseBuffer = noiseRef.current ?? makeNoise(ctx);
+
+      /** Sorgente stereo continua (loop) di rumore. */
+      const createNoiseSource = (): AudioBufferSourceNode => {
         const src = ctx.createBufferSource();
-        src.buffer = noise;
-        const merger = ctx.createChannelMerger(2);
-        bands.forEach(({ freq, type, Q, gain, pan = 0 }, bandIndex) => {
-          const filter = ctx.createBiquadFilter();
-          filter.type = type;
-          filter.frequency.value = freq;
-          filter.Q.value = Q;
-          const g = ctx.createGain();
-          const peakGain = gain;
-          const attackTime = envelope === 'sharp' ? 0.001 : envelope === 'soft' ? 0.01 : 0.03;
-          const decayTime = dur * (envelope === 'sustain' ? 0.7 : 0.3);
-          g.gain.setValueAtTime(0.0001, at);
-          g.gain.exponentialRampToValueAtTime(peakGain, at + attackTime);
-          if (envelope === 'sustain') {
-            g.gain.setValueAtTime(peakGain, at + attackTime + decayTime * 0.3);
-            g.gain.exponentialRampToValueAtTime(0.0001, at + dur);
-          } else {
-            g.gain.exponentialRampToValueAtTime(0.0001, at + dur);
-          }
-          const panNode = ctx.createStereoPanner();
-          panNode.pan.value = pan;
-          src.connect(filter);
-          filter.connect(g);
-          g.connect(panNode);
-          panNode.connect(merger, 0, bandIndex % 2);
-        });
-        merger.connect(crowdMaster);
-        src.start(at);
-        src.stop(at + dur + 0.1);
+        src.buffer = noiseBuffer;
+        src.loop = true;
+        sources.push(src);
+        return src;
       };
 
-      // Helper: oscillator tone (for drum body, trumpet)
+      /** Curva morbida per crescendo naturali (nessun salto brusco). */
+      const makeCurve = (points: number, fn: (t: number) => number): Float32Array => {
+        const curve = new Float32Array(points);
+        for (let i = 0; i < points; i += 1) {
+          curve[i] = Math.max(0.0001, fn(i / (points - 1)));
+        }
+        return curve;
+      };
+
+      /** LFO lenti e irregolari per modulare il volume del pubblico. */
+      const addSlowModulation = (
+        target: AudioParam,
+        base: number,
+        depth: number,
+        startAt: number,
+        stopAt: number,
+        rates: number[],
+      ) => {
+        target.setValueAtTime(base, startAt);
+        rates.forEach((rate, index) => {
+          const lfo = ctx.createOscillator();
+          lfo.type = index % 2 === 0 ? 'sine' : 'triangle';
+          lfo.frequency.value = rate;
+          const lfoGain = ctx.createGain();
+          lfoGain.gain.value = depth / rates.length;
+          lfo.connect(lfoGain);
+          lfoGain.connect(target);
+          lfo.start(startAt);
+          lfo.stop(stopAt);
+          sources.push(lfo);
+        });
+      };
+
+      /** Helper: rumore filtrato con biquad + guadagno verso un nodo di mix. */
+      const addFilteredNoise = (
+        source: AudioNode,
+        dest: AudioNode,
+        freq: number,
+        type: BiquadFilterType,
+        q: number,
+        gainValue: number,
+      ) => {
+        const filter = ctx.createBiquadFilter();
+        filter.type = type;
+        filter.frequency.value = freq;
+        filter.Q.value = q;
+        const gain = ctx.createGain();
+        gain.gain.value = gainValue;
+        source.connect(filter);
+        filter.connect(gain);
+        gain.connect(dest);
+        return { filter, gain };
+      };
+
+      /** Helper: tono filtrato (usato per la fanfara della tromba). */
       const makeTone = (
         at: number,
         dur: number,
         freq: number,
         type: OscillatorType,
         gainPeak: number,
-        pitchEnv?: { start: number; end: number; time: number },
-        filterEnv?: { freq: number; Q: number; type: BiquadFilterType },
-        pan = 0
+        filterFreq: number,
+        pan = 0,
       ) => {
         const osc = ctx.createOscillator();
         osc.type = type;
         osc.frequency.value = freq;
-        if (pitchEnv) {
-          osc.frequency.setValueAtTime(pitchEnv.start, at);
-          osc.frequency.exponentialRampToValueAtTime(pitchEnv.end, at + pitchEnv.time);
-        }
         const filter = ctx.createBiquadFilter();
-        if (filterEnv) {
-          filter.type = filterEnv.type;
-          filter.frequency.value = filterEnv.freq;
-          filter.Q.value = filterEnv.Q;
-        } else {
-          filter.type = 'lowpass';
-          filter.frequency.value = 4000;
-          filter.Q.value = 1;
-        }
+        filter.type = 'lowpass';
+        filter.frequency.value = filterFreq;
+        filter.Q.value = 1.2;
         const g = ctx.createGain();
         g.gain.setValueAtTime(0.0001, at);
-        g.gain.exponentialRampToValueAtTime(gainPeak, at + 0.005);
+        g.gain.exponentialRampToValueAtTime(Math.max(0.0002, gainPeak), at + 0.03);
         g.gain.exponentialRampToValueAtTime(0.0001, at + dur);
         const panNode = ctx.createStereoPanner();
         panNode.pan.value = pan;
@@ -520,119 +538,187 @@ export default function KaraokeProView({ embedded = false, onBack }: KaraokeProV
         panNode.connect(crowdMaster);
         osc.start(at);
         osc.stop(at + dur + 0.05);
+        sources.push(osc);
       };
 
       if (id === 'applause') {
-        // Applausi: multi-band filtered noise (bandpass 900-2800Hz) with rapid overlapping envelopes
-        // Realistic hand claps stereo
-        for (let i = 0; i < 24; i += 1) {
-          const at = now + Math.random() * 1.8;
-          const dur = 0.06 + Math.random() * 0.08;
-          makeBurst(at, dur, [
-            { freq: 900 + Math.random() * 400, type: 'bandpass', Q: 4, gain: 0.35, pan: (Math.random() - 0.5) * 1.6 },
-            { freq: 1600 + Math.random() * 1200, type: 'bandpass', Q: 3, gain: 0.25, pan: (Math.random() - 0.5) * 1.4 },
-            { freq: 2800 + Math.random() * 800, type: 'bandpass', Q: 2.5, gain: 0.18, pan: (Math.random() - 0.5) * 1.2 },
-          ], 'sharp');
-        }
-        // Sustained wash
-        makeBurst(now, 1.5, [
-          { freq: 1200, type: 'bandpass', Q: 2, gain: 0.12, pan: -0.3 },
-          { freq: 2400, type: 'bandpass', Q: 1.5, gain: 0.1, pan: 0.3 },
-        ], 'soft');
+        // Applausi: buffer stereo continuo di rumore filtrato (bandpass 1100Hz e 2100Hz, Q 0.7)
+        // con modulazione morbida continua (LFO lenti irregolari), fade-in 250ms + fade-out 700ms.
+        const total = 2.8;
+        const src = createNoiseSource();
+        const mix = ctx.createGain();
+        mix.gain.value = 1;
+        addFilteredNoise(src, mix, 1100, 'bandpass', 0.7, 0.55);
+        addFilteredNoise(src, mix, 2100, 'bandpass', 0.7, 0.45);
+
+        const modGain = ctx.createGain();
+        modGain.gain.value = 0.85;
+        addSlowModulation(modGain.gain, 0.85, 0.16, now, now + total + 0.2, [0.27, 0.43, 0.71]);
+
+        const env = ctx.createGain();
+        env.gain.setValueAtTime(0.0001, now);
+        env.gain.linearRampToValueAtTime(0.82, now + 0.25);
+        env.gain.setValueAtTime(0.82, now + total - 0.7);
+        env.gain.linearRampToValueAtTime(0.0001, now + total);
+
+        mix.connect(modGain);
+        modGain.connect(env);
+        env.connect(crowdMaster);
+        src.start(now);
+        src.stop(now + total + 0.15);
       } else if (id === 'ovation') {
-        // Ovazione: filtered crowd with gradual 2.5s crescendo + reverb
-        for (let i = 0; i < 40; i += 1) {
-          const at = now + Math.random() * 2.5;
-          const dur = 0.2 + Math.random() * 0.3;
-          makeBurst(at, dur, [
-            { freq: 500 + Math.random() * 400, type: 'bandpass', Q: 2.5, gain: 0.2, pan: (Math.random() - 0.5) * 1.8 },
-            { freq: 1400 + Math.random() * 1000, type: 'bandpass', Q: 2, gain: 0.18, pan: (Math.random() - 0.5) * 1.5 },
-            { freq: 3000 + Math.random() * 2000, type: 'highshelf', Q: 0.6, gain: 0.12, pan: (Math.random() - 0.5) * 1.2 },
-          ], 'soft');
-        }
-        // Low rumble foundation with crescendo
-        makeBurst(now, 2.5, [
-          { freq: 100, type: 'lowpass', Q: 1.5, gain: 0.2, pan: 0 },
-          { freq: 250, type: 'bandpass', Q: 2, gain: 0.15, pan: 0 },
-        ], 'sustain');
-        // Crescendoing high-energy wash
-        makeBurst(now, 2.5, [
-          { freq: 1800, type: 'bandpass', Q: 1.5, gain: 0.08, pan: -0.2 },
-          { freq: 4000, type: 'highshelf', Q: 0.5, gain: 0.06, pan: 0.2 },
-        ], 'sustain');
-        // Rising crescendo burst at 1.5s
-        makeBurst(now + 1.5, 1.0, [
-          { freq: 800, type: 'bandpass', Q: 2, gain: 0.18, pan: -0.3 },
-          { freq: 2000, type: 'bandpass', Q: 1.5, gain: 0.16, pan: 0.3 },
-          { freq: 5000, type: 'highshelf', Q: 0.5, gain: 0.1, pan: 0 },
-        ], 'soft');
+        // Ovazione: rumore filtrato caldo (bandpass 600Hz–1600Hz) + coro armonico morbido
+        // (sine/triangle filtrati) in crescendo fluido di 2.5s con riverbero naturale.
+        const crescendo = 2.5;
+        const tail = 0.85;
+        const total = crescendo + tail;
+        const src = createNoiseSource();
+        const mix = ctx.createGain();
+        mix.gain.value = 1;
+        addFilteredNoise(src, mix, 600, 'bandpass', 0.75, 0.55);
+        addFilteredNoise(src, mix, 1000, 'bandpass', 0.7, 0.4);
+        addFilteredNoise(src, mix, 1600, 'bandpass', 0.75, 0.45);
+
+        const env = ctx.createGain();
+        env.gain.setValueAtTime(0.0001, now);
+        env.gain.setValueCurveAtTime(
+          makeCurve(64, (t) => 0.0001 + 0.78 * Math.pow(t, 1.6)),
+          now,
+          crescendo,
+        );
+        env.gain.linearRampToValueAtTime(0.0001, now + total);
+        mix.connect(env);
+        env.connect(crowdMaster);
+        src.start(now);
+        src.stop(now + total + 0.15);
+
+        // Coro armonico morbido in crescendo
+        const chord = [261.63, 329.63, 392.0, 523.25];
+        const choirGain = ctx.createGain();
+        choirGain.gain.setValueAtTime(0.0001, now);
+        choirGain.gain.setValueCurveAtTime(
+          makeCurve(64, (t) => 0.0001 + 0.16 * Math.pow(t, 1.8)),
+          now,
+          crescendo,
+        );
+        choirGain.gain.linearRampToValueAtTime(0.0001, now + total);
+        choirGain.connect(crowdMaster);
+
+        const choirFilter = ctx.createBiquadFilter();
+        choirFilter.type = 'lowpass';
+        choirFilter.frequency.value = 1350;
+        choirFilter.Q.value = 0.6;
+        choirFilter.connect(choirGain);
+
+        chord.forEach((freq, index) => {
+          const voice = ctx.createOscillator();
+          voice.type = index % 2 === 0 ? 'sine' : 'triangle';
+          voice.frequency.value = freq * (index === 3 ? 1.002 : 1);
+          voice.detune.value = index % 2 === 0 ? -4 : 4;
+          const voiceGain = ctx.createGain();
+          voiceGain.gain.value = 0.22;
+          const vibrato = ctx.createOscillator();
+          vibrato.type = 'sine';
+          vibrato.frequency.value = 4.6 + index * 0.37;
+          const vibratoGain = ctx.createGain();
+          vibratoGain.gain.value = 2.2;
+          vibrato.connect(vibratoGain);
+          vibratoGain.connect(voice.detune);
+          voice.connect(voiceGain);
+          voiceGain.connect(choirFilter);
+          voice.start(now);
+          voice.stop(now + total + 0.15);
+          vibrato.start(now);
+          vibrato.stop(now + total + 0.15);
+          sources.push(voice, vibrato);
+        });
       } else if (id === 'drums') {
-        // Rullo: drum roll with hits every 65ms crescendoing to final cymbal crash
-        let t = now;
-        const totalHits = 32;
-        for (let i = 0; i < totalHits; i += 1) {
-          const progress = i / totalHits;
-          const gap = 0.065; // 65ms between hits
-          const velocity = 0.3 + progress * 0.7; // crescendo
-          
-          // Stick impact
-          makeBurst(t, 0.03, [
-            { freq: 2500 + Math.random() * 1000, type: 'bandpass', Q: 4, gain: 0.4 * velocity, pan: (i % 2 === 0 ? -0.5 : 0.5) },
-            { freq: 6000, type: 'highshelf', Q: 0.6, gain: 0.2 * velocity, pan: (i % 2 === 0 ? -0.5 : 0.5) },
-          ], 'sharp');
-          
-          // Drum body resonance
-          makeTone(t, 0.1, 150 + Math.random() * 50, 'sine', 0.2 * velocity,
-            { start: 180, end: 100, time: 0.08 },
-            { freq: 800, Q: 2, type: 'lowpass' },
-            (i % 2 === 0 ? -0.4 : 0.4)
-          );
-          
-          // Snare wire buzz
-          makeBurst(t + 0.005, 0.06, [
-            { freq: 3200, type: 'bandpass', Q: 3, gain: 0.15 * velocity, pan: (i % 2 === 0 ? -0.4 : 0.4) },
-            { freq: 5500, type: 'highshelf', Q: 0.6, gain: 0.1 * velocity, pan: (i % 2 === 0 ? -0.4 : 0.4) },
-          ], 'soft');
-          
-          t += gap;
-        }
-        // Final cymbal crash
-        makeBurst(t + 0.02, 0.8, [
-          { freq: 3000, type: 'highpass', Q: 1.5, gain: 0.35, pan: -0.3 },
-          { freq: 6000, type: 'highshelf', Q: 0.5, gain: 0.25, pan: 0.3 },
-          { freq: 10000, type: 'highshelf', Q: 0.3, gain: 0.15, pan: 0 },
-        ], 'soft');
+        // Rullo: rumore rullante continuo modulato con inviluppo morbido in crescendo 1.8s,
+        // seguito da crash naturale con decadimento lento di 1.5s.
+        const rollTime = 1.8;
+        const crashTime = 1.5;
+        const src = createNoiseSource();
+        const rollMix = ctx.createGain();
+        rollMix.gain.value = 1;
+        addFilteredNoise(src, rollMix, 1900, 'bandpass', 0.85, 0.55);
+        addFilteredNoise(src, rollMix, 3400, 'bandpass', 0.8, 0.35);
+        addFilteredNoise(src, rollMix, 700, 'bandpass', 0.6, 0.22);
+
+        // Tremolo morbido che simula le bacchette senza burst discreti
+        const tremolo = ctx.createGain();
+        tremolo.gain.value = 0.72;
+        const rollLfo = ctx.createOscillator();
+        rollLfo.type = 'sine';
+        rollLfo.frequency.setValueAtTime(14, now);
+        rollLfo.frequency.linearRampToValueAtTime(19, now + rollTime);
+        const rollLfoGain = ctx.createGain();
+        rollLfoGain.gain.value = 0.26;
+        rollLfo.connect(rollLfoGain);
+        rollLfoGain.connect(tremolo.gain);
+        rollLfo.start(now);
+        rollLfo.stop(now + rollTime + 0.05);
+        sources.push(rollLfo);
+
+        const rollEnv = ctx.createGain();
+        rollEnv.gain.setValueAtTime(0.0001, now);
+        rollEnv.gain.setValueCurveAtTime(
+          makeCurve(64, (t) => 0.0001 + 0.7 * Math.pow(t, 1.5)),
+          now,
+          rollTime,
+        );
+        rollEnv.gain.linearRampToValueAtTime(0.0001, now + rollTime + 0.12);
+
+        rollMix.connect(tremolo);
+        tremolo.connect(rollEnv);
+        rollEnv.connect(crowdMaster);
+        src.start(now);
+        src.stop(now + rollTime + 0.25);
+
+        // Crash naturale: attacco breve e coda lunga 1.5s
+        const crashAt = now + rollTime;
+        const crashSrc = createNoiseSource();
+        const crashMix = ctx.createGain();
+        crashMix.gain.value = 1;
+        addFilteredNoise(crashSrc, crashMix, 4200, 'highpass', 0.8, 0.45);
+        addFilteredNoise(crashSrc, crashMix, 6800, 'bandpass', 0.7, 0.3);
+        addFilteredNoise(crashSrc, crashMix, 9800, 'highshelf', 0.5, 0.22);
+
+        const crashEnv = ctx.createGain();
+        crashEnv.gain.setValueAtTime(0.0001, crashAt);
+        crashEnv.gain.linearRampToValueAtTime(0.85, crashAt + 0.025);
+        crashEnv.gain.exponentialRampToValueAtTime(0.0001, crashAt + crashTime);
+        crashMix.connect(crashEnv);
+        crashEnv.connect(crowdMaster);
+        crashSrc.start(crashAt);
+        crashSrc.stop(crashAt + crashTime + 0.15);
       } else if (id === 'trumpet') {
-        // Tromba: 3-note fanfare (C5 - E5 - G5) with sawtooth filtered
+        // Tromba: fanfara 3 note (C5 - E5 - G5) con armoniche filtrate
         const notes = [
-          { freq: 523.25, dur: 0.35, pan: -0.25 },  // C5
-          { freq: 659.25, dur: 0.35, pan: 0.25 },   // E5
-          { freq: 783.99, dur: 0.55, pan: 0 },      // G5
+          { freq: 523.25, dur: 0.35, pan: -0.25 },
+          { freq: 659.25, dur: 0.35, pan: 0.25 },
+          { freq: 783.99, dur: 0.55, pan: 0 },
         ];
         notes.forEach(({ freq, dur, pan }, index) => {
           const at = now + index * 0.22;
-          // Fundamental + 5 harmonics with sawtooth
           [1, 2, 3, 4, 5].forEach((harm, h) => {
-            const harmFreq = freq * harm;
             const harmGain = (0.15 / (h + 1)) * Math.exp(-h * 0.25);
-            makeTone(at, dur, harmFreq, 'sawtooth', harmGain,
-              { start: freq * 1.015, end: freq, time: 0.02 },
-              { freq: 4000 - h * 500, Q: 2.5 + h * 0.2, type: 'lowpass' },
-              pan
-            );
+            makeTone(at, dur, freq * harm, 'sawtooth', harmGain, 4000 - h * 500, pan);
           });
-          // Attack transient (lip buzz)
-          makeBurst(at, 0.02, [
-            { freq: 800, type: 'bandpass', Q: 4, gain: 0.18, pan },
-            { freq: 2000, type: 'highshelf', Q: 0.8, gain: 0.1, pan },
-          ], 'sharp');
         });
       }
 
-      // Cleanup
-      setTimeout(() => {
-        try { crowdMaster.disconnect(); crowdVerb.disconnect(); crowdVerbWet.disconnect(); } catch {}
-      }, 6000);
+      // Cleanup dopo la coda naturale degli effetti
+      window.setTimeout(() => {
+        sources.forEach((node) => {
+          try { node.stop(); } catch {}
+          try { node.disconnect(); } catch {}
+        });
+        try {
+          crowdMaster.disconnect();
+          crowdVerb.disconnect();
+          crowdVerbWet.disconnect();
+        } catch {}
+      }, 5200);
     },
     [ensureAudio],
   );
@@ -1452,13 +1538,21 @@ export default function KaraokeProView({ embedded = false, onBack }: KaraokeProV
   const canUseDeck = Boolean(activeEntry);
   const isMidiActive = Boolean(midiSong);
   const goBack = () => {
-    if (onBack) onBack();
-    else closeDetachedModuleWindow();
+    if (onBack) {
+      onBack();
+      return;
+    }
+    if (typeof window !== 'undefined' && window.opener != null) {
+      closeDetachedModuleWindow();
+      return;
+    }
+    if (typeof window !== 'undefined') {
+      const url = new URL(window.location.href);
+      url.searchParams.delete('module');
+      window.location.href = url.toString();
+    }
   };
-  const closeModule = () => {
-    if (onBack) onBack();
-    else closeDetachedModuleWindow();
-  };
+  const closeModule = goBack;
 
   return (
     <div ref={rootRef} className={`module-view kpro-view ${embedded ? 'module-view--embedded' : ''}`}>

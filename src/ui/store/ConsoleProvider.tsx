@@ -66,7 +66,8 @@ function readStoredSignatureName(): string {
   try {
     const value = localStorage.getItem('nc-dj-signature');
     const trimmed = value?.trim();
-    return trimmed ? value! : DEFAULT_SIGNATURE_NAME;
+    if (!trimmed || trimmed.toUpperCase() === 'NC CREATOR PRO') return DEFAULT_SIGNATURE_NAME;
+    return trimmed;
   } catch {
     return DEFAULT_SIGNATURE_NAME;
   }

@@ -29,13 +29,12 @@
   }
 
   .topbar-mode,
-  .karaoke-live-chip,
-  .topbar-tool-btn--style {
+  .karaoke-live-chip {
     display: none;
   }
 
   .topbar-tools {
-    gap: 0;
+    gap: 3px;
   }
 
   .topbar-tool-btn {
@@ -48,6 +47,36 @@
 
   .topbar-tool-btn span {
     display: none;
+  }
+
+  /* Switch VINILE/CDJ sempre visibile anche su smartphone: etichetta compatta accanto a NC PRO */
+  .topbar-tool-btn--style {
+    display: inline-flex;
+    width: auto;
+    min-width: 0;
+    height: 26px;
+    padding: 0 6px;
+    gap: 3px;
+    flex: none;
+    box-shadow:
+      inset 0 1px 0 var(--hairline),
+      0 4px 10px -8px var(--shadow),
+      0 2px 8px -4px color-mix(in srgb, var(--accent) 55%, transparent);
+  }
+
+  .topbar-tool-btn--style span {
+    display: inline;
+    font-size: 6.5px;
+    font-weight: 800;
+    letter-spacing: 0.04em;
+    line-height: 1;
+    white-space: nowrap;
+  }
+
+  .topbar-tool-btn--style svg {
+    width: 11px;
+    height: 11px;
+    flex: none;
   }
 
   .logo-btn {
@@ -707,8 +736,21 @@
   }
 
   .classic-view .xfader-popover {
-    right: -2px;
-    width: min(220px, 76vw);
+    right: auto;
+  }
+
+  /* Popover Crossfader FX centrato rispetto allo schermo (mobile) */
+  .xfader-popover {
+    position: fixed;
+    left: 50%;
+    right: auto;
+    bottom: 48px;
+    top: auto;
+    transform: translateX(-50%);
+    z-index: 50;
+    width: 300px;
+    max-width: calc(100vw - 16px);
+    animation: xfader-pop-in 0.16s ease both;
   }
 
   /* Pannello strumenti in-place sul singolo piatto (senza toccare l'altro) */
@@ -1007,5 +1049,182 @@
 
   .classic-view .deck {
     grid-template-rows: auto minmax(0, 1fr) auto;
+  }
+}
+
+/* ==========================================================================
+   Smartphone landscape basso (S9 740x360, A02 720x360, 850x390)
+   AutoMix: coda e controlli scorrono internamente, MIX ADESSO sempre visibile.
+   ========================================================================== */
+@keyframes xfader-pop-in {
+  from { opacity: 0; transform: translate(-50%, 6px) scale(0.98); }
+  to { opacity: 1; transform: translate(-50%, 0) scale(1); }
+}
+
+@media (max-height: 480px) {
+  .automix-view {
+    grid-template-rows: minmax(0, 1fr) clamp(150px, 44dvh, 210px);
+    gap: 4px;
+    padding: 4px;
+  }
+
+  .automix-module {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.08fr);
+    grid-template-rows: minmax(0, 1fr);
+    gap: 5px;
+    padding: 5px;
+    overflow: hidden;
+  }
+
+  .automix-queue--compact {
+    max-height: none;
+    overflow-y: auto;
+    overflow-x: hidden;
+    -webkit-overflow-scrolling: touch;
+    overscroll-behavior: contain;
+    touch-action: pan-y;
+    padding-right: 2px;
+    scrollbar-width: thin;
+  }
+
+  .automix-queue--compact .automix-head {
+    flex-wrap: nowrap;
+    gap: 4px;
+  }
+
+  .automix-queue--compact .automix-head__title p {
+    display: none;
+  }
+
+  .automix-config--module {
+    overflow-y: auto;
+    overflow-x: hidden;
+    -webkit-overflow-scrolling: touch;
+    overscroll-behavior: contain;
+    touch-action: pan-y;
+    padding-right: 2px;
+    gap: 4px;
+    scrollbar-width: thin;
+  }
+
+  .automix-config--module .automix-inline-groups {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 4px;
+  }
+
+  .automix-config--module .automix-auto-row {
+    position: sticky;
+    bottom: 0;
+    z-index: 3;
+    margin-top: 0;
+    padding: 4px 0 2px;
+    gap: 5px;
+    flex-wrap: nowrap;
+    background: linear-gradient(180deg, transparent, var(--panel) 38%);
+  }
+
+  .automix-config--module .automix-auto-row > div {
+    flex: 1 1 44px;
+    min-width: 0;
+  }
+
+  .automix-config--module .automix-auto-row strong {
+    display: block;
+    font-size: 8px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .automix-config--module .automix-auto-row small {
+    display: none;
+  }
+
+  .automix-config--module .automix-mix-btn {
+    order: 0;
+    flex: 1 1 96px;
+    width: auto;
+    min-width: 0;
+    height: 28px;
+    margin: 0;
+    padding: 0 8px;
+    font-size: 8px;
+  }
+
+  .automix-config--module .toggle-switch {
+    width: 30px;
+    height: 18px;
+  }
+
+  .automix-config--module .toggle-switch span {
+    width: 11px;
+    height: 11px;
+  }
+
+  .automix-config--module .toggle-switch.is-on span {
+    left: 15px;
+  }
+
+  /* Moduli a schermo intero: nessun elemento dei deck sottostanti traspare */
+  .nc-app--module-open .nc-main,
+  .nc-app--module-open .topbar,
+  .nc-app--module-open .logo-menu {
+    visibility: hidden;
+    pointer-events: none;
+  }
+}
+
+/* Portrait molto stretto: topbar compatta senza sovrapposizioni */
+@media (max-width: 420px) {
+  .topbar {
+    padding: 0 4px;
+    gap: 3px;
+  }
+
+  .logo-btn {
+    width: 30px;
+    height: 30px;
+  }
+
+  .logo-btn__text strong {
+    font-size: 9.5px;
+  }
+
+  .logo-btn__text small {
+    font-size: 4.5px;
+  }
+
+  .topbar-brand {
+    gap: 3px;
+  }
+
+  .topbar-brand__labels {
+    gap: 3px;
+  }
+
+  .topbar-tool-btn--style {
+    height: 24px;
+    padding: 0 4px;
+    gap: 2px;
+  }
+
+  .topbar-tool-btn--style span {
+    font-size: 5.5px;
+  }
+
+  .topbar-tool-btn {
+    width: 24px;
+    height: 24px;
+  }
+
+  .topbar-tool-btn.topbar-tool-btn--style {
+    width: auto;
+    height: 24px;
+    padding: 0 4px;
+    gap: 2px;
+  }
+
+  .topbar-tool-btn.topbar-tool-btn--style span {
+    font-size: 5.5px;
   }
 }

@@ -1436,3 +1436,233 @@
     height: 12px;
   }
 }
+
+/* ==========================================================================
+   3D Fotorealistico — Alloggiamenti incassati, LED tema, riflessi radiali
+   ========================================================================== */
+
+.turntable {
+  --deck-led: var(--deck-a);
+}
+
+.turntable.deck-b {
+  --deck-led: var(--deck-b);
+}
+
+.cdj-jog {
+  --deck-led: var(--cdj-color);
+}
+
+/* Alloggiamento circolare incassato con ombra interna profonda */
+.tt-housing,
+.cdj-housing {
+  position: absolute;
+  inset: 5%;
+  border-radius: 50%;
+  background: radial-gradient(circle at 50% 50%, #020304 0 58%, #0b0e13 72%, #1a1f27 86%, #0a0c10 100%);
+  box-shadow:
+    inset 0 14px 26px rgba(0, 0, 0, 0.95),
+    inset 0 -8px 18px rgba(0, 0, 0, 0.75),
+    inset 0 0 0 2px rgba(0, 0, 0, 0.85),
+    inset 0 0 22px color-mix(in srgb, var(--deck-led) 26%, transparent),
+    0 1px 0 rgba(255, 255, 255, 0.08);
+  z-index: 0;
+  pointer-events: none;
+}
+
+.cdj-housing {
+  inset: 3.5%;
+  box-shadow:
+    inset 0 16px 28px rgba(0, 0, 0, 0.95),
+    inset 0 -10px 20px rgba(0, 0, 0, 0.8),
+    inset 0 0 0 2px rgba(0, 0, 0, 0.85),
+    inset 0 0 26px color-mix(in srgb, var(--deck-led) 34%, transparent),
+    0 1px 0 rgba(255, 255, 255, 0.08);
+}
+
+.tt-plinth {
+  box-shadow:
+    0 20px 34px -16px rgba(0, 0, 0, 0.85),
+    0 0 22px -8px color-mix(in srgb, var(--deck-led) 55%, transparent),
+    inset 0 2px 4px rgba(255, 255, 255, 0.26),
+    inset 0 -5px 12px rgba(0, 0, 0, 0.6);
+}
+
+.tt-platter,
+.cdj-platter {
+  z-index: 1;
+}
+
+.cdj-chassis {
+  z-index: 0;
+  box-shadow:
+    0 20px 32px -16px rgba(0, 0, 0, 0.9),
+    0 0 24px -8px color-mix(in srgb, var(--deck-led) 60%, transparent),
+    inset 0 2px 4px rgba(255, 255, 255, 0.18),
+    inset 0 -10px 22px rgba(0, 0, 0, 0.9);
+}
+
+/* Bordo metallico con tacche stroboscopiche illuminate dal basso dal LED del tema */
+.tt-rim {
+  background:
+    radial-gradient(circle at 50% 112%, color-mix(in srgb, var(--deck-led) 45%, transparent), transparent 58%),
+    conic-gradient(from 0deg, #e3e8f1, #6a7383 12%, #f0f4fa 25%, #596272 38%, #e7ecf4 50%, #667080 63%, #f3f6fb 76%, #5b6474 89%, #e3e8f1 100%);
+  box-shadow:
+    inset 0 0 0 2px rgba(0, 0, 0, 0.4),
+    inset 0 1px 2px rgba(255, 255, 255, 0.6),
+    inset 0 -6px 10px rgba(0, 0, 0, 0.45),
+    0 0 16px -4px color-mix(in srgb, var(--deck-led) 70%, transparent);
+}
+
+.tt-strobe {
+  background: repeating-conic-gradient(
+    from 0deg,
+    color-mix(in srgb, var(--deck-led) 92%, white) 0 1.4deg,
+    transparent 1.4deg 6deg
+  );
+  -webkit-mask: radial-gradient(circle, transparent 0 92.5%, #000 93%);
+  mask: radial-gradient(circle, transparent 0 92.5%, #000 93%);
+  opacity: 0.95;
+  filter:
+    drop-shadow(0 0 1.5px var(--deck-led))
+    drop-shadow(0 0 4px var(--deck-led));
+}
+
+.tt-rim-led {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: radial-gradient(circle at 50% 108%, color-mix(in srgb, var(--deck-led) 70%, transparent) 0%, transparent 46%);
+  -webkit-mask: radial-gradient(circle, transparent 0 82%, #000 86% 97%, transparent 100%);
+  mask: radial-gradient(circle, transparent 0 82%, #000 86% 97%, transparent 100%);
+  mix-blend-mode: screen;
+  pointer-events: none;
+}
+
+/* Riflessi radiali realistici sul piatto vinile/CDJ */
+.tt-reflection,
+.cdj-reflection {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background:
+    radial-gradient(circle at 50% 50%, transparent 0 34%, rgba(255, 255, 255, 0.07) 44%, transparent 52%),
+    conic-gradient(
+      from 18deg,
+      transparent 0deg,
+      rgba(255, 255, 255, 0.1) 18deg,
+      transparent 42deg,
+      transparent 130deg,
+      rgba(255, 255, 255, 0.08) 150deg,
+      transparent 176deg,
+      transparent 248deg,
+      rgba(255, 255, 255, 0.09) 266deg,
+      transparent 290deg
+    );
+  mix-blend-mode: screen;
+  pointer-events: none;
+}
+
+.cdj-sheen {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background:
+    radial-gradient(circle at 34% 26%, rgba(255, 255, 255, 0.16), transparent 36%),
+    linear-gradient(128deg, rgba(255, 255, 255, 0.13) 0%, transparent 30%, transparent 68%, rgba(255, 255, 255, 0.08) 100%);
+  mix-blend-mode: screen;
+  pointer-events: none;
+  z-index: 1;
+}
+
+.tt-sheen {
+  background:
+    radial-gradient(circle at 34% 26%, rgba(255, 255, 255, 0.13), transparent 34%),
+    linear-gradient(125deg, rgba(255, 255, 255, 0.15) 0%, transparent 28%, transparent 70%, rgba(255, 255, 255, 0.07) 100%);
+  z-index: 2;
+}
+
+.tt-vinyl {
+  background:
+    radial-gradient(circle at 50% 50%, transparent 0 30%, rgba(255, 255, 255, 0.05) 44%, transparent 58%),
+    conic-gradient(from 35deg, #0a0b0f 0deg, #24262d 34deg, #090a0d 70deg, #1c1e24 112deg, #08090c 160deg, #262830 208deg, #090a0d 252deg, #1d1f26 300deg, #0a0b0f 360deg);
+}
+
+.cdj-brushed {
+  background:
+    radial-gradient(circle at 50% 44%, #2a2f38 0 25%, #181b21 42% 60%, #0c0e12 74%, #1f232b 100%),
+    conic-gradient(from 12deg, transparent 0deg, rgba(255, 255, 255, 0.06) 26deg, transparent 52deg, transparent 190deg, rgba(255, 255, 255, 0.05) 214deg, transparent 240deg);
+}
+
+/* Neon sotto i tasti trasporto, sync e funzioni FX */
+.transport-btn,
+.deck-sync-btn,
+.deck-functions-btn {
+  position: relative;
+  overflow: visible;
+}
+
+.transport-btn::after,
+.deck-sync-btn::after,
+.deck-functions-btn::after {
+  content: '';
+  position: absolute;
+  left: 14%;
+  right: 14%;
+  bottom: -4px;
+  height: 2px;
+  border-radius: 999px;
+  background: var(--neon, var(--accent));
+  box-shadow:
+    0 0 6px var(--neon, var(--accent)),
+    0 0 12px color-mix(in srgb, var(--neon, var(--accent)) 65%, transparent);
+  opacity: 0.78;
+  pointer-events: none;
+  transition: opacity 0.15s, box-shadow 0.15s;
+}
+
+.deck-a .deck-sync-btn,
+.deck-a .transport-btn--cue,
+.deck-a .deck-functions-btn {
+  --neon: var(--deck-a);
+}
+
+.deck-b .deck-sync-btn,
+.deck-b .transport-btn--cue,
+.deck-b .deck-functions-btn {
+  --neon: var(--deck-b);
+}
+
+.transport-btn--play {
+  --neon: var(--ok);
+}
+
+.transport-btn--play.is-playing::after,
+.transport-btn:hover::after,
+.deck-sync-btn:hover::after,
+.deck-functions-btn:hover::after {
+  opacity: 1;
+  box-shadow:
+    0 0 8px var(--neon, var(--accent)),
+    0 0 16px var(--neon, var(--accent));
+}
+
+.transport-btn--play {
+  box-shadow:
+    inset 0 1px 0 var(--hairline),
+    0 8px 16px -12px var(--shadow),
+    0 4px 12px -6px color-mix(in srgb, var(--ok) 55%, transparent);
+}
+
+.transport-btn--cue {
+  box-shadow:
+    inset 0 1px 0 var(--hairline),
+    0 8px 16px -12px var(--shadow),
+    0 4px 12px -6px color-mix(in srgb, var(--neon, var(--accent)) 50%, transparent);
+}
+
+.deck-sync-btn {
+  box-shadow:
+    inset 0 1px 0 var(--hairline),
+    0 4px 10px -6px color-mix(in srgb, var(--neon, var(--accent)) 45%, transparent);
+}

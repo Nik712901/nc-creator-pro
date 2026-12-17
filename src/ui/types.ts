@@ -17,7 +17,7 @@ export interface SignatureColorOption {
   swatch: [string, string];
 }
 
-export const DEFAULT_SIGNATURE_NAME = 'NC CREATOR PRO';
+export const DEFAULT_SIGNATURE_NAME = 'DJ-NCAY PRO';
 
 export const SIGNATURE_COLORS: SignatureColorOption[] = [
   { id: 'gold24k', label: 'Oro Brillante 24K', swatch: ['#fff6b8', '#d4a017'] },

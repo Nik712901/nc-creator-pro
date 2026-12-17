@@ -76,5 +76,9 @@ export function closeDetachedModuleWindow(): void {
     void window.ncDesktop.closeWindow();
     return;
   }
-  window.close();
+  // Su Android/Capacitor o schede senza opener window.close() è ignorato:
+  // chiudiamo solo se la finestra è stata realmente aperta da una pagina padre.
+  if (window.opener != null) {
+    window.close();
+  }
 }

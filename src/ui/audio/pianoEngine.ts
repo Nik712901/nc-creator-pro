@@ -392,6 +392,12 @@ export class PianoEngine {
   private carrierOsc: OscillatorNode | null = null;
   private carrierGain: GainNode | null = null;
   private limiter: DynamicsCompressorNode | null = null;
+  private eqLow: BiquadFilterNode | null = null;
+  private eqMid: BiquadFilterNode | null = null;
+  private eqHigh: BiquadFilterNode | null = null;
+  private volume = 0.75;
+  private velocityScale = 1;
+  private eq = { low: 0, mid: 0, high: 0 };
   micError: string | null = null;
   micReady = false;
   vocoderOn = false;
@@ -406,17 +412,38 @@ export class PianoEngine {
 
     // Master gain (pre-limiter)
     const master = ctx.createGain();
-    master.gain.value = 0.75; // Reduced to leave headroom for limiter
-    
-    // Limiter (safety compressor) - placed after master, before analyser/destination
+    master.gain.value = this.volume; // Reduced to leave headroom for limiter
+
+    // Mini-EQ 3 bande (neutro a 0 dB: non altera il suono di default)
+    const eqLow = ctx.createBiquadFilter();
+    eqLow.type = 'lowshelf';
+    eqLow.frequency.value = 160;
+    eqLow.gain.value = this.eq.low;
+    const eqMid = ctx.createBiquadFilter();
+    eqMid.type = 'peaking';
+    eqMid.frequency.value = 1000;
+    eqMid.Q.value = 0.9;
+    eqMid.gain.value = this.eq.mid;
+    const eqHigh = ctx.createBiquadFilter();
+    eqHigh.type = 'highshelf';
+    eqHigh.frequency.value = 5200;
+    eqHigh.gain.value = this.eq.high;
+
+    // Limiter (safety compressor) - placed after master/EQ, before analyser/destination
     const limiter = ctx.createDynamicsCompressor();
     limiter.threshold.value = -3; // dB
     limiter.knee.value = 6;
     limiter.ratio.value = 12; // High ratio for limiting
     limiter.attack.value = 0.001; // Fast attack
     limiter.release.value = 0.1; // Medium release
-    master.connect(limiter);
-    
+    master.connect(eqLow);
+    eqLow.connect(eqMid);
+    eqMid.connect(eqHigh);
+    eqHigh.connect(limiter);
+    this.eqLow = eqLow;
+    this.eqMid = eqMid;
+    this.eqHigh = eqHigh;
+
     const analyser = ctx.createAnalyser();
     analyser.fftSize = 256;
     analyser.smoothingTimeConstant = 0.78;
@@ -605,6 +632,37 @@ export class PianoEngine {
     return this.ctx;
   }
 
+  /** Volume generale dello strumento (0..1). */
+  setVolume(value: number): void {
+    this.volume = clamp(value, 0, 1);
+    if (this.master && this.ctx) {
+      this.master.gain.setTargetAtTime(this.volume, this.ctx.currentTime, 0.03);
+    }
+  }
+
+  getVolume(): number {
+    return this.volume;
+  }
+
+  /** Sensibilità/velocity globale delle note (0..1.5, default 1). */
+  setVelocity(value: number): void {
+    this.velocityScale = clamp(value, 0, 1.5);
+  }
+
+  /** Mini-EQ 3 bande in dB (-12..+12). */
+  setEq(band: 'low' | 'mid' | 'high', db: number): void {
+    const value = clamp(db, -12, 12);
+    this.eq[band] = value;
+    if (!this.ctx) return;
+    const now = this.ctx.currentTime;
+    const node = band === 'low' ? this.eqLow : band === 'mid' ? this.eqMid : this.eqHigh;
+    node?.gain.setTargetAtTime(value, now, 0.03);
+  }
+
+  getEq(): { low: number; mid: number; high: number } {
+    return { ...this.eq };
+  }
+
   setPreset(id: string): void {
     const found = SYNTH_PRESETS.find((p) => p.id === id);
     if (!found) return;
@@ -735,7 +793,7 @@ export class PianoEngine {
     filter.frequency.exponentialRampToValueAtTime(Math.max(60, Math.min(18000, baseCutoff + preset.filterEnv * 1.4)), now + Math.max(0.01, this.adsr.attack));
     filter.frequency.exponentialRampToValueAtTime(Math.max(60, baseCutoff), now + this.adsr.attack + this.adsr.decay);
 
-    const peak = Math.max(0.001, velocity * 0.32);
+    const peak = Math.max(0.001, velocity * 0.32 * this.velocityScale);
     const a = Math.max(0.002, this.adsr.attack);
     const d = Math.max(0.01, this.adsr.decay);
     const s = clamp(this.adsr.sustain, 0, 1);
