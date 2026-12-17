@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
-import { ArrowLeft, Maximize, Mic, MicOff, Minimize, Play, Square, X, Zap, Radio, Circle, GitBranch } from 'lucide-react';
+import { ArrowLeft, Maximize, Mic, MicOff, Minimize, Play, Square, X, Zap, Radio, Circle, GitBranch, ChevronLeft, ChevronRight } from 'lucide-react';
 import { SYNTH_PRESETS, PianoEngine, type PianoFxName } from '@/ui/audio/pianoEngine';
 import { closeDetachedModuleWindow, isDetachedModuleWindow } from '@/utils/detachedWindows';
 import { toggleAppFullscreen } from '@/utils/fullscreen';
@@ -29,18 +29,35 @@ const SCOPE_MODES = [
   { id: 'stereo', label: 'DOPPIA ONDA STEREO', icon: GitBranch },
 ] as const;
 
-/** I 10 banchi strumentali della workstation (mappati sui preset del motore). */
-const INSTRUMENT_BANKS: Array<{ id: string; label: string }> = [
-  { id: 'trance-lead', label: 'Trance Supersaw' },
-  { id: 'angelic-female-choir', label: 'Angelic Female Choir' },
-  { id: 'trance-diva-vocal', label: 'Trance Diva' },
-  { id: 'ethereal-heavenly-pad', label: 'Ethereal Pad' },
-  { id: 'eurodance', label: 'Eurodance' },
-  { id: 'house-organ', label: 'House Organ' },
-  { id: 'tech-sub', label: 'Tech Bass' },
-  { id: 'acid-303', label: 'Acid 303' },
-  { id: 'rock-guitar', label: 'Rock Guitar' },
-  { id: 'grand-piano', label: 'Grand Piano' },
+/** 20+ Banchi Sintetizzatori & Strumenti Estesi su 2 pagine */
+const SYNTH_BANKS_PAGE_1: Array<{ id: string; label: string; group: string }> = [
+  { id: 'trance-supersaw', label: 'Trance Supersaw', group: 'Lead' },
+  { id: 'eurodance-lead', label: 'Eurodance Lead', group: 'Lead' },
+  { id: 'deep-house-chord', label: 'Deep House Chord', group: 'Keys' },
+  { id: 'tech-house-bass', label: 'Tech House Bass', group: 'Bass' },
+  { id: 'acid-303', label: 'Acid 303', group: 'Bass' },
+  { id: 'rock-overdrive-guitar', label: 'Rock Overdrive Guitar', group: 'Guitar' },
+  { id: 'concert-grand-piano', label: 'Concert Grand Piano', group: 'Keys' },
+  { id: 'rhodes-e-piano', label: 'Rhodes E-Piano', group: 'Keys' },
+  { id: 'orchestral-strings', label: 'Orchestral Strings', group: 'Orchestral' },
+  { id: 'brass-section', label: 'Brass Section', group: 'Orchestral' },
+  { id: 'cosmic-pad', label: 'Cosmic Pad', group: 'Pad' },
+  { id: 'sub-808', label: 'Sub 808', group: 'Bass' },
+];
+
+const VOCAL_BANKS_PAGE_2: Array<{ id: string; label: string; group: string }> = [
+  { id: 'angelic-soprano-choir', label: 'Angelic Soprano Choir', group: 'Vocals' },
+  { id: 'trance-diva-ah', label: 'Trance Diva "Ah"', group: 'Vocals' },
+  { id: 'soulful-house-oh', label: 'Soulful House "Oh"', group: 'Vocals' },
+  { id: 'ethereal-female-harmony', label: 'Ethereal Female Harmony', group: 'Vocals' },
+  { id: 'heavenly-vocal-pad', label: 'Heavenly Vocal Pad', group: 'Vocals' },
+  { id: 'cosmic-pad', label: 'Cosmic Pad', group: 'Pad' },
+  { id: 'choir', label: 'Choir', group: 'Pad' },
+  { id: 'ethereal-heavenly-pad', label: 'Ethereal Heavenly Pad', group: 'Pad' },
+  { id: 'angelic-female-choir', label: 'Angelic Female Choir', group: 'Vocals' },
+  { id: 'trance-diva-vocal', label: 'Trance Diva Vocal', group: 'Vocals' },
+  { id: 'house-organ', label: 'House Organ', group: 'Keys' },
+  { id: 'tech-sub', label: 'Tech Sub', group: 'Bass' },
 ];
 
 const HARDWARE_PADS = [
@@ -52,6 +69,25 @@ const HARDWARE_PADS = [
   { id: 6, label: 'PERC', note: 48 },
   { id: 7, label: 'FX 1', note: 51 },
   { id: 8, label: 'FX 2', note: 54 },
+];
+
+const SAMPLER_PADS: Array<{ id: number; label: string; note: number; color: string }> = [
+  { id: 1, label: 'SAMPLE 1', note: 48, color: '#00f3ff' },
+  { id: 2, label: 'SAMPLE 2', note: 50, color: '#00e5ff' },
+  { id: 3, label: 'SAMPLE 3', note: 52, color: '#00d4ff' },
+  { id: 4, label: 'SAMPLE 4', note: 53, color: '#7a2bff' },
+  { id: 5, label: 'SAMPLE 5', note: 55, color: '#bc13fe' },
+  { id: 6, label: 'SAMPLE 6', note: 57, color: '#ff00aa' },
+  { id: 7, label: 'SAMPLE 7', note: 59, color: '#ff2df0' },
+  { id: 8, label: 'SAMPLE 8', note: 60, color: '#ff5c8d' },
+  { id: 9, label: 'SAMPLE 9', note: 62, color: '#ffb000' },
+  { id: 10, label: 'SAMPLE 10', note: 64, color: '#eaff00' },
+  { id: 11, label: 'SAMPLE 11', note: 65, color: '#39ff14' },
+  { id: 12, label: 'SAMPLE 12', note: 67, color: '#00ff88' },
+  { id: 13, label: 'SAMPLE 13', note: 69, color: '#00f3ff' },
+  { id: 14, label: 'SAMPLE 14', note: 71, color: '#7a2bff' },
+  { id: 15, label: 'SAMPLE 15', note: 72, color: '#ff00aa' },
+  { id: 16, label: 'SAMPLE 16', note: 74, color: '#ffb000' },
 ];
 
 function noteName(midi: number): string {
@@ -67,21 +103,23 @@ const EMPTY_STEPS: Array<{ on: boolean; offsetIndex: number }> = Array.from({ le
   offsetIndex: 0,
 }));
 
-interface KnobProps {
+interface PrecisionKnobProps {
   label: string;
   value: number;
   min: number;
   max: number;
   step: number;
   unit?: string;
-  compact?: boolean;
   onChange: (value: number) => void;
+  onMinus: () => void;
+  onPlus: () => void;
+  decimals?: number;
 }
 
-/** Manopola 3D trascinabile verticalmente (mouse / touch). */
-function PnoKnob({ label, value, min, max, step, unit = '', compact = false, onChange }: KnobProps) {
+function PrecisionKnob({ label, value, min, max, step, unit = '', onChange, onMinus, onPlus, decimals = 0 }: PrecisionKnobProps) {
   const dragRef = useRef<{ startY: number; startVal: number } | null>(null);
   const pct = clamp((value - min) / (max - min), 0, 1);
+  const displayValue = decimals > 0 ? value.toFixed(decimals) : String(Math.round(value));
 
   const onPointerDown = (event: ReactPointerEvent<HTMLDivElement>) => {
     event.preventDefault();
@@ -108,31 +146,53 @@ function PnoKnob({ label, value, min, max, step, unit = '', compact = false, onC
   };
 
   return (
-    <div className={`pno-knob ${compact ? 'pno-knob--compact' : ''}`}>
-      <div className="pno-knob__label">{label}</div>
-      <div
-        className="pno-knob__dial"
-        role="slider"
-        aria-label={label}
-        aria-valuemin={min}
-        aria-valuemax={max}
-        aria-valuenow={value}
-        onPointerDown={onPointerDown}
-      >
+    <div className="pws-knob">
+      <div className="pws-knob__label">{label}</div>
+      <div className="pws-knob__controls">
+        <button
+          type="button"
+          className="pws-knob__btn pws-knob__btn--minus"
+          onClick={onMinus}
+          onMouseDown={(e) => e.stopPropagation()}
+          onTouchStart={(e) => e.stopPropagation()}
+          aria-label={`Decrease ${label}`}
+          title={`Decrease ${label}`}
+        >
+          −
+        </button>
         <div
-          className="pno-knob__ring"
-          style={{
-            background: `conic-gradient(from 225deg, var(--accent) 0deg ${pct * 270}deg, rgba(255,255,255,0.12) ${pct * 270}deg 270deg, transparent 270deg 360deg)`,
-          }}
-        />
-        <div className="pno-knob__cap">
-          <div className="pno-knob__marker" style={{ transform: `rotate(${pct * 270 - 135}deg)` }} />
+          className="pws-knob__dial"
+          role="slider"
+          aria-label={label}
+          aria-valuemin={min}
+          aria-valuemax={max}
+          aria-valuenow={value}
+          onPointerDown={onPointerDown}
+          style={{ cursor: 'grab' }}
+        >
+          <div
+            className="pws-knob__ring"
+            style={{
+              background: `conic-gradient(from 225deg, var(--accent) 0deg ${pct * 270}deg, rgba(255,255,255,0.12) ${pct * 270}deg 270deg, transparent 270deg 360deg)`,
+            }}
+          />
+          <div className="pws-knob__cap">
+            <div className="pws-knob__marker" style={{ transform: `rotate(${pct * 270 - 135}deg)` }} />
+          </div>
         </div>
+        <button
+          type="button"
+          className="pws-knob__btn pws-knob__btn--plus"
+          onClick={onPlus}
+          onMouseDown={(e) => e.stopPropagation()}
+          onTouchStart={(e) => e.stopPropagation()}
+          aria-label={`Increase ${label}`}
+          title={`Increase ${label}`}
+        >
+          +
+        </button>
       </div>
-      <div className="pno-knob__value">
-        {value}
-        {unit}
-      </div>
+      <div className="pws-knob__value">{displayValue}{unit}</div>
     </div>
   );
 }
@@ -144,7 +204,7 @@ interface PianoStudioViewProps {
 
 export default function PianoStudioView({ embedded = false, onBack }: PianoStudioViewProps) {
   const engine = useMemo(() => new PianoEngine(), []);
-  const [presetId, setPresetId] = useState(INSTRUMENT_BANKS[0].id);
+  const [presetId, setPresetId] = useState(SYNTH_BANKS_PAGE_1[0].id);
   const [octave, setOctave] = useState(3);
   const [cutoff, setCutoff] = useState(55);
   const [resonance, setResonance] = useState(20);
@@ -172,7 +232,7 @@ export default function PianoStudioView({ embedded = false, onBack }: PianoStudi
   const [seqSteps, setSeqSteps] = useState(EMPTY_STEPS);
   const [seqRoot] = useState(60);
   const [currentStep, setCurrentStep] = useState(-1);
-  const [showPadMode, setShowPadMode] = useState<'seq' | 'drum'>('seq');
+  const [showPadMode, setShowPadMode] = useState<'seq' | 'drum' | 'sampler'>('seq');
   const [activePad, setActivePad] = useState<number | null>(null);
   const [micReady, setMicReady] = useState(false);
   const [vocoder, setVocoder] = useState(false);
@@ -183,6 +243,13 @@ export default function PianoStudioView({ embedded = false, onBack }: PianoStudi
   const [glide, setGlide] = useState(0);
   const [unison, setUnison] = useState(0);
   const [scopeMode, setScopeMode] = useState<typeof SCOPE_MODES[number]['id']>('neon');
+  const [bankPage, setBankPage] = useState(1);
+  const [lfoRate, setLfoRate] = useState(5);
+  const [lfoDepth, setLfoDepth] = useState(0);
+  const [spaceReverb, setSpaceReverb] = useState(0.3);
+  const [stereoDelay, setStereoDelay] = useState(0.2);
+  const [chorusAmount, setChorusAmount] = useState(0);
+  const [phaserAmount, setPhaserAmount] = useState(0);
 
   const heldRef = useRef<Set<number>>(new Set());
   const arpIndexRef = useRef(0);
@@ -194,10 +261,13 @@ export default function PianoStudioView({ embedded = false, onBack }: PianoStudi
   const scopeCanvasRef = useRef<HTMLCanvasElement>(null);
   const isPointerDownRef = useRef(false);
   const lastHoveredKeyRef = useRef<number | null>(null);
+  const samplerVoicesRef = useRef<Map<number, { osc: OscillatorNode; gain: GainNode }>>(new Map());
 
+  const currentBanks = bankPage === 1 ? SYNTH_BANKS_PAGE_1 : VOCAL_BANKS_PAGE_2;
   const preset = SYNTH_PRESETS.find((p) => p.id === presetId) ?? SYNTH_PRESETS[0];
   const baseMidi = (octave + 1) * 12;
   const rangeEnd = baseMidi + 24;
+  const octaveDisplay = `OCT: ${octave >= 0 ? '+' : ''}${octave}`;
 
   useEffect(() => () => engine.dispose(), [engine]);
 
@@ -325,7 +395,6 @@ export default function PianoStudioView({ embedded = false, onBack }: PianoStudi
 
       switch (scopeMode) {
         case 'neon': {
-          // 1. ONDA NEON - Waveform classica neon glow
           if (!hasSignal) {
             for (let i = 0; i < timeData.length; i += 1) {
               timeData[i] = 128 + Math.sin(phase + i * 0.08) * 4;
@@ -349,7 +418,6 @@ export default function PianoStudioView({ embedded = false, onBack }: PianoStudi
           break;
         }
         case 'bars': {
-          // 2. SPETTRO BARRE LED - Barre spettrali stile LED meter
           if (stereo) {
             stereo.left.getByteFrequencyData(freqData);
           } else {
@@ -368,7 +436,6 @@ export default function PianoStudioView({ embedded = false, onBack }: PianoStudi
             grad.addColorStop(1, accent2);
             drawCtx.fillStyle = grad;
             drawCtx.fillRect(x, y, barW * 0.75, barH);
-            // Riflesso
             drawCtx.globalAlpha = 0.15;
             drawCtx.fillRect(x, h - barH * 0.3, barW * 0.75, barH * 0.25);
             drawCtx.globalAlpha = 1;
@@ -376,7 +443,6 @@ export default function PianoStudioView({ embedded = false, onBack }: PianoStudi
           break;
         }
         case 'lissajous': {
-          // 3. RADAR LISSAJOUS - Figura di Lissajous L/R
           if (stereo) {
             stereo.left.getByteTimeDomainData(timeData);
             const timeDataR = new Uint8Array(1024);
@@ -399,12 +465,10 @@ export default function PianoStudioView({ embedded = false, onBack }: PianoStudi
           break;
         }
         case 'stereo': {
-          // 4. DOPPIA ONDA STEREO - L e R sovrapposte
           if (stereo) {
             stereo.left.getByteTimeDomainData(timeData);
             const timeDataR = new Uint8Array(1024);
             stereo.right.getByteTimeDomainData(timeDataR);
-            // Canale L
             drawCtx.beginPath();
             let slice = w / timeData.length;
             for (let i = 0; i < timeData.length; i += 1) {
@@ -420,7 +484,6 @@ export default function PianoStudioView({ embedded = false, onBack }: PianoStudi
             drawCtx.shadowBlur = 6;
             drawCtx.stroke();
             drawCtx.shadowBlur = 0;
-            // Canale R
             drawCtx.beginPath();
             for (let i = 0; i < timeDataR.length; i += 1) {
               const v = (timeDataR[i] - 128) / 128;
@@ -434,8 +497,7 @@ export default function PianoStudioView({ embedded = false, onBack }: PianoStudi
             drawCtx.shadowBlur = 6;
             drawCtx.stroke();
             drawCtx.shadowBlur = 0;
-            // Labels
-            drawCtx.font = '10px Orbitron';
+            drawCtx.font = '12px Orbitron';
             drawCtx.fillStyle = accent;
             drawCtx.fillText('L', 10, h * 0.3);
             drawCtx.fillStyle = accent2;
@@ -459,8 +521,8 @@ export default function PianoStudioView({ embedded = false, onBack }: PianoStudi
     const onDown = (event: KeyboardEvent) => {
       if (isTyping(event.target) || event.repeat || event.ctrlKey || event.metaKey || event.altKey) return;
       const key = event.key.toLowerCase();
-      if (key === 'z') { setOctave((v) => clamp(v - 1, 1, 6)); return; }
-      if (key === 'x') { setOctave((v) => clamp(v + 1, 1, 6)); return; }
+      if (key === 'z') { setOctave((v) => clamp(v - 1, -2, 2)); return; }
+      if (key === 'x') { setOctave((v) => clamp(v + 1, -2, 2)); return; }
       if (key === ' ') { setSustain((v) => !v); event.preventDefault(); return; }
       if (key in KEY_BOARD_MAP) {
         event.preventDefault();
@@ -548,7 +610,6 @@ export default function PianoStudioView({ embedded = false, onBack }: PianoStudi
               midi = held[Math.floor(Math.random() * held.length)];
               break;
             case 'trancegate': {
-              // Trance gate: suona note corte con pattern ritmico
               const gatePattern = [1, 0, 1, 0, 1, 1, 0, 1];
               const gateIdx = arpIndexRef.current % gatePattern.length;
               if (gatePattern[gateIdx]) {
@@ -632,7 +693,6 @@ export default function PianoStudioView({ embedded = false, onBack }: PianoStudi
     }
   });
 
-  // Ruota MOD fissa: NON torna al centro al rilascio
   const updateWheel = (kind: 'bend' | 'mod', clientY: number, rect: DOMRect) => {
     const ratio = 1 - clamp((clientY - rect.top) / rect.height, 0, 1);
     if (kind === 'bend') setBend(Math.round((ratio * 2 - 1) * 2 * 10) / 10);
@@ -645,14 +705,8 @@ export default function PianoStudioView({ embedded = false, onBack }: PianoStudi
   }, []);
 
   const goBack = useCallback(() => {
-    if (onBack) {
-      onBack();
-      return;
-    }
-    if (typeof window !== 'undefined' && isDetachedModuleWindow()) {
-      closeDetachedModuleWindow();
-      return;
-    }
+    if (onBack) { onBack(); return; }
+    if (typeof window !== 'undefined' && isDetachedModuleWindow()) { closeDetachedModuleWindow(); return; }
     if (typeof window !== 'undefined') {
       const url = new URL(window.location.href);
       url.searchParams.delete('module');
@@ -707,26 +761,6 @@ export default function PianoStudioView({ embedded = false, onBack }: PianoStudi
     setBend(0);
   };
 
-  const fxControls: Array<{ id: string; label: string; value: number; onChange: (v: number) => void }> = [
-    {
-      id: 'reverb', label: 'REVERB', value: Math.round(fx.reverb * 100),
-      onChange: (v) => setFx((p) => ({ ...p, reverb: v / 100 })),
-    },
-    {
-      id: 'delay', label: 'DELAY', value: Math.round(fx.delay * 100),
-      onChange: (v) => setFx((p) => ({ ...p, delay: v / 100 })),
-    },
-    {
-      id: 'phaser', label: 'CHORUS/PHASER', value: Math.round(Math.max(fx.phaser, fx.flanger) * 100),
-      onChange: (v) => setFx((p) => ({ ...p, phaser: v / 100, flanger: v / 100 })),
-    },
-    {
-      id: 'micfx', label: 'VOICE/MIC FX', value: Math.round(fx.formant * 100),
-      onChange: (v) => setFx((p) => ({ ...p, formant: v / 100 })),
-    },
-  ];
-
-  /* ---------- Handler per tastiera con glissando ---------- */
   const handleKeyPointerDown = (e: ReactPointerEvent<HTMLDivElement>, midi: number) => {
     e.preventDefault();
     isPointerDownRef.current = true;
@@ -763,34 +797,728 @@ export default function PianoStudioView({ embedded = false, onBack }: PianoStudi
     releaseNote(midi);
   };
 
+  // Marquee component for long text
+  const MarqueeText = ({ text, className = '' }: { text: string; className?: string }) => (
+    <div className={`pws-marquee ${className}`}>
+      <span>{text}</span>
+      <span>{text}</span>
+    </div>
+  );
+
+  // Precision knob helpers
+  const onCutoffMinus = () => setCutoff(v => clamp(v - 1, 0, 100));
+  const onCutoffPlus = () => setCutoff(v => clamp(v + 1, 0, 100));
+  const onResonanceMinus = () => setResonance(v => clamp(v - 1, 0, 100));
+  const onResonancePlus = () => setResonance(v => clamp(v + 1, 0, 100));
+  const onAttackMinus = () => setAdsr(p => ({ ...p, attack: clamp(p.attack - 0.01, 0, 10) }));
+  const onAttackPlus = () => setAdsr(p => ({ ...p, attack: clamp(p.attack + 0.01, 0, 10) }));
+  const onDecayMinus = () => setAdsr(p => ({ ...p, decay: clamp(p.decay - 0.01, 0, 10) }));
+  const onDecayPlus = () => setAdsr(p => ({ ...p, decay: clamp(p.decay + 0.01, 0, 10) }));
+  const onSustainMinus = () => setAdsr(p => ({ ...p, sustain: clamp(p.sustain - 0.01, 0, 1) }));
+  const onSustainPlus = () => setAdsr(p => ({ ...p, sustain: clamp(p.sustain + 0.01, 0, 1) }));
+  const onReleaseMinus = () => setAdsr(p => ({ ...p, release: clamp(p.release - 0.01, 0, 10) }));
+  const onReleasePlus = () => setAdsr(p => ({ ...p, release: clamp(p.release + 0.01, 0, 10) }));
+  const onGlideMinus = () => setGlide(v => clamp(v - 0.01, 0, 1));
+  const onGlidePlus = () => setGlide(v => clamp(v + 0.01, 0, 1));
+  const onUnisonMinus = () => setUnison(v => clamp(v - 0.01, 0, 1));
+  const onUnisonPlus = () => setUnison(v => clamp(v + 0.01, 0, 1));
+  const onLfoRateMinus = () => setLfoRate(v => clamp(v - 0.1, 0.1, 50));
+  const onLfoRatePlus = () => setLfoRate(v => clamp(v + 0.1, 0.1, 50));
+  const onLfoDepthMinus = () => setLfoDepth(v => clamp(v - 0.01, 0, 1));
+  const onLfoDepthPlus = () => setLfoDepth(v => clamp(v + 0.01, 0, 1));
+  const onSpaceReverbMinus = () => setSpaceReverb(v => clamp(v - 0.01, 0, 1));
+  const onSpaceReverbPlus = () => setSpaceReverb(v => clamp(v + 0.01, 0, 1));
+  const onStereoDelayMinus = () => setStereoDelay(v => clamp(v - 0.01, 0, 1));
+  const onStereoDelayPlus = () => setStereoDelay(v => clamp(v + 0.01, 0, 1));
+  const onChorusMinus = () => setChorusAmount(v => clamp(v - 0.01, 0, 1));
+  const onChorusPlus = () => setChorusAmount(v => clamp(v + 0.01, 0, 1));
+  const onPhaserMinus = () => setPhaserAmount(v => clamp(v - 0.01, 0, 1));
+  const onPhaserPlus = () => setPhaserAmount(v => clamp(v + 0.01, 0, 1));
+  const onVolumeMinus = () => setVolume(v => clamp(v - 1, 0, 100));
+  const onVolumePlus = () => setVolume(v => clamp(v + 1, 0, 100));
+  const onVelocityMinus = () => setVelocity(v => clamp(v - 1, 0, 100));
+  const onVelocityPlus = () => setVelocity(v => clamp(v + 1, 0, 100));
+
   return (
-    <div className={`module-view piano-view pno-workstation ${embedded ? 'module-view--embedded' : ''}`}>
+    <div className={`module-view piano-view pws-workstation ${embedded ? 'module-view--embedded' : ''}`}>
       {/* Azioni overlay */}
-      <div className="pno-actions">
+      <div className="pws-actions">
         <button
           type="button"
-          className="pno-action-btn pno-action-btn--full"
+          className="pws-action-btn pws-action-btn--full"
           onClick={() => void toggleFullscreen()}
           title={isFullscreen ? 'Riduci finestra' : 'Schermo intero'}
         >
-          {isFullscreen ? <Minimize size={11} /> : <Maximize size={11} />}
+          {isFullscreen ? <Minimize size={12} /> : <Maximize size={12} />}
           {isFullscreen ? 'RIDUCI' : 'SCHERMO INTERO'}
         </button>
-        <button type="button" className="pno-action-btn pno-action-btn--back" onClick={goBack}>
-          <ArrowLeft size={11} /> Torna alla Consolle DJ
+        <button type="button" className="pws-action-btn pws-action-btn--back" onClick={goBack}>
+          <ArrowLeft size={12} /> Torna alla Consolle DJ
         </button>
-        <button type="button" className="pno-action-btn pno-action-btn--close" onClick={goBack}>
-          <X size={11} /> Chiudi
+        <button type="button" className="pws-action-btn pws-action-btn--close" onClick={goBack}>
+          <X size={12} /> Chiudi
         </button>
       </div>
 
-      {/* ===== PLANCIA SUPERIORE HARDWARE (~48%) ===== */}
-      <header className="pno-hardware">
-        {/* SINISTRA: Pad RGB / Step Sequencer + Wheels + OCT/SUSTAIN/ARP + GLIDE/UNISON/ARP PATTERN */}
-        <section className="pno-section pno-left" aria-label="Pad, ruote e controlli">
-          <div className="pno-wheels">
+      {/* ===== WORKSTATION LAYOUT: 70% TOP / 30% BOTTOM ===== */}
+      <div className="pws-layout">
+        {/* TOP 70% - COMPOSITION SUITE */}
+        <section className="pws-top-panel" aria-label="Composition Suite">
+          {/* LEFT: Synth Banks + Sampler/Sequencer + Pad Controls */}
+          <div className="pws-left-column">
+            {/* Synth & Vocal Banks - 2 Pages */}
+            <div className="pws-banks-section">
+              <div className="pws-banks-header">
+                <h3 className="pws-section-title">
+                  <MarqueeText text={bankPage === 1 ? 'SINTETIZZATORI & STRUMENTI' : 'VOCALIST DONNE REALI'} />
+                </h3>
+                <div className="pws-page-nav">
+                  <button
+                    type="button"
+                    className={`pws-page-btn ${bankPage === 1 ? 'is-active' : ''}`}
+                    onClick={() => setBankPage(1)}
+                    aria-label="Pagina 1: Sintetizzatori"
+                    title="Sintetizzatori & Strumenti"
+                  >
+                    <span className="pws-page-num">1</span>
+                    <span className="pws-page-label">SYNTH</span>
+                  </button>
+                  <button
+                    type="button"
+                    className={`pws-page-btn ${bankPage === 2 ? 'is-active' : ''}`}
+                    onClick={() => setBankPage(2)}
+                    aria-label="Pagina 2: Vocalist"
+                    title="Vocalist Donne Reali"
+                  >
+                    <span className="pws-page-num">2</span>
+                    <span className="pws-page-label">VOCAL</span>
+                  </button>
+                </div>
+              </div>
+              <div className="pws-banks-grid" role="group" aria-label={bankPage === 1 ? 'Synthesizer Banks' : 'Vocal Banks'}>
+                {currentBanks.map((bank, index) => (
+                  <button
+                    key={bank.id}
+                    type="button"
+                    className={`pws-bank-btn ${presetId === bank.id ? 'is-active' : ''}`}
+                    onClick={() => selectPreset(bank.id)}
+                    aria-pressed={presetId === bank.id}
+                    title={bank.label}
+                  >
+                    <span className="pws-bank__num">{String(index + 1).padStart(2, '0')}</span>
+                    <MarqueeText text={bank.label} className="pws-bank__label" />
+                    <span className="pws-bank__group">{bank.group}</span>
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {/* Sampler & Sequencer 16 Pad Multi-Mode */}
+            <div className="pws-sampler-section">
+              <div className="pws-sampler-header">
+                <h3 className="pws-section-title">
+                  <MarqueeText text="CAMPIONATORE & SEQUENCER 16 PAD" />
+                </h3>
+                <div className="pws-pad-mode-toggle" role="group" aria-label="Pad Mode">
+                  <button
+                    type="button"
+                    className={`pws-pad-mode-btn ${showPadMode === 'seq' ? 'is-active' : ''}`}
+                    onClick={() => setShowPadMode('seq')}
+                    title="Step Sequencer 16 Step"
+                  >
+                    SEQ
+                  </button>
+                  <button
+                    type="button"
+                    className={`pws-pad-mode-btn ${showPadMode === 'drum' ? 'is-active' : ''}`}
+                    onClick={() => setShowPadMode('drum')}
+                    title="Drum Kit Completo"
+                  >
+                    DRUM
+                  </button>
+                  <button
+                    type="button"
+                    className={`pws-pad-mode-btn ${showPadMode === 'sampler' ? 'is-active' : ''}`}
+                    onClick={() => setShowPadMode('sampler')}
+                    title="Campionatore Strumenti & Voci"
+                  >
+                    SAMPLE
+                  </button>
+                </div>
+              </div>
+              <div
+                className={`pws-pad-grid ${showPadMode === 'drum' ? 'is-drum' : showPadMode === 'sampler' ? 'is-sampler' : ''}`}
+                role="group"
+                aria-label={showPadMode === 'seq' ? 'Step Sequencer 16 step' : showPadMode === 'drum' ? 'Drum Pads RGB' : 'Sampler 16 Pad'}
+              >
+                {showPadMode === 'seq' ? (
+                  seqSteps.map((step, index) => (
+                    <button
+                      key={index}
+                      type="button"
+                      className={`pws-pad ${step.on ? 'is-on' : ''} ${currentStep === index ? 'is-current' : ''}`}
+                      style={{ ['--pad-hue' as string]: `${(index * 22.5) % 360}` }}
+                      onClick={() => setSeqSteps((prev) => prev.map((item, i) => (i === index ? { ...item, on: !item.on } : item)))}
+                      onContextMenu={(e) => {
+                        e.preventDefault();
+                        setSeqSteps((prev) => prev.map((item, i) => (
+                          i === index ? { ...item, offsetIndex: (item.offsetIndex + 1) % SEQ_OFFSETS.length } : item
+                        )));
+                      }}
+                      aria-pressed={step.on}
+                      title={`Step ${index + 1} · ${noteName(seqRoot + SEQ_OFFSETS[step.offsetIndex])}`}
+                    >
+                      <span className="pws-pad__num">{index + 1}</span>
+                    </button>
+                  ))
+                ) : showPadMode === 'drum' ? (
+                  HARDWARE_PADS.map((pad) => (
+                    <button
+                      key={pad.id}
+                      type="button"
+                      className={`pws-pad pws-pad--drum ${activePad === pad.id - 1 ? 'is-hit' : ''}`}
+                      style={{ ['--pad-hue' as string]: `${(pad.id - 1) * 38}` }}
+                      onPointerDown={(e) => { e.preventDefault(); handlePadPress(pad.note, pad.id - 1); }}
+                      onPointerUp={() => handlePadRelease(pad.id - 1)}
+                      onPointerLeave={() => handlePadRelease(pad.id - 1)}
+                      onPointerCancel={() => handlePadRelease(pad.id - 1)}
+                      aria-label={`Drum Pad ${pad.label}`}
+                    >
+                      <span className="pws-pad__label">{pad.label}</span>
+                    </button>
+                  ))
+                ) : (
+                  SAMPLER_PADS.map((pad) => (
+                    <button
+                      key={pad.id}
+                      type="button"
+                      className={`pws-pad pws-pad--sampler ${activePad === pad.id - 1 ? 'is-hit' : ''}`}
+                      style={{ ['--pad-color' as string]: pad.color }}
+                      onPointerDown={(e) => { e.preventDefault(); handlePadPress(pad.note, pad.id - 1); }}
+                      onPointerUp={() => handlePadRelease(pad.id - 1)}
+                      onPointerLeave={() => handlePadRelease(pad.id - 1)}
+                      onPointerCancel={() => handlePadRelease(pad.id - 1)}
+                      aria-label={`Sampler Pad ${pad.label}`}
+                    >
+                      <span className="pws-pad__label">{pad.label}</span>
+                      <span className="pws-pad__note">{noteName(pad.note)}</span>
+                    </button>
+                  ))
+                )}
+              </div>
+              <button
+                type="button"
+                className={`pws-seq-run ${seqOn ? 'is-on' : ''}`}
+                onClick={() => setSeqOn((v) => !v)}
+                title={seqOn ? 'Ferma sequencer' : 'Avvia sequencer'}
+                aria-label={seqOn ? 'Ferma sequencer' : 'Avvia sequencer'}
+              >
+                {seqOn ? <Square size={10} /> : <Play size={10} />}
+                <span>16 STEP SEQUENCER</span>
+              </button>
+            </div>
+          </div>
+
+          {/* CENTER: Oscilloscope + Modulation & Synthesis Controls */}
+          <div className="pws-center-column">
+            {/* Oscilloscope */}
+            <div className="pws-scope-section">
+              <div className="pws-scope-head">
+                <span className="pws-scope-title">OSCILLOSCOPIO</span>
+                <MarqueeText text={preset.label} className="pws-scope-preset" />
+                <span className="pws-scope-group">{preset.group}</span>
+                <div className="pws-scope-mode-select" role="group" aria-label="Oscilloscope Mode">
+                  {SCOPE_MODES.map((mode) => (
+                    <button
+                      key={mode.id}
+                      type="button"
+                      className={`pws-scope-mode-btn ${scopeMode === mode.id ? 'is-active' : ''}`}
+                      onClick={() => setScopeMode(mode.id)}
+                      title={mode.label}
+                      aria-pressed={scopeMode === mode.id}
+                    >
+                      <mode.icon size={12} />
+                      <span className="pws-scope-mode-text">{mode.label}</span>
+                    </button>
+                  ))}
+                </div>
+              </div>
+              <canvas ref={scopeCanvasRef} className="pws-scope-canvas" aria-hidden />
+            </div>
+
+            {/* Modulation & Synthesis Complete Controls */}
+            <div className="pws-modulation-section">
+              <h3 className="pws-section-title">
+                <MarqueeText text="MODULAZIONE & SINTESI COMPLETA" />
+              </h3>
+              <div className="pws-mod-grid">
+                {/* ADSR */}
+                <div className="pws-mod-group">
+                  <h4 className="pws-mod-group-title">ENVELOPE ADSR</h4>
+                  <div className="pws-knobs-row">
+                    <PrecisionKnob
+                      label="ATTACK"
+                      value={adsr.attack}
+                      min={0}
+                      max={10}
+                      step={0.01}
+                      unit="s"
+                      decimals={2}
+                      onChange={(v) => setAdsr(p => ({ ...p, attack: v }))}
+                      onMinus={onAttackMinus}
+                      onPlus={onAttackPlus}
+                    />
+                    <PrecisionKnob
+                      label="DECAY"
+                      value={adsr.decay}
+                      min={0}
+                      max={10}
+                      step={0.01}
+                      unit="s"
+                      decimals={2}
+                      onChange={(v) => setAdsr(p => ({ ...p, decay: v }))}
+                      onMinus={onDecayMinus}
+                      onPlus={onDecayPlus}
+                    />
+                    <PrecisionKnob
+                      label="SUSTAIN"
+                      value={adsr.sustain}
+                      min={0}
+                      max={1}
+                      step={0.01}
+                      unit=""
+                      decimals={2}
+                      onChange={(v) => setAdsr(p => ({ ...p, sustain: v }))}
+                      onMinus={onSustainMinus}
+                      onPlus={onSustainPlus}
+                    />
+                    <PrecisionKnob
+                      label="RELEASE"
+                      value={adsr.release}
+                      min={0}
+                      max={10}
+                      step={0.01}
+                      unit="s"
+                      decimals={2}
+                      onChange={(v) => setAdsr(p => ({ ...p, release: v }))}
+                      onMinus={onReleaseMinus}
+                      onPlus={onReleasePlus}
+                    />
+                  </div>
+                </div>
+
+                {/* LFO Modulation */}
+                <div className="pws-mod-group">
+                  <h4 className="pws-mod-group-title">LFO MODULAZIONE</h4>
+                  <div className="pws-knobs-row">
+                    <PrecisionKnob
+                      label="RATE"
+                      value={lfoRate}
+                      min={0.1}
+                      max={50}
+                      step={0.1}
+                      unit="Hz"
+                      decimals={1}
+                      onChange={setLfoRate}
+                      onMinus={onLfoRateMinus}
+                      onPlus={onLfoRatePlus}
+                    />
+                    <PrecisionKnob
+                      label="DEPTH"
+                      value={lfoDepth}
+                      min={0}
+                      max={1}
+                      step={0.01}
+                      unit=""
+                      decimals={2}
+                      onChange={setLfoDepth}
+                      onMinus={onLfoDepthMinus}
+                      onPlus={onLfoDepthPlus}
+                    />
+                  </div>
+                </div>
+
+                {/* Glide / Portamento / Unison */}
+                <div className="pws-mod-group">
+                  <h4 className="pws-mod-group-title">GLIDE / UNISON</h4>
+                  <div className="pws-knobs-row">
+                    <PrecisionKnob
+                      label="GLIDE"
+                      value={glide}
+                      min={0}
+                      max={1}
+                      step={0.01}
+                      unit="s"
+                      decimals={2}
+                      onChange={setGlide}
+                      onMinus={onGlideMinus}
+                      onPlus={onGlidePlus}
+                    />
+                    <PrecisionKnob
+                      label="UNISON"
+                      value={unison}
+                      min={0}
+                      max={1}
+                      step={0.01}
+                      unit=""
+                      decimals={2}
+                      onChange={setUnison}
+                      onMinus={onUnisonMinus}
+                      onPlus={onUnisonPlus}
+                    />
+                  </div>
+                </div>
+
+                {/* Arpeggiator Pattern */}
+                <div className="pws-mod-group">
+                  <h4 className="pws-mod-group-title">ARPEGGIATORE</h4>
+                  <div className="pws-arp-controls">
+                    <div className="pws-arp-row">
+                      <label className="pws-arp-label">DIVISIONE</label>
+                      <select
+                        className="pws-select"
+                        value={arpDivision}
+                        onChange={(e) => setArpDivision(e.target.value as '8' | '16' | '32')}
+                        aria-label="Arpeggiator division"
+                      >
+                        <option value="8">1/8</option>
+                        <option value="16">1/16</option>
+                        <option value="32">1/32</option>
+                      </select>
+                    </div>
+                    <div className="pws-arp-row">
+                      <label className="pws-arp-label">PATTERN</label>
+                      <select
+                        className="pws-select"
+                        value={arpPattern}
+                        onChange={(e) => setArpPattern(e.target.value as typeof ARP_PATTERNS[number]['id'])}
+                        aria-label="Arpeggiator pattern"
+                      >
+                        {ARP_PATTERNS.map((p) => (
+                          <option key={p.id} value={p.id}>{p.icon} {p.label}</option>
+                        ))}
+                      </select>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Spatial Effects */}
+                <div className="pws-mod-group">
+                  <h4 className="pws-mod-group-title">EFFETTI SPAZIALI</h4>
+                  <div className="pws-knobs-row">
+                    <PrecisionKnob
+                      label="SPACE REVERB"
+                      value={spaceReverb}
+                      min={0}
+                      max={1}
+                      step={0.01}
+                      unit=""
+                      decimals={2}
+                      onChange={(v) => { setSpaceReverb(v); setFx(p => ({ ...p, reverb: v })); }}
+                      onMinus={onSpaceReverbMinus}
+                      onPlus={onSpaceReverbPlus}
+                    />
+                    <PrecisionKnob
+                      label="STEREO DELAY"
+                      value={stereoDelay}
+                      min={0}
+                      max={1}
+                      step={0.01}
+                      unit=""
+                      decimals={2}
+                      onChange={(v) => { setStereoDelay(v); setFx(p => ({ ...p, delay: v })); }}
+                      onMinus={onStereoDelayMinus}
+                      onPlus={onStereoDelayPlus}
+                    />
+                    <PrecisionKnob
+                      label="CHORUS"
+                      value={chorusAmount}
+                      min={0}
+                      max={1}
+                      step={0.01}
+                      unit=""
+                      decimals={2}
+                      onChange={setChorusAmount}
+                      onMinus={onChorusMinus}
+                      onPlus={onChorusPlus}
+                    />
+                    <PrecisionKnob
+                      label="PHASER"
+                      value={phaserAmount}
+                      min={0}
+                      max={1}
+                      step={0.01}
+                      unit=""
+                      decimals={2}
+                      onChange={setPhaserAmount}
+                      onMinus={onPhaserMinus}
+                      onPlus={onPhaserPlus}
+                    />
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          {/* RIGHT: Master Controls + EQ + FX + Jog Wheel */}
+          <div className="pws-right-column">
+            {/* Master Volume / Velocity / Cutoff / Resonance */}
+            <div className="pws-master-section">
+              <h3 className="pws-section-title">
+                <MarqueeText text="CONTROLLI MASTER" />
+              </h3>
+              <div className="pws-knobs-row">
+                <PrecisionKnob
+                  label="VOLUME"
+                  value={volume}
+                  min={0}
+                  max={100}
+                  step={1}
+                  unit="%"
+                  onChange={setVolume}
+                  onMinus={onVolumeMinus}
+                  onPlus={onVolumePlus}
+                />
+                <PrecisionKnob
+                  label="VELOCITY"
+                  value={velocity}
+                  min={0}
+                  max={100}
+                  step={1}
+                  unit="%"
+                  onChange={setVelocity}
+                  onMinus={onVelocityMinus}
+                  onPlus={onVelocityPlus}
+                />
+                <PrecisionKnob
+                  label="CUTOFF"
+                  value={cutoff}
+                  min={0}
+                  max={100}
+                  step={1}
+                  unit="%"
+                  onChange={setCutoff}
+                  onMinus={onCutoffMinus}
+                  onPlus={onCutoffPlus}
+                />
+                <PrecisionKnob
+                  label="RESONANCE"
+                  value={resonance}
+                  min={0}
+                  max={100}
+                  step={1}
+                  unit="%"
+                  onChange={setResonance}
+                  onMinus={onResonanceMinus}
+                  onPlus={onResonancePlus}
+                />
+              </div>
+            </div>
+
+            {/* Mini EQ 3 Band */}
+            <div className="pws-eq-section">
+              <h3 className="pws-section-title">
+                <MarqueeText text="MINI EQ 3 BANDE" />
+              </h3>
+              <div className="pws-eq-grid" aria-label="Mini EQ 3 bande">
+                {(['high', 'mid', 'low'] as const).map((band) => (
+                  <label key={band} className="pws-eq-band">
+                    <span className="pws-eq-label">{band === 'low' ? 'LOW' : band === 'mid' ? 'MID' : 'HIGH'}</span>
+                    <input
+                      type="range"
+                      className="pws-eq-slider"
+                      min={-12}
+                      max={12}
+                      step={1}
+                      value={eq[band]}
+                      onChange={(e) => setEq((prev) => ({ ...prev, [band]: Number(e.target.value) }))}
+                      aria-label={`EQ ${band}`}
+                    />
+                    <span className="pws-eq-value">{eq[band] > 0 ? `+${eq[band]}` : eq[band]}</span>
+                  </label>
+                ))}
+              </div>
+            </div>
+
+            {/* FX Controls */}
+            <div className="pws-fx-section">
+              <h3 className="pws-section-title">
+                <MarqueeText text="EFFETTI MASTER" />
+              </h3>
+              <div className="pws-knobs-row">
+                <PrecisionKnob
+                  label="REVERB"
+                  value={Math.round(fx.reverb * 100)}
+                  min={0}
+                  max={100}
+                  step={1}
+                  unit="%"
+                  onChange={(v) => setFx(p => ({ ...p, reverb: v / 100 }))}
+                  onMinus={() => setFx(p => ({ ...p, reverb: clamp(p.reverb - 0.01, 0, 1) }))}
+                  onPlus={() => setFx(p => ({ ...p, reverb: clamp(p.reverb + 0.01, 0, 1) }))}
+                />
+                <PrecisionKnob
+                  label="DELAY"
+                  value={Math.round(fx.delay * 100)}
+                  min={0}
+                  max={100}
+                  step={1}
+                  unit="%"
+                  onChange={(v) => setFx(p => ({ ...p, delay: v / 100 }))}
+                  onMinus={() => setFx(p => ({ ...p, delay: clamp(p.delay - 0.01, 0, 1) }))}
+                  onPlus={() => setFx(p => ({ ...p, delay: clamp(p.delay + 0.01, 0, 1) }))}
+                />
+                <PrecisionKnob
+                  label="PHASER"
+                  value={Math.round(fx.phaser * 100)}
+                  min={0}
+                  max={100}
+                  step={1}
+                  unit="%"
+                  onChange={(v) => setFx(p => ({ ...p, phaser: v / 100 }))}
+                  onMinus={() => setFx(p => ({ ...p, phaser: clamp(p.phaser - 0.01, 0, 1) }))}
+                  onPlus={() => setFx(p => ({ ...p, phaser: clamp(p.phaser + 0.01, 0, 1) }))}
+                />
+                <PrecisionKnob
+                  label="FORMANT"
+                  value={Math.round(fx.formant * 100)}
+                  min={0}
+                  max={100}
+                  step={1}
+                  unit="%"
+                  onChange={(v) => setFx(p => ({ ...p, formant: v / 100 }))}
+                  onMinus={() => setFx(p => ({ ...p, formant: clamp(p.formant - 0.01, 0, 1) }))}
+                  onPlus={() => setFx(p => ({ ...p, formant: clamp(p.formant + 0.01, 0, 1) }))}
+                />
+              </div>
+            </div>
+
+            {/* Mini Jog Wheel */}
+            <div className="pws-jog-section">
+              <div
+                className={`pws-mini-jog ${jogLoop ? 'is-looping' : ''}`}
+                onPointerDown={onJogDown}
+                onPointerMove={onJogMove}
+                onPointerUp={onJogUp}
+                onPointerCancel={onJogUp}
+                role="application"
+                aria-label="Mini jog wheel loop e scratch"
+              >
+                <div className="pws-mini-jog__housing" aria-hidden />
+                <div className="pws-mini-jog__rim" aria-hidden />
+                <div className="pws-mini-jog__rotor" style={{ transform: `rotate(${jogAngle}deg)` }}>
+                  <div className="pws-mini-jog__grooves" aria-hidden />
+                  <div className="pws-mini-jog__notch" aria-hidden />
+                </div>
+                <div className="pws-mini-jog__led" aria-hidden />
+                <button
+                  type="button"
+                  className="pws-mini-jog__hit"
+                  onPointerDown={(e) => e.stopPropagation()}
+                  onClick={(e) => { e.stopPropagation(); setJogLoop((v) => !v); }}
+                  aria-label={jogLoop ? 'Ferma loop' : 'Avvia loop'}
+                  title={jogLoop ? 'Ferma loop' : 'Loop / Scratch'}
+                />
+              </div>
+              <div className="pws-jog-meta">
+                <span>MINI-JOG</span>
+                <strong>{jogLoop ? 'LOOP ON' : 'SCRATCH'}</strong>
+              </div>
+            </div>
+
+            {/* Mic / Vocoder */}
+            <div className="pws-mic-section">
+              <button
+                type="button"
+                className={`pws-mini-btn ${micReady ? 'is-active' : ''}`}
+                onClick={() => void toggleMic()}
+                title={micReady ? 'Disattiva microfono' : 'Attiva microfono'}
+              >
+                {micReady ? <Mic size={10} /> : <MicOff size={10} />} MIC
+              </button>
+              <button
+                type="button"
+                className={`pws-mini-btn ${vocoder ? 'is-active' : ''}`}
+                onClick={() => void toggleVocoder()}
+                title="Vocoder / Voice FX"
+              >
+                VOCODER
+              </button>
+              {micError && <div className="pws-mic-error">{micError}</div>}
+            </div>
+          </div>
+        </section>
+
+        {/* BOTTOM 30% - COMPACT KEYBOARD */}
+        <section className="pws-keyboard-section" role="region" aria-label="Musical Keyboard">
+          <div className="pws-octave-display">
+            <button
+              type="button"
+              className="pws-oct-btn"
+              onClick={() => setOctave((v) => clamp(v - 1, -2, 2))}
+              aria-label="Octave Down"
+            >
+              OCT −
+            </button>
+            <div className="pws-oct-value" aria-live="polite">{octaveDisplay}</div>
+            <button
+              type="button"
+              className="pws-oct-btn"
+              onClick={() => setOctave((v) => clamp(v + 1, -2, 2))}
+              aria-label="Octave Up"
+            >
+              OCT +
+            </button>
+          </div>
+          <div className="pws-keys-3d" aria-label="Multi-octave touch keyboard">
+            {/* Display frame */}
+            <div className="pws-display-frame" aria-hidden>
+              <div className="pws-status-leds" aria-hidden />
+            </div>
+            {whiteKeys.map((midi) => (
+              <div
+                key={midi}
+                className={`pws-key-white ${downKeys.has(midi) ? 'is-down' : ''}`}
+                role="button"
+                aria-label={noteName(midi)}
+                onPointerDown={(e) => handleKeyPointerDown(e, midi)}
+                onPointerUp={() => handleKeyPointerUp(midi)}
+                onPointerEnter={(e) => handleKeyPointerEnter(e, midi)}
+                onPointerLeave={handleKeyPointerLeave}
+                onPointerCancel={() => handleKeyPointerCancel(midi)}
+                style={{ cursor: 'grab' }}
+              >
+                <div className="pws-key-white__top">
+                  <span className="pws-key-note">{noteName(midi)}</span>
+                </div>
+                <div className="pws-key-white__front" />
+                <div className="pws-key-white__side" />
+              </div>
+            ))}
+            {blackKeys.map(({ midi, leftPct }) => (
+              <div
+                key={midi}
+                className={`pws-key-black ${downKeys.has(midi) ? 'is-down' : ''}`}
+                style={{ left: `${leftPct}%`, cursor: 'grab' }}
+                role="button"
+                aria-label={noteName(midi)}
+                onPointerDown={(e) => { e.preventDefault(); e.stopPropagation(); handleKeyPointerDown(e, midi); }}
+                onPointerUp={(e) => { e.stopPropagation(); handleKeyPointerUp(midi); }}
+                onPointerEnter={(e) => { e.stopPropagation(); handleKeyPointerEnter(e, midi); }}
+                onPointerLeave={(e) => { e.stopPropagation(); handleKeyPointerLeave(); }}
+                onPointerCancel={() => handleKeyPointerCancel(midi)}
+              >
+                <div className="pws-key-black__top">
+                  <span className="pws-key-note">{noteName(midi)}</span>
+                </div>
+                <div className="pws-key-black__front" />
+                <div className="pws-key-black__side" />
+              </div>
+            ))}
+          </div>
+          <div className="pws-pitch-mod-wheels">
             <div
-              className="pno-wheel"
+              className="pws-wheel"
               role="slider"
               aria-label="Pitch Bend"
               aria-valuemin={-2}
@@ -805,21 +1533,18 @@ export default function PianoStudioView({ embedded = false, onBack }: PianoStudi
                   updateWheel('bend', e.clientY, e.currentTarget.getBoundingClientRect());
                 }
               }}
-              onPointerUp={(e) => {
-                e.currentTarget.releasePointerCapture(e.pointerId);
-                setBend(0);
-              }}
+              onPointerUp={() => { setBend(0); }}
               onPointerCancel={() => setBend(0)}
             >
-              <div className="pno-wheel__label">PITCH</div>
-              <div className="pno-wheel__track">
-                <div className="pno-wheel__fill" style={{ height: `${((bend + 2) / 4) * 100}%` }} />
-                <div className="pno-wheel__cap" style={{ bottom: `calc(${((bend + 2) / 4) * 100}% - 4px)` }} />
+              <div className="pws-wheel__label">PITCH</div>
+              <div className="pws-wheel__track">
+                <div className="pws-wheel__fill" style={{ height: `${((bend + 2) / 4) * 100}%` }} />
+                <div className="pws-wheel__cap" style={{ bottom: `calc(${((bend + 2) / 4) * 100}% - 4px)` }} />
               </div>
-              <div className="pno-wheel__value">{bend >= 0 ? '+' : ''}{bend.toFixed(1)}</div>
+              <div className="pws-wheel__value">{bend >= 0 ? '+' : ''}{bend.toFixed(1)}</div>
             </div>
             <div
-              className="pno-wheel"
+              className="pws-wheel"
               role="slider"
               aria-label="Modulation"
               aria-valuemin={0}
@@ -837,95 +1562,17 @@ export default function PianoStudioView({ embedded = false, onBack }: PianoStudi
               onPointerUp={() => { /* MOD FISSA: non torna a 0 */ }}
               onPointerCancel={() => { /* MOD FISSA: non torna a 0 */ }}
             >
-              <div className="pno-wheel__label">MOD</div>
-              <div className="pno-wheel__track">
-                <div className="pno-wheel__fill" style={{ height: `${mod * 100}%` }} />
-                <div className="pno-wheel__cap" style={{ bottom: `calc(${mod * 100}% - 4px)` }} />
+              <div className="pws-wheel__label">MOD</div>
+              <div className="pws-wheel__track">
+                <div className="pws-wheel__fill" style={{ height: `${mod * 100}%` }} />
+                <div className="pws-wheel__cap" style={{ bottom: `calc(${mod * 100}% - 4px)` }} />
               </div>
-              <div className="pno-wheel__value">{Math.round(mod * 100)}%</div>
+              <div className="pws-wheel__value">{Math.round(mod * 100)}%</div>
             </div>
-          </div>
-
-          <div className="pno-left-right">
-            <div className="pno-pad-head">
-              <div className="pno-pad-mode" role="group" aria-label="Pad Mode">
-                <button
-                  type="button"
-                  className={`pno-pad-mode__btn ${showPadMode === 'seq' ? 'is-active' : ''}`}
-                  onClick={() => setShowPadMode('seq')}
-                >
-                  SEQ
-                </button>
-                <button
-                  type="button"
-                  className={`pno-pad-mode__btn ${showPadMode === 'drum' ? 'is-active' : ''}`}
-                  onClick={() => setShowPadMode('drum')}
-                >
-                  DRUM
-                </button>
-              </div>
+            <div className="pws-sustain-arp">
               <button
                 type="button"
-                className={`pno-seq-run ${seqOn ? 'is-on' : ''}`}
-                onClick={() => setSeqOn((v) => !v)}
-                title={seqOn ? 'Ferma sequencer' : 'Avvia sequencer'}
-                aria-label={seqOn ? 'Ferma sequencer' : 'Avvia sequencer'}
-              >
-                {seqOn ? <Square size={9} /> : <Play size={9} />}
-                16 STEP
-              </button>
-            </div>
-
-            <div
-              className={`pno-pad-grid ${showPadMode === 'drum' ? 'is-drum' : ''}`}
-              role="group"
-              aria-label={showPadMode === 'seq' ? 'Step Sequencer 16 step' : 'Drum Pads RGB'}
-            >
-              {showPadMode === 'seq' ? (
-                seqSteps.map((step, index) => (
-                  <button
-                    key={index}
-                    type="button"
-                    className={`pno-pad ${step.on ? 'is-on' : ''} ${currentStep === index ? 'is-current' : ''}`}
-                    style={{ ['--pad-hue' as string]: `${(index * 22.5) % 360}` }}
-                    onClick={() => setSeqSteps((prev) => prev.map((item, i) => (i === index ? { ...item, on: !item.on } : item)))}
-                    onContextMenu={(e) => {
-                      e.preventDefault();
-                      setSeqSteps((prev) => prev.map((item, i) => (
-                        i === index ? { ...item, offsetIndex: (item.offsetIndex + 1) % SEQ_OFFSETS.length } : item
-                      )));
-                    }}
-                    aria-pressed={step.on}
-                    title={`Step ${index + 1} · ${noteName(seqRoot + SEQ_OFFSETS[step.offsetIndex])}`}
-                  >
-                    <span className="pno-pad__num">{index + 1}</span>
-                  </button>
-                ))
-              ) : (
-                HARDWARE_PADS.map((pad) => (
-                  <button
-                    key={pad.id}
-                    type="button"
-                    className={`pno-pad pno-pad--drum ${activePad === pad.id - 1 ? 'is-hit' : ''}`}
-                    style={{ ['--pad-hue' as string]: `${(pad.id - 1) * 38}` }}
-                    onPointerDown={(e) => { e.preventDefault(); handlePadPress(pad.note, pad.id - 1); }}
-                    onPointerUp={() => handlePadRelease(pad.id - 1)}
-                    onPointerLeave={() => handlePadRelease(pad.id - 1)}
-                    onPointerCancel={() => handlePadRelease(pad.id - 1)}
-                    aria-label={`Drum Pad ${pad.label}`}
-                  >
-                    <span className="pno-pad__label">{pad.label}</span>
-                  </button>
-                ))
-              )}
-            </div>
-
-            <div className="pno-btns">
-              <button type="button" className="pno-btn" onClick={() => setOctave((v) => clamp(v - 1, 1, 6))} aria-label="Octave Down">OCT −</button>
-              <button type="button" className="pno-btn" onClick={() => setOctave((v) => clamp(v + 1, 1, 6))} aria-label="Octave Up">OCT +</button>
-              <button
-                type="button"
-                className={`pno-btn ${sustain ? 'is-active' : ''}`}
+                className={`pws-btn ${sustain ? 'is-active' : ''}`}
                 onClick={() => setSustain((v) => !v)}
                 aria-label="Sustain"
               >
@@ -933,268 +1580,16 @@ export default function PianoStudioView({ embedded = false, onBack }: PianoStudi
               </button>
               <button
                 type="button"
-                className={`pno-btn ${arpOn ? 'is-active' : ''}`}
+                className={`pws-btn ${arpOn ? 'is-active' : ''}`}
                 onClick={() => setArpOn((v) => !v)}
                 aria-label="Arpeggiator"
               >
                 ARP
               </button>
             </div>
-
-            {/* Nuove manopole: GLIDE, UNISON, ARP DIVISION, ARP PATTERN */}
-            <div className="pno-knobs pno-knobs--extra">
-              <PnoKnob
-                label="GLIDE"
-                value={Math.round(glide * 100)}
-                min={0}
-                max={100}
-                step={1}
-                unit="%"
-                onChange={(v) => setGlide(v / 100)}
-                compact
-              />
-              <PnoKnob
-                label="UNISON"
-                value={Math.round(unison * 100)}
-                min={0}
-                max={100}
-                step={1}
-                unit="%"
-                onChange={(v) => setUnison(v / 100)}
-                compact
-              />
-              <div className="pno-knob pno-knob--select" role="group" aria-label="Arpeggiator Division">
-                <div className="pno-knob__label">ARP DIV</div>
-                <select
-                  className="pno-select"
-                  value={arpDivision}
-                  onChange={(e) => setArpDivision(e.target.value as '8' | '16' | '32')}
-                  aria-label="Arpeggiator division"
-                >
-                  <option value="8">1/8</option>
-                  <option value="16">1/16</option>
-                  <option value="32">1/32</option>
-                </select>
-              </div>
-              <div className="pno-knob pno-knob--select" role="group" aria-label="Arpeggiator Pattern">
-                <div className="pno-knob__label">ARP MODE</div>
-                <select
-                  className="pno-select"
-                  value={arpPattern}
-                  onChange={(e) => setArpPattern(e.target.value as typeof ARP_PATTERNS[number]['id'])}
-                  aria-label="Arpeggiator pattern"
-                >
-                  {ARP_PATTERNS.map((p) => (
-                    <option key={p.id} value={p.id}>{p.icon} {p.label}</option>
-                  ))}
-                </select>
-              </div>
-            </div>
           </div>
         </section>
-
-        {/* CENTRO: Oscilloscopio 4 modalità + Banchi strumentali + 4 Manopole + Mini-EQ */}
-        <section className="pno-section pno-center" aria-label="Display e banchi strumentali">
-          <div className="pno-scope">
-            <div className="pno-scope__head">
-              <span className="pno-scope__title">OSCILLOSCOPIO</span>
-              <span className="pno-scope__preset">{preset.label}</span>
-              <span className="pno-scope__group">{preset.group}</span>
-              <div className="pno-scope__mode-select" role="group" aria-label="Oscilloscope Mode">
-                {SCOPE_MODES.map((mode) => (
-                  <button
-                    key={mode.id}
-                    type="button"
-                    className={`pno-scope-mode-btn ${scopeMode === mode.id ? 'is-active' : ''}`}
-                    onClick={() => setScopeMode(mode.id)}
-                    title={mode.label}
-                    aria-pressed={scopeMode === mode.id}
-                  >
-                    <mode.icon size={11} />
-                    <span className="pno-scope-mode-text">{mode.label}</span>
-                  </button>
-                ))}
-              </div>
-            </div>
-            <canvas ref={scopeCanvasRef} className="pno-scope__canvas" aria-hidden />
-          </div>
-
-          <div className="pno-banks" role="group" aria-label="Instrument Banks">
-            {INSTRUMENT_BANKS.map((bank, index) => (
-              <button
-                key={bank.id}
-                type="button"
-                className={`pno-bank ${presetId === bank.id ? 'is-active' : ''}`}
-                onClick={() => selectPreset(bank.id)}
-                aria-pressed={presetId === bank.id}
-                title={bank.label}
-              >
-                <span className="pno-bank__num">{String(index + 1).padStart(2, '0')}</span>
-                <span className="pno-bank__label">{bank.label}</span>
-              </button>
-            ))}
-          </div>
-
-          <div className="pno-center-bottom">
-            <div className="pno-knobs">
-              <PnoKnob label="VOLUME" value={volume} min={0} max={100} step={1} unit="%" onChange={setVolume} />
-              <PnoKnob
-                label="SUSTAIN"
-                value={Math.round(adsr.sustain * 100)}
-                min={0}
-                max={100}
-                step={1}
-                unit="%"
-                onChange={(v) => setAdsr((p) => ({ ...p, sustain: v / 100 }))}
-              />
-              <PnoKnob label="VELOCITY" value={velocity} min={0} max={100} step={1} unit="%" onChange={setVelocity} />
-              <PnoKnob label="CUTOFF" value={cutoff} min={0} max={100} step={1} unit="%" onChange={setCutoff} />
-            </div>
-
-            <div className="pno-eq" aria-label="Mini EQ 3 bande">
-              {(['high', 'mid', 'low'] as const).map((band) => (
-                <label key={band} className="pno-eq__band">
-                  <span className="pno-eq__label">{band === 'low' ? 'LOW' : band === 'mid' ? 'MID' : 'HIGH'}</span>
-                  <input
-                    type="range"
-                    className="pno-eq__slider"
-                    min={-12}
-                    max={12}
-                    step={1}
-                    value={eq[band]}
-                    onChange={(e) => setEq((prev) => ({ ...prev, [band]: Number(e.target.value) }))}
-                    aria-label={`EQ ${band}`}
-                  />
-                  <span className="pno-eq__value">{eq[band] > 0 ? `+${eq[band]}` : eq[band]}</span>
-                </label>
-              ))}
-            </div>
-          </div>
-        </section>
-
-        {/* DESTRA: Mini-Jog 3D + FX controlli */}
-        <section className="pno-section pno-right" aria-label="Mini jog e effetti">
-          <div className="pno-jog-col">
-            <div
-              className={`pno-mini-jog ${jogLoop ? 'is-looping' : ''}`}
-              onPointerDown={onJogDown}
-              onPointerMove={onJogMove}
-              onPointerUp={onJogUp}
-              onPointerCancel={onJogUp}
-              role="application"
-              aria-label="Mini jog wheel loop e scratch"
-            >
-              <div className="pno-mini-jog__housing" aria-hidden />
-              <div className="pno-mini-jog__rim" aria-hidden />
-              <div className="pno-mini-jog__rotor" style={{ transform: `rotate(${jogAngle}deg)` }}>
-                <div className="pno-mini-jog__grooves" aria-hidden />
-                <div className="pno-mini-jog__notch" aria-hidden />
-              </div>
-              <div className="pno-mini-jog__led" aria-hidden />
-              <button
-                type="button"
-                className="pno-mini-jog__hit"
-                onPointerDown={(e) => e.stopPropagation()}
-                onClick={(e) => {
-                  e.stopPropagation();
-                  setJogLoop((v) => !v);
-                }}
-                aria-label={jogLoop ? 'Ferma loop' : 'Avvia loop'}
-                title={jogLoop ? 'Ferma loop' : 'Loop / Scratch'}
-              />
-            </div>
-            <div className="pno-jog-meta">
-              <span>MINI-JOG</span>
-              <strong>{jogLoop ? 'LOOP ON' : 'SCRATCH'}</strong>
-            </div>
-            <div className="pno-mic-row">
-              <button
-                type="button"
-                className={`pno-mini-btn ${micReady ? 'is-active' : ''}`}
-                onClick={() => void toggleMic()}
-                title={micReady ? 'Disattiva microfono' : 'Attiva microfono'}
-              >
-                {micReady ? <Mic size={9} /> : <MicOff size={9} />} MIC
-              </button>
-              <button
-                type="button"
-                className={`pno-mini-btn ${vocoder ? 'is-active' : ''}`}
-                onClick={() => void toggleVocoder()}
-                title="Vocoder / Voice FX"
-              >
-                VOCODER
-              </button>
-            </div>
-            {micError && <div className="pno-mic-error">{micError}</div>}
-          </div>
-
-          <div className="pno-fx-grid">
-            {fxControls.map((control) => (
-              <PnoKnob
-                key={control.id}
-                label={control.label}
-                value={control.value}
-                min={0}
-                max={100}
-                step={1}
-                unit="%"
-                compact
-                onChange={control.onChange}
-              />
-            ))}
-          </div>
-        </section>
-      </header>
-
-      {/* ===== TASTIERA MUSICALE 3D FOTOREALISTICA (~52%) ===== */}
-      <main className="pno-keyboard-section" role="region" aria-label="Musical Keyboard">
-        <div className="pno-keys-3d" aria-label="Multi-octave touch keyboard">
-          {/* Cornice display in vetro scuro incassato */}
-          <div className="pno-display-frame" aria-hidden>
-            <div className="pno-status-leds" aria-hidden />
-          </div>
-          {whiteKeys.map((midi) => (
-            <div
-              key={midi}
-              className={`pno-key-white-3d ${downKeys.has(midi) ? 'is-down' : ''}`}
-              role="button"
-              aria-label={noteName(midi)}
-              onPointerDown={(e) => handleKeyPointerDown(e, midi)}
-              onPointerUp={() => handleKeyPointerUp(midi)}
-              onPointerEnter={(e) => handleKeyPointerEnter(e, midi)}
-              onPointerLeave={handleKeyPointerLeave}
-              onPointerCancel={() => handleKeyPointerCancel(midi)}
-              style={{ cursor: 'grab' }}
-            >
-              <div className="pno-key-white-3d__top">
-                <span className="pno-key-note">{noteName(midi)}</span>
-              </div>
-              <div className="pno-key-white-3d__front" />
-              <div className="pno-key-white-3d__side" />
-            </div>
-          ))}
-          {blackKeys.map(({ midi, leftPct }) => (
-            <div
-              key={midi}
-              className={`pno-key-black-3d ${downKeys.has(midi) ? 'is-down' : ''}`}
-              style={{ left: `${leftPct}%`, cursor: 'grab' }}
-              role="button"
-              aria-label={noteName(midi)}
-              onPointerDown={(e) => { e.preventDefault(); e.stopPropagation(); handleKeyPointerDown(e, midi); }}
-              onPointerUp={(e) => { e.stopPropagation(); handleKeyPointerUp(midi); }}
-              onPointerEnter={(e) => { e.stopPropagation(); handleKeyPointerEnter(e, midi); }}
-              onPointerLeave={(e) => { e.stopPropagation(); handleKeyPointerLeave(); }}
-              onPointerCancel={() => handleKeyPointerCancel(midi)}
-            >
-              <div className="pno-key-black-3d__top">
-                <span className="pno-key-note">{noteName(midi)}</span>
-              </div>
-              <div className="pno-key-black-3d__front" />
-              <div className="pno-key-black-3d__side" />
-            </div>
-          ))}
-        </div>
-      </main>
+      </div>
     </div>
   );
 }

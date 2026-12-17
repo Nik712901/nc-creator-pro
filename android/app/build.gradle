@@ -3,6 +3,13 @@ apply plugin: 'com.android.application'
 android {
     namespace "com.nccreator.pro"
     compileSdk rootProject.ext.compileSdkVersion
+    
+    // Java 17+ compatibility for Gradle 8.7+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+    
     defaultConfig {
         applicationId "com.nccreator.pro"
         minSdkVersion rootProject.ext.minSdkVersion

@@ -1,7 +1,11 @@
 /**
  * Motore sintetizzatore dello Studio Tastiera (NC CREATOR PRO).
- * 10 banchi strumentali, catena FX spaziali, vocoder/auto-tune live,
+ * 20+ banchi strumentali, catena FX spaziali, vocoder/auto-tune live,
  * drum kit elettronico e uscita verso un AnalyserNode per il visualizzatore.
+ * 
+ * SAFETY DSP CHAIN (pre-master output):
+ * HighPassFilter (30Hz) -> LowPassFilter (18000Hz) -> WaveShaperNode (soft-clipper tanh) -> DynamicsCompressorNode Brickwall Limiter
+ * Auto-Gain Polifonico & Voice Stealing Rigido: max 8 voci, gain scaling 1/sqrt(activeVoices)
  */
 
 export interface SynthPreset {
@@ -21,16 +25,16 @@ export interface SynthPreset {
   formant?: [number, number, number];
   percussive?: boolean;
   drums?: boolean;
-  /** Coriste trance: chorus stereo ampio (0..1), vibrato in cents, alone celestiale. */
   chorus?: number;
   vibrato?: number;
   celestial?: boolean;
 }
 
 export const SYNTH_PRESETS: SynthPreset[] = [
+  // PAGE 1: SINTETIZZATORI & STRUMENTI
   {
-    id: 'trance-lead',
-    label: 'Trance Supersaw Lead',
+    id: 'trance-supersaw',
+    label: 'Trance Supersaw',
     group: 'Lead',
     oscs: [
       { wave: 'sawtooth', detune: -18, octave: 0, gain: 0.28 },
@@ -49,9 +53,9 @@ export const SYNTH_PRESETS: SynthPreset[] = [
     filterEnv: 5200,
   },
   {
-    id: 'eurodance',
-    label: 'Eurodance Synth',
-    group: 'Synth',
+    id: 'eurodance-lead',
+    label: 'Eurodance Lead',
+    group: 'Lead',
     oscs: [
       { wave: 'sawtooth', detune: -12, octave: 0, gain: 0.3 },
       { wave: 'sawtooth', detune: 12, octave: 0, gain: 0.3 },
@@ -67,8 +71,8 @@ export const SYNTH_PRESETS: SynthPreset[] = [
     filterEnv: 4200,
   },
   {
-    id: 'house-organ',
-    label: 'House Chord / Organ',
+    id: 'deep-house-chord',
+    label: 'Deep House Chord',
     group: 'Keys',
     oscs: [
       { wave: 'sine', detune: 0, octave: 0, gain: 0.34 },
@@ -85,8 +89,8 @@ export const SYNTH_PRESETS: SynthPreset[] = [
     filterEnv: 1200,
   },
   {
-    id: 'tech-sub',
-    label: 'Tech House Sub Bass',
+    id: 'tech-house-bass',
+    label: 'Tech House Bass',
     group: 'Bass',
     oscs: [
       { wave: 'sine', detune: 0, octave: -1, gain: 0.55 },
@@ -117,7 +121,7 @@ export const SYNTH_PRESETS: SynthPreset[] = [
     filterEnv: 3200,
   },
   {
-    id: 'rock-guitar',
+    id: 'rock-overdrive-guitar',
     label: 'Rock Overdrive Guitar',
     group: 'Guitar',
     oscs: [
@@ -135,8 +139,8 @@ export const SYNTH_PRESETS: SynthPreset[] = [
     drive: 22,
   },
   {
-    id: 'grand-piano',
-    label: 'Grand Piano',
+    id: 'concert-grand-piano',
+    label: 'Concert Grand Piano',
     group: 'Keys',
     oscs: [
       { wave: 'triangle', detune: 0, octave: 0, gain: 0.42 },
@@ -152,6 +156,62 @@ export const SYNTH_PRESETS: SynthPreset[] = [
     release: 0.9,
     filterEnv: 3800,
     percussive: true,
+  },
+  {
+    id: 'rhodes-e-piano',
+    label: 'Rhodes E-Piano',
+    group: 'Keys',
+    oscs: [
+      { wave: 'sine', detune: 0, octave: 0, gain: 0.4 },
+      { wave: 'triangle', detune: 0, octave: 1, gain: 0.25 },
+      { wave: 'sine', detune: 0, octave: 2, gain: 0.12 },
+      { wave: 'sawtooth', detune: 0, octave: 0, gain: 0.06 },
+    ],
+    cutoff: 4200,
+    q: 1.5,
+    attack: 0.01,
+    decay: 1.2,
+    sustain: 0.35,
+    release: 0.7,
+    filterEnv: 2800,
+    percussive: true,
+  },
+  {
+    id: 'orchestral-strings',
+    label: 'Orchestral Strings',
+    group: 'Orchestral',
+    oscs: [
+      { wave: 'sawtooth', detune: -10, octave: 0, gain: 0.22 },
+      { wave: 'sawtooth', detune: 0, octave: 0, gain: 0.25 },
+      { wave: 'sawtooth', detune: 10, octave: 0, gain: 0.22 },
+      { wave: 'triangle', detune: -5, octave: 1, gain: 0.15 },
+      { wave: 'sine', detune: 0, octave: -1, gain: 0.12 },
+    ],
+    cutoff: 2800,
+    q: 3,
+    attack: 0.45,
+    decay: 0.8,
+    sustain: 0.85,
+    release: 1.5,
+    filterEnv: 1600,
+  },
+  {
+    id: 'brass-section',
+    label: 'Brass Section',
+    group: 'Orchestral',
+    oscs: [
+      { wave: 'sawtooth', detune: -8, octave: 0, gain: 0.3 },
+      { wave: 'square', detune: 0, octave: 0, gain: 0.25 },
+      { wave: 'sawtooth', detune: 8, octave: 0, gain: 0.2 },
+      { wave: 'triangle', detune: 0, octave: 1, gain: 0.15 },
+    ],
+    cutoff: 3200,
+    q: 4,
+    attack: 0.08,
+    decay: 0.3,
+    sustain: 0.78,
+    release: 0.4,
+    filterEnv: 2400,
   },
   {
     id: 'cosmic-pad',
@@ -173,6 +233,143 @@ export const SYNTH_PRESETS: SynthPreset[] = [
     filterEnv: 1600,
   },
   {
+    id: 'sub-808',
+    label: 'Sub 808',
+    group: 'Bass',
+    oscs: [
+      { wave: 'sine', detune: 0, octave: -2, gain: 0.65 },
+      { wave: 'triangle', detune: 0, octave: -1, gain: 0.2 },
+    ],
+    cutoff: 200,
+    q: 2,
+    attack: 0.01,
+    decay: 0.3,
+    sustain: 0.6,
+    release: 0.5,
+    filterEnv: 600,
+  },
+
+  // PAGE 2: VOCALIST DONNE REALI (formant synthesis)
+  {
+    id: 'angelic-soprano-choir',
+    label: 'Angelic Soprano Choir',
+    group: 'Vocals',
+    oscs: [
+      { wave: 'sawtooth', detune: -19, octave: 0, gain: 0.16 },
+      { wave: 'sawtooth', detune: -8, octave: 0, gain: 0.17 },
+      { wave: 'sawtooth', detune: 0, octave: 0, gain: 0.17 },
+      { wave: 'sawtooth', detune: 9, octave: 0, gain: 0.17 },
+      { wave: 'sawtooth', detune: 20, octave: 0, gain: 0.16 },
+      { wave: 'triangle', detune: -6, octave: 1, gain: 0.12 },
+      { wave: 'triangle', detune: 7, octave: 1, gain: 0.12 },
+      { wave: 'sine', detune: 0, octave: 2, gain: 0.09 },
+    ],
+    cutoff: 2800,
+    q: 3.2,
+    attack: 0.42,
+    decay: 0.65,
+    sustain: 0.88,
+    release: 1.6,
+    filterEnv: 1400,
+    formant: [820, 1280, 2960],
+    chorus: 0.78,
+    vibrato: 14,
+    celestial: true,
+  },
+  {
+    id: 'trance-diva-ah',
+    label: 'Trance Diva "Ah"',
+    group: 'Vocals',
+    oscs: [
+      { wave: 'sawtooth', detune: -13, octave: 0, gain: 0.24 },
+      { wave: 'sawtooth', detune: 12, octave: 0, gain: 0.24 },
+      { wave: 'square', detune: 0, octave: 0, gain: 0.1 },
+      { wave: 'sine', detune: 0, octave: 1, gain: 0.18 },
+      { wave: 'triangle', detune: 7, octave: 1, gain: 0.12 },
+    ],
+    cutoff: 4300,
+    q: 5,
+    attack: 0.055,
+    decay: 0.28,
+    sustain: 0.82,
+    release: 0.55,
+    filterEnv: 3400,
+    formant: [680, 1180, 2840],
+    chorus: 0.58,
+    vibrato: 22,
+  },
+  {
+    id: 'soulful-house-oh',
+    label: 'Soulful House "Oh"',
+    group: 'Vocals',
+    oscs: [
+      { wave: 'sawtooth', detune: -11, octave: 0, gain: 0.22 },
+      { wave: 'sawtooth', detune: 11, octave: 0, gain: 0.22 },
+      { wave: 'triangle', detune: 0, octave: 0, gain: 0.18 },
+      { wave: 'sine', detune: 0, octave: 1, gain: 0.15 },
+    ],
+    cutoff: 3200,
+    q: 4.5,
+    attack: 0.12,
+    decay: 0.35,
+    sustain: 0.8,
+    release: 0.65,
+    filterEnv: 2200,
+    formant: [450, 850, 2400],
+    chorus: 0.45,
+    vibrato: 18,
+  },
+  {
+    id: 'ethereal-female-harmony',
+    label: 'Ethereal Female Harmony',
+    group: 'Vocals',
+    oscs: [
+      { wave: 'sine', detune: -12, octave: 0, gain: 0.25 },
+      { wave: 'sine', detune: 12, octave: 0, gain: 0.25 },
+      { wave: 'triangle', detune: -8, octave: 1, gain: 0.18 },
+      { wave: 'triangle', detune: 8, octave: 1, gain: 0.18 },
+      { wave: 'sawtooth', detune: -16, octave: 0, gain: 0.12 },
+      { wave: 'sawtooth', detune: 16, octave: 0, gain: 0.12 },
+    ],
+    cutoff: 2200,
+    q: 3,
+    attack: 0.85,
+    decay: 1.1,
+    sustain: 0.88,
+    release: 2.2,
+    filterEnv: 1200,
+    formant: [580, 1080, 2700],
+    chorus: 0.85,
+    vibrato: 10,
+    celestial: true,
+  },
+  {
+    id: 'heavenly-vocal-pad',
+    label: 'Heavenly Vocal Pad',
+    group: 'Vocals',
+    oscs: [
+      { wave: 'sine', detune: -12, octave: 0, gain: 0.2 },
+      { wave: 'sine', detune: 12, octave: 0, gain: 0.2 },
+      { wave: 'sawtooth', detune: -16, octave: 0, gain: 0.12 },
+      { wave: 'sawtooth', detune: 16, octave: 0, gain: 0.12 },
+      { wave: 'triangle', detune: -7, octave: 1, gain: 0.16 },
+      { wave: 'triangle', detune: 7, octave: 1, gain: 0.16 },
+      { wave: 'sine', detune: 0, octave: 2, gain: 0.1 },
+    ],
+    cutoff: 1700,
+    q: 2.6,
+    attack: 1.15,
+    decay: 1.4,
+    sustain: 0.9,
+    release: 2.6,
+    filterEnv: 900,
+    formant: [620, 1020, 2620],
+    chorus: 0.92,
+    vibrato: 8,
+    celestial: true,
+  },
+  // Legacy presets for compatibility
+  {
     id: 'choir',
     label: 'Choir',
     group: 'Pad',
@@ -191,9 +388,34 @@ export const SYNTH_PRESETS: SynthPreset[] = [
     formant: [760, 1150, 2900],
   },
   {
+    id: 'ethereal-heavenly-pad',
+    label: 'Ethereal Heavenly Pad',
+    group: 'Pad',
+    oscs: [
+      { wave: 'sine', detune: -12, octave: 0, gain: 0.2 },
+      { wave: 'sine', detune: 12, octave: 0, gain: 0.2 },
+      { wave: 'sawtooth', detune: -16, octave: 0, gain: 0.12 },
+      { wave: 'sawtooth', detune: 16, octave: 0, gain: 0.12 },
+      { wave: 'triangle', detune: -7, octave: 1, gain: 0.16 },
+      { wave: 'triangle', detune: 7, octave: 1, gain: 0.16 },
+      { wave: 'sine', detune: 0, octave: 2, gain: 0.1 },
+    ],
+    cutoff: 1700,
+    q: 2.6,
+    attack: 1.15,
+    decay: 1.4,
+    sustain: 0.9,
+    release: 2.6,
+    filterEnv: 900,
+    formant: [620, 1020, 2620],
+    chorus: 0.92,
+    vibrato: 8,
+    celestial: true,
+  },
+  {
     id: 'angelic-female-choir',
     label: 'Angelic Female Choir',
-    group: 'Coriste Trance',
+    group: 'Vocals',
     oscs: [
       { wave: 'sawtooth', detune: -19, octave: 0, gain: 0.16 },
       { wave: 'sawtooth', detune: -8, octave: 0, gain: 0.17 },
@@ -219,7 +441,7 @@ export const SYNTH_PRESETS: SynthPreset[] = [
   {
     id: 'trance-diva-vocal',
     label: 'Trance Diva Vocal',
-    group: 'Coriste Trance',
+    group: 'Vocals',
     oscs: [
       { wave: 'sawtooth', detune: -13, octave: 0, gain: 0.24 },
       { wave: 'sawtooth', detune: 12, octave: 0, gain: 0.24 },
@@ -239,29 +461,38 @@ export const SYNTH_PRESETS: SynthPreset[] = [
     vibrato: 22,
   },
   {
-    id: 'ethereal-heavenly-pad',
-    label: 'Ethereal Heavenly Pad',
-    group: 'Coriste Trance',
+    id: 'house-organ',
+    label: 'House Organ',
+    group: 'Keys',
     oscs: [
-      { wave: 'sine', detune: -12, octave: 0, gain: 0.2 },
-      { wave: 'sine', detune: 12, octave: 0, gain: 0.2 },
-      { wave: 'sawtooth', detune: -16, octave: 0, gain: 0.12 },
-      { wave: 'sawtooth', detune: 16, octave: 0, gain: 0.12 },
-      { wave: 'triangle', detune: -7, octave: 1, gain: 0.16 },
-      { wave: 'triangle', detune: 7, octave: 1, gain: 0.16 },
-      { wave: 'sine', detune: 0, octave: 2, gain: 0.1 },
+      { wave: 'sine', detune: 0, octave: 0, gain: 0.34 },
+      { wave: 'triangle', detune: 7, octave: 1, gain: 0.22 },
+      { wave: 'sawtooth', detune: -8, octave: 0, gain: 0.16 },
+      { wave: 'sine', detune: 0, octave: 2, gain: 0.12 },
     ],
-    cutoff: 1700,
-    q: 2.6,
-    attack: 1.15,
-    decay: 1.4,
-    sustain: 0.9,
-    release: 2.6,
-    filterEnv: 900,
-    formant: [620, 1020, 2620],
-    chorus: 0.92,
-    vibrato: 8,
-    celestial: true,
+    cutoff: 3200,
+    q: 2,
+    attack: 0.008,
+    decay: 0.2,
+    sustain: 0.85,
+    release: 0.18,
+    filterEnv: 1200,
+  },
+  {
+    id: 'tech-sub',
+    label: 'Tech Sub',
+    group: 'Bass',
+    oscs: [
+      { wave: 'sine', detune: 0, octave: -1, gain: 0.55 },
+      { wave: 'sawtooth', detune: 0, octave: -1, gain: 0.22 },
+    ],
+    cutoff: 420,
+    q: 3,
+    attack: 0.008,
+    decay: 0.24,
+    sustain: 0.72,
+    release: 0.16,
+    filterEnv: 800,
   },
   {
     id: 'drum-kit',
@@ -330,6 +561,18 @@ function makeBitCurve(bits: number): Float32Array {
   return curve;
 }
 
+/** Soft clipper tanh curve for safety DSP chain */
+function makeSoftClipCurve(): Float32Array {
+  const samples = 4096;
+  const curve = new Float32Array(samples);
+  for (let i = 0; i < samples; i += 1) {
+    const x = (i * 2) / samples - 1;
+    // Soft clipping with tanh - smooth saturation
+    curve[i] = Math.tanh(x * 1.5) / Math.tanh(1.5);
+  }
+  return curve;
+}
+
 interface ActiveVoice {
   oscs: OscillatorNode[];
   gain: GainNode;
@@ -337,17 +580,14 @@ interface ActiveVoice {
   release: number;
   stopped: boolean;
   isDrum?: boolean;
-  /** LFO chorus/vibrato/modulazione della voce (da fermare al release). */
   extras?: AudioScheduledSourceNode[];
-  /** Profondità modulazione (cents) aggiornata live dalla ruota MOD. */
   modGain?: GainNode;
-  /** Ordine di creazione per il Voice Stealing (voci più vecchie rimosse per prime). */
   seq: number;
   startedAt: number;
 }
 
-const MAX_VOICES = 12;
-const VOICE_GAIN = 0.14;
+const MAX_VOICES = 8; // Rigido: max 8 voci attive per voice stealing
+const VOICE_GAIN_BASE = 0.14;
 
 export type PianoFxName = 'reverb' | 'delay' | 'phaser' | 'flanger' | 'bitcrush' | 'formant';
 
@@ -364,6 +604,7 @@ export class PianoEngine {
   private lastNoteAt = -10;
   private analyserL: AnalyserNode | null = null;
   private analyserR: AnalyserNode | null = null;
+  
   // FX nodes
   private reverbWet: GainNode | null = null;
   private delayWet: GainNode | null = null;
@@ -381,14 +622,20 @@ export class PianoEngine {
   private formantDry: GainNode | null = null;
   private formantWet: GainNode | null = null;
 
+  // SAFETY DSP CHAIN NODES
+  private safetyHighPass: BiquadFilterNode | null = null;
+  private safetyLowPass: BiquadFilterNode | null = null;
+  private safetyWaveShaper: WaveShaperNode | null = null;
+  private safetyLimiter: DynamicsCompressorNode | null = null;
+
   private preset: SynthPreset = SYNTH_PRESETS[0];
-  private cutoff = 55; // 0..100
+  private cutoff = 55;
   private resonance = 20;
   private adsr = { attack: 0.012, decay: 0.18, sustain: 0.82, release: 0.28 };
   private pitchBend = 0;
   private modulation = 0;
-  private glide = 0; // secondi (portamento)
-  private unison = 0; // 0..1 super-detune
+  private glide = 0;
+  private unison = 0;
   private sustainOn = false;
   private sustained = new Set<number>();
   private fx: Record<PianoFxName, number> = {
@@ -406,7 +653,6 @@ export class PianoEngine {
   private vocoderGain: GainNode | null = null;
   private carrierOsc: OscillatorNode | null = null;
   private carrierGain: GainNode | null = null;
-  private limiter: DynamicsCompressorNode | null = null;
   private eqLow: BiquadFilterNode | null = null;
   private eqMid: BiquadFilterNode | null = null;
   private eqHigh: BiquadFilterNode | null = null;
@@ -425,11 +671,18 @@ export class PianoEngine {
     this.ctx = ctx;
     this.noiseBuffer = makeNoiseBuffer(ctx);
 
-    // Master gain (pre-limiter)
+    // ============================================================
+    // SAFETY DSP CHAIN (pre-master output)
+    // HighPassFilter (30Hz) -> LowPassFilter (18000Hz) -> 
+    // WaveShaperNode (soft-clipper tanh) -> DynamicsCompressorNode Brickwall Limiter
+    // ============================================================
+    
+    // Master gain (pre-safety chain)
     const master = ctx.createGain();
-    master.gain.value = this.volume; // Reduced to leave headroom for limiter
+    master.gain.value = this.volume;
+    this.master = master;
 
-    // Mini-EQ 3 bande (neutro a 0 dB: non altera il suono di default)
+    // Mini-EQ 3 bande (neutro a 0 dB)
     const eqLow = ctx.createBiquadFilter();
     eqLow.type = 'lowshelf';
     eqLow.frequency.value = 160;
@@ -443,30 +696,58 @@ export class PianoEngine {
     eqHigh.type = 'highshelf';
     eqHigh.frequency.value = 5200;
     eqHigh.gain.value = this.eq.high;
-
-    // Limiter (DynamicsCompressorNode) sul master: zero distorsione con Sustain + Arp + FX.
-    const limiter = ctx.createDynamicsCompressor();
-    limiter.threshold.value = -6; // dB
-    limiter.knee.value = 0; // hard limiter
-    limiter.ratio.value = 20; // altissima riduzione dei picchi
-    limiter.attack.value = 0.002; // attacco rapidissimo
-    limiter.release.value = 0.22;
-    master.connect(eqLow);
-    eqLow.connect(eqMid);
-    eqMid.connect(eqHigh);
-    eqHigh.connect(limiter);
     this.eqLow = eqLow;
     this.eqMid = eqMid;
     this.eqHigh = eqHigh;
 
+    // SAFETY CHAIN START: HighPass 30Hz (elimina picchi subsonici)
+    const safetyHighPass = ctx.createBiquadFilter();
+    safetyHighPass.type = 'highpass';
+    safetyHighPass.frequency.value = 30;
+    safetyHighPass.Q.value = 0.707;
+    this.safetyHighPass = safetyHighPass;
+
+    // LowPass 18000Hz (anti-aliasing / protezione tweeter)
+    const safetyLowPass = ctx.createBiquadFilter();
+    safetyLowPass.type = 'lowpass';
+    safetyLowPass.frequency.value = 18000;
+    safetyLowPass.Q.value = 0.707;
+    this.safetyLowPass = safetyLowPass;
+
+    // WaveShaper soft-clipper tanh (soft saturation)
+    const safetyWaveShaper = ctx.createWaveShaper();
+    safetyWaveShaper.curve = makeSoftClipCurve();
+    safetyWaveShaper.oversample = '4x'; // 4x oversampling per qualità
+    this.safetyWaveShaper = safetyWaveShaper;
+
+    // Brickwall Limiter (DynamicsCompressorNode)
+    const safetyLimiter = ctx.createDynamicsCompressor();
+    safetyLimiter.threshold.value = -4; // dB
+    safetyLimiter.knee.value = 0; // hard knee
+    safetyLimiter.ratio.value = 20; // 20:1 brickwall
+    safetyLimiter.attack.value = 0.001; // 1ms attack
+    safetyLimiter.release.value = 0.12; // 120ms release
+    this.safetyLimiter = safetyLimiter;
+
+    // Connect safety chain: master -> EQ -> HighPass -> LowPass -> WaveShaper -> Limiter -> Analyser -> Destination
+    master.connect(eqLow);
+    eqLow.connect(eqMid);
+    eqMid.connect(eqHigh);
+    eqHigh.connect(safetyHighPass);
+    safetyHighPass.connect(safetyLowPass);
+    safetyLowPass.connect(safetyWaveShaper);
+    safetyWaveShaper.connect(safetyLimiter);
+
     const analyser = ctx.createAnalyser();
     analyser.fftSize = 1024;
     analyser.smoothingTimeConstant = 0.78;
-    limiter.connect(analyser);
+    safetyLimiter.connect(analyser);
     analyser.connect(ctx.destination);
-    // Analyser stereo L/R per le modalità oscilloscopio (onda neon, spettro, radar, doppia onda)
+    this.analyser = analyser;
+
+    // Stereo analysers per oscilloscopio
     const splitter = ctx.createChannelSplitter(2);
-    limiter.connect(splitter);
+    safetyLimiter.connect(splitter);
     const analyserL = ctx.createAnalyser();
     analyserL.fftSize = 1024;
     analyserL.smoothingTimeConstant = 0.72;
@@ -482,15 +763,12 @@ export class PianoEngine {
     silentSink.connect(ctx.destination);
     this.analyserL = analyserL;
     this.analyserR = analyserR;
-    this.master = master;
-    this.analyser = analyser;
-    this.limiter = limiter;
 
     const input = ctx.createGain();
     input.gain.value = 1;
     this.input = input;
 
-    // Dry
+    // Dry path
     const dry = ctx.createGain();
     dry.gain.value = 1;
     input.connect(dry);
@@ -500,7 +778,7 @@ export class PianoEngine {
     const convolver = ctx.createConvolver();
     convolver.buffer = makeReverbImpulse(ctx);
     const reverbWet = ctx.createGain();
-    reverbWet.gain.value = this.fx.reverb * 0.6; // Normalized
+    reverbWet.gain.value = this.fx.reverb * 0.6;
     input.connect(convolver);
     convolver.connect(reverbWet);
     reverbWet.connect(master);
@@ -515,10 +793,10 @@ export class PianoEngine {
     const delayR = ctx.createDelay(1.5);
     delayR.delayTime.value = 0.42;
     const delayFeedback = ctx.createGain();
-    delayFeedback.gain.value = 0.35; // Slightly reduced
+    delayFeedback.gain.value = 0.35;
     const delayMerge = ctx.createGain();
     const delayWet = ctx.createGain();
-    delayWet.gain.value = this.fx.delay * 0.6; // Normalized
+    delayWet.gain.value = this.fx.delay * 0.6;
     delaySend.connect(delayL);
     delayL.connect(delayR);
     delayR.connect(delayFeedback);
@@ -537,11 +815,11 @@ export class PianoEngine {
     this.delayMerge = delayMerge;
     this.delayWet = delayWet;
 
-    // Phaser (allpass chain modulated by LFO)
+    // Phaser
     const phaserDry = ctx.createGain();
     phaserDry.gain.value = 1;
     const phaserWet = ctx.createGain();
-    phaserWet.gain.value = this.fx.phaser * 0.5; // Normalized - was 0.8
+    phaserWet.gain.value = this.fx.phaser * 0.5;
     input.connect(phaserDry);
     phaserDry.connect(master);
     let node: AudioNode = input;
@@ -549,13 +827,13 @@ export class PianoEngine {
     lfo.type = 'sine';
     lfo.frequency.value = 0.35;
     const lfoGain = ctx.createGain();
-    lfoGain.gain.value = 700; // Reduced from 900
+    lfoGain.gain.value = 700;
     lfo.connect(lfoGain);
     for (let i = 0; i < 4; i += 1) {
       const ap = ctx.createBiquadFilter();
       ap.type = 'allpass';
       ap.frequency.value = 500 + i * 480;
-      ap.Q.value = 0.8; // Slightly reduced
+      ap.Q.value = 0.8;
       lfoGain.connect(ap.frequency);
       node.connect(ap);
       node = ap;
@@ -575,12 +853,12 @@ export class PianoEngine {
     const flangerDelay = ctx.createDelay(0.1);
     flangerDelay.delayTime.value = 0.003;
     const flangerWet = ctx.createGain();
-    flangerWet.gain.value = this.fx.flanger * 0.5; // Normalized - was 0.75
+    flangerWet.gain.value = this.fx.flanger * 0.5;
     const flangerLfo = ctx.createOscillator();
     flangerLfo.type = 'sine';
     flangerLfo.frequency.value = 0.25;
     const flangerLfoGain = ctx.createGain();
-    flangerLfoGain.gain.value = 0.0015; // Reduced
+    flangerLfoGain.gain.value = 0.0015;
     flangerLfo.connect(flangerLfoGain);
     flangerLfoGain.connect(flangerDelay.delayTime);
     input.connect(flangerDelay);
@@ -596,29 +874,29 @@ export class PianoEngine {
     input.connect(bitDry);
     bitDry.connect(master);
     const shaper = ctx.createWaveShaper();
-    shaper.curve = makeBitCurve(4); // Slightly more bits = less harsh
+    shaper.curve = makeBitCurve(4);
     const bitWet = ctx.createGain();
-    bitWet.gain.value = this.fx.bitcrush * 0.5; // Normalized - was 0.7
+    bitWet.gain.value = this.fx.bitcrush * 0.5;
     input.connect(shaper);
     shaper.connect(bitWet);
     bitWet.connect(master);
     this.bitDry = bitDry;
     this.bitWet = bitWet;
 
-    // Formant shifter (parallel vocal band-passes)
+    // Formant shifter
     const formantDry = ctx.createGain();
     formantDry.gain.value = 1;
     input.connect(formantDry);
     formantDry.connect(master);
     const formantWet = ctx.createGain();
-    formantWet.gain.value = this.fx.formant * 0.6; // Normalized - was 0.85
+    formantWet.gain.value = this.fx.formant * 0.6;
     [620, 1100, 2600].forEach((freq, index) => {
       const bp = ctx.createBiquadFilter();
       bp.type = 'bandpass';
       bp.frequency.value = freq;
-      bp.Q.value = 4.5; // Slightly reduced for smoother sound
+      bp.Q.value = 4.5;
       const g = ctx.createGain();
-      g.gain.value = index === 0 ? 0.8 : 0.5; // Reduced gains
+      g.gain.value = index === 0 ? 0.8 : 0.5;
       input.connect(bp);
       bp.connect(g);
       g.connect(formantWet);
@@ -627,7 +905,7 @@ export class PianoEngine {
     this.formantDry = formantDry;
     this.formantWet = formantWet;
 
-    // Vocoder chain (mic / carrier)
+    // Vocoder chain
     const vocoderGain = ctx.createGain();
     vocoderGain.gain.value = 0;
     vocoderGain.connect(master);
@@ -636,7 +914,7 @@ export class PianoEngine {
     carrierOsc.type = 'sawtooth';
     carrierOsc.frequency.value = 220;
     const carrierGain = ctx.createGain();
-    carrierGain.gain.value = 0.12; // Reduced from 0.18
+    carrierGain.gain.value = 0.12;
     carrierOsc.connect(carrierGain);
     carrierGain.connect(vocoderGain);
     carrierOsc.start();
@@ -649,11 +927,7 @@ export class PianoEngine {
   async resume(): Promise<void> {
     const ctx = this.ensure();
     if (ctx.state === 'suspended') {
-      try {
-        await ctx.resume();
-      } catch {
-        // ignorato: il browser richiede un gesto utente
-      }
+      try { await ctx.resume(); } catch { /* ignored */ }
     }
   }
 
@@ -670,7 +944,7 @@ export class PianoEngine {
     return this.ctx;
   }
 
-  /** Volume generale dello strumento (0..1). */
+  /** Volume generale (0..1). */
   setVolume(value: number): void {
     this.volume = clamp(value, 0, 1);
     if (this.master && this.ctx) {
@@ -682,7 +956,7 @@ export class PianoEngine {
     return this.volume;
   }
 
-  /** Sensibilità/velocity globale delle note (0..1.5, default 1). */
+  /** Velocity globale (0..1.5). */
   setVelocity(value: number): void {
     this.velocityScale = clamp(value, 0, 1.5);
   }
@@ -715,7 +989,6 @@ export class PianoEngine {
     this.cutoff = clamp((Math.log2(found.cutoff / 120) / Math.log2(14000 / 120)) * 100, 0, 100);
     this.resonance = clamp((found.q / 20) * 100, 0, 100);
     this.applyFormantPreset();
-    // Le coriste celesti attivano automaticamente un alone riverberato ampio.
     if (found.celestial && this.ctx && this.reverbWet) {
       this.reverbWet.gain.setTargetAtTime(Math.max(this.fx.reverb, 0.62), this.ctx.currentTime, 0.06);
     }
@@ -726,7 +999,6 @@ export class PianoEngine {
   }
 
   private applyFormantPreset(): void {
-    // Il preset Choir aggiunge automaticamente un colore formantico.
     if (this.preset.formant && this.ctx && this.formantWet) {
       this.formantWet.gain.setTargetAtTime(0.28, this.ctx.currentTime, 0.03);
     }
@@ -780,7 +1052,6 @@ export class PianoEngine {
     return this.modulation;
   }
 
-  /** Glide / Portamento in secondi (0 = spento). */
   setGlide(seconds: number): void {
     this.glide = clamp(seconds, 0, 1);
   }
@@ -789,7 +1060,6 @@ export class PianoEngine {
     return this.glide;
   }
 
-  /** Unison Super-Detune (0..1). */
   setUnison(amount: number): void {
     this.unison = clamp(amount, 0, 1);
   }
@@ -839,9 +1109,47 @@ export class PianoEngine {
     return this.fx[name];
   }
 
+  /** Calcola il gain per voce con auto-scaling: 1 / sqrt(activeVoices) */
+  private calculateVoiceGain(velocity: number): number {
+    let activeCount = 0;
+    this.voices.forEach((list) => {
+      list.forEach((v) => { if (!v.stopped) activeCount++; });
+    });
+    activeCount = Math.max(1, Math.min(activeCount, MAX_VOICES));
+    const scale = 1 / Math.sqrt(activeCount);
+    return Math.max(0.001, velocity * 0.32 * this.velocityScale * scale * VOICE_GAIN_BASE);
+  }
+
+  /** Voice Stealing: rimuove la voce più vecchia se superiamo MAX_VOICES */
+  private enforceVoiceLimit(): void {
+    let totalActive = 0;
+    const allVoices: Array<{ midi: number; voice: ActiveVoice }> = [];
+    this.voices.forEach((list, midi) => {
+      list.forEach((voice) => {
+        if (!voice.stopped) {
+          totalActive++;
+          allVoices.push({ midi, voice });
+        }
+      });
+    });
+    if (totalActive > MAX_VOICES) {
+      // Ordina per sequenza (più vecchie prima)
+      allVoices.sort((a, b) => a.voice.seq - b.voice.seq);
+      const toRemove = totalActive - MAX_VOICES;
+      for (let i = 0; i < toRemove; i++) {
+        const { midi, voice } = allVoices[i];
+        this.releaseVoice(midi);
+      }
+    }
+  }
+
   noteOn(midi: number, velocity = 0.8): void {
     const ctx = this.ensure();
     void this.resume();
+    
+    // Voice stealing check prima di creare nuova voce
+    this.enforceVoiceLimit();
+    
     if (this.preset.drums) {
       this.triggerDrum(midi, velocity);
       return;
@@ -861,7 +1169,8 @@ export class PianoEngine {
     filter.frequency.exponentialRampToValueAtTime(Math.max(60, Math.min(18000, baseCutoff + preset.filterEnv * 1.4)), now + Math.max(0.01, this.adsr.attack));
     filter.frequency.exponentialRampToValueAtTime(Math.max(60, baseCutoff), now + this.adsr.attack + this.adsr.decay);
 
-    const peak = Math.max(0.001, velocity * 0.32 * this.velocityScale);
+    // Auto-gain polifonico
+    const peak = this.calculateVoiceGain(velocity);
     const a = Math.max(0.002, this.adsr.attack);
     const d = Math.max(0.01, this.adsr.decay);
     const s = clamp(this.adsr.sustain, 0, 1);
@@ -892,7 +1201,7 @@ export class PianoEngine {
     const oscs: OscillatorNode[] = [];
     const extras: AudioScheduledSourceNode[] = [];
     const bendRatio = Math.pow(2, this.pitchBend / 12);
-    // Vibrato coriste: LFO condiviso che modula il detune di tutti gli oscillatori.
+    
     let vibratoDepth: GainNode | null = null;
     if (preset.vibrato) {
       const vibLfo = ctx.createOscillator();
@@ -904,6 +1213,7 @@ export class PianoEngine {
       vibLfo.start(now);
       extras.push(vibLfo);
     }
+    
     preset.oscs.forEach((spec) => {
       const osc = ctx.createOscillator();
       osc.type = spec.wave;
@@ -946,7 +1256,7 @@ export class PianoEngine {
       output = driveOut;
     }
 
-    // Coriste trance: chorus stereo ampio (due linee di delay modulate e pannate).
+    // Coriste trance: chorus stereo ampio
     if (preset.chorus && preset.chorus > 0) {
       const bus = this.input!;
       const dry = ctx.createGain();
@@ -1031,7 +1341,6 @@ export class PianoEngine {
     };
 
     if (kind === 0 || kind === 7) {
-      // Kick
       const osc = ctx.createOscillator();
       osc.type = 'sine';
       osc.frequency.setValueAtTime(kind === 0 ? 150 : 110, now);
@@ -1045,7 +1354,6 @@ export class PianoEngine {
       osc.stop(now + 0.36);
       this.activeNodes.push(osc);
     } else if (kind === 2 || kind === 4) {
-      // Snare
       noiseBurst(0.18, 1400, 'bandpass');
       const osc = ctx.createOscillator();
       osc.type = 'triangle';
@@ -1060,10 +1368,8 @@ export class PianoEngine {
       osc.stop(now + 0.18);
       this.activeNodes.push(osc);
     } else if (kind >= 5 && kind <= 9) {
-      // Hats / clap
       noiseBurst(kind === 9 ? 0.09 : 0.05, kind === 9 ? 7500 : 8500, 'highpass');
     } else {
-      // Tom / perc
       const osc = ctx.createOscillator();
       osc.type = 'sine';
       osc.frequency.setValueAtTime(140 + kind * 8, now);
@@ -1103,15 +1409,9 @@ export class PianoEngine {
         voice.gain.gain.exponentialRampToValueAtTime(0.0001, now + r);
         voice.oscs.forEach((osc) => osc.stop(now + r + 0.05));
         voice.extras?.forEach((node) => {
-          try {
-            node.stop(now + r + 0.05);
-          } catch {
-            // già fermo
-          }
+          try { node.stop(now + r + 0.05); } catch { /* already stopped */ }
         });
-      } catch {
-        // voce già fermata
-      }
+      } catch { /* voice already stopped */ }
     });
     this.voices.delete(midi);
     window.setTimeout(() => {
@@ -1120,9 +1420,7 @@ export class PianoEngine {
           voice.oscs.forEach((osc) => osc.disconnect());
           voice.gain.disconnect();
           voice.filter.disconnect();
-        } catch {
-          // ignorato
-        }
+        } catch { /* ignored */ }
       });
     }, 1800);
   }
@@ -1164,12 +1462,10 @@ export class PianoEngine {
       source.connect(micDry);
       micDry.connect(this.master!);
       this.micDry = micDry;
-      // Modulatore vocoder
       const mod = ctx.createGain();
       mod.gain.value = 1;
       source.connect(mod);
       mod.connect(this.vocoderGain!.gain);
-      // Analyser per intonazione
       const an = ctx.createAnalyser();
       an.fftSize = 2048;
       source.connect(an);
@@ -1198,7 +1494,7 @@ export class PianoEngine {
     if (!this.ctx) return;
     const now = this.ctx.currentTime;
     this.micDry?.gain.setTargetAtTime(on ? 0.1 : 0.8, now, 0.03);
-    this.vocoderGain?.gain.setTargetAtTime(on ? 0.6 : 0, now, 0.05); // Reduced from 0.9
+    this.vocoderGain?.gain.setTargetAtTime(on ? 0.6 : 0, now, 0.05);
   }
 
   stopMic(): void {
@@ -1207,9 +1503,7 @@ export class PianoEngine {
     try {
       this.micSource?.disconnect();
       this.micDry?.disconnect();
-    } catch {
-      // ignorato
-    }
+    } catch { /* ignored */ }
     this.micSource = null;
     this.micDry = null;
     this.micAnalyser = null;
@@ -1220,23 +1514,11 @@ export class PianoEngine {
     this.allNotesOff();
     this.stopMic();
     this.activeNodes.forEach((node) => {
-      try {
-        node.stop();
-      } catch {
-        // ignorato
-      }
+      try { node.stop(); } catch { /* ignored */ }
     });
     this.activeNodes = [];
-    try {
-      this.phaserLfo?.stop();
-    } catch {
-      // ignorato
-    }
-    try {
-      this.carrierOsc?.stop();
-    } catch {
-      // ignorato
-    }
+    try { this.phaserLfo?.stop(); } catch { /* ignored */ }
+    try { this.carrierOsc?.stop(); } catch { /* ignored */ }
     if (this.ctx) {
       void this.ctx.close().catch(() => undefined);
       this.ctx = null;

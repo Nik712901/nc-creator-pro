@@ -77,7 +77,18 @@ const MIDI_EXTS = new Set(['mid', 'midi', 'kar']);
 const LYRIC_EXTS = new Set(['lrc', 'srt', 'txt']);
 const KEY_STORE = 'nc-karaoke-pro-keys';
 const CHANNEL_NAME = 'nc-creator-pro-karaoke-pro';
-const CROWD_FX_BASE = '/sounds/crowd/';
+// Risolve il percorso base relativo a document.baseURI / window.location.href
+// Funziona sia su HTTP/HTTPS che su file:// (Electron) e Android APK
+const getCrowdFxBase = (): string => {
+  if (typeof document !== 'undefined' && document.baseURI) {
+    return new URL('./sounds/crowd/', document.baseURI).href;
+  }
+  if (typeof window !== 'undefined' && window.location?.href) {
+    return new URL('./sounds/crowd/', window.location.href).href;
+  }
+  // Fallback per SSR o ambienti senza document/window
+  return './sounds/crowd/';
+};
 const CROWD_FX_EXT = '.wav'; // Campioni WAV reali ad alta qualità
 const CROWD_FX = [
   { id: 'applause', label: 'Applausi', icon: '👏' },
@@ -243,9 +254,10 @@ export default function KaraokeProView({ embedded = false, onBack }: KaraokeProV
   // Precarica gli 8 campioni audio reali dei Pad Effetti Pubblico (funzionano anche offline)
   useEffect(() => {
     const map = crowdAudioRef.current;
+    const base = getCrowdFxBase();
     CROWD_FX.forEach((pad) => {
       if (!map.has(pad.id)) {
-        const audio = new Audio(`${CROWD_FX_BASE}${pad.id}${CROWD_FX_EXT}`);
+        const audio = new Audio(`${base}${pad.id}${CROWD_FX_EXT}`);
         audio.preload = 'auto';
         map.set(pad.id, audio);
       }
@@ -475,7 +487,8 @@ export default function KaraokeProView({ embedded = false, onBack }: KaraokeProV
   const triggerCrowdFx = useCallback((id: string) => {
     let audio = crowdAudioRef.current.get(id);
     if (!audio) {
-      audio = new Audio(`${CROWD_FX_BASE}${id}${CROWD_FX_EXT}`);
+      const base = getCrowdFxBase();
+      audio = new Audio(`${base}${id}${CROWD_FX_EXT}`);
       audio.preload = 'auto';
       crowdAudioRef.current.set(id, audio);
     }
