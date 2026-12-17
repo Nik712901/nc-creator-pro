@@ -77,12 +77,18 @@ const MIDI_EXTS = new Set(['mid', 'midi', 'kar']);
 const LYRIC_EXTS = new Set(['lrc', 'srt', 'txt']);
 const KEY_STORE = 'nc-karaoke-pro-keys';
 const CHANNEL_NAME = 'nc-creator-pro-karaoke-pro';
+const CROWD_FX_BASE = '/sounds/crowd/';
+const CROWD_FX_EXT = '.wav'; // Campioni WAV reali ad alta qualità
 const CROWD_FX = [
   { id: 'applause', label: 'Applausi', icon: '👏' },
   { id: 'ovation', label: 'Ovazione', icon: '🙌' },
-  { id: 'drums', label: 'Rullo', icon: '🥁' },
-  { id: 'trumpet', label: 'Tromba', icon: '🎺' },
-];
+  { id: 'drumroll', label: 'Rullo', icon: '🥁' },
+  { id: 'fanfare', label: 'Fanfara', icon: '🎺' },
+  { id: 'airhorn', label: 'Air Horn', icon: '📣' },
+  { id: 'whistle', label: 'Fischio', icon: '😗' },
+  { id: 'laughter', label: 'Risata', icon: '😂' },
+  { id: 'sadtrombone', label: 'Steccata', icon: '😢' },
+] as const;
 
 function extOf(name: string): string {
   const idx = name.lastIndexOf('.');
@@ -176,6 +182,12 @@ export default function KaraokeProView({ embedded = false, onBack }: KaraokeProV
   const [isShort, setIsShort] = useState(() => (typeof window !== 'undefined' ? window.innerHeight < 420 : false));
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
   const [hitPad, setHitPad] = useState<string | null>(null);
+  const [crowdPlaying, setCrowdPlaying] = useState<string | null>(null);
+  const [crowdVolume, setCrowdVolume] = useState(85);
+  const [crowdError, setCrowdError] = useState<string | null>(null);
+  const crowdVolumeRef = useRef(crowdVolume);
+  crowdVolumeRef.current = crowdVolume;
+  const crowdAudioRef = useRef<Map<string, HTMLAudioElement>>(new Map());
 
   const videoRef = useRef<HTMLVideoElement>(null);
   const bgCanvasRef = useRef<HTMLCanvasElement>(null);
@@ -227,6 +239,37 @@ export default function KaraokeProView({ embedded = false, onBack }: KaraokeProV
       document.removeEventListener('fullscreenchange', onFs);
     };
   }, []);
+
+  // Precarica gli 8 campioni audio reali dei Pad Effetti Pubblico (funzionano anche offline)
+  useEffect(() => {
+    const map = crowdAudioRef.current;
+    CROWD_FX.forEach((pad) => {
+      if (!map.has(pad.id)) {
+        const audio = new Audio(`${CROWD_FX_BASE}${pad.id}${CROWD_FX_EXT}`);
+        audio.preload = 'auto';
+        map.set(pad.id, audio);
+      }
+    });
+    return () => {
+      map.forEach((audio) => {
+        try {
+          audio.pause();
+          audio.removeAttribute('src');
+          audio.load();
+        } catch {
+          // ignorato
+        }
+      });
+      map.clear();
+    };
+  }, []);
+
+  // Volume regolabile dei Pad Effetti Pubblico
+  useEffect(() => {
+    crowdAudioRef.current.forEach((audio) => {
+      audio.volume = clamp(crowdVolume / 100, 0, 1);
+    });
+  }, [crowdVolume]);
 
   const updateSongs = useCallback((next: SongEntry[]) => {
     songsRef.current = next;
@@ -417,311 +460,57 @@ export default function KaraokeProView({ embedded = false, onBack }: KaraokeProV
   /*                               Crowd FX                                 */
   /* ---------------------------------------------------------------------- */
 
-  const triggerCrowdFx = useCallback(
-    async (id: string) => {
-      // Sblocca il contesto audio (gesture Android/iOS) e garantisce playback immediato
-      const ctx = await ensureAudio();
-      if (ctx.state === 'suspended') {
-        await ctx.resume().catch(() => undefined);
+  const stopCrowdFx = useCallback(() => {
+    crowdAudioRef.current.forEach((audio) => {
+      try {
+        audio.pause();
+        audio.currentTime = 0;
+      } catch {
+        // ignorato
       }
+    });
+    setCrowdPlaying(null);
+  }, []);
 
-      const now = ctx.currentTime + 0.02;
-      const impulse = impulseRef.current ?? makeImpulse(ctx);
-      setHitPad(id);
-      window.setTimeout(() => setHitPad((current) => (current === id ? null : current)), 240);
-
-      // Master del pubblico: diretto al destination, con riverbero naturale in parallelo
-      const crowdMaster = ctx.createGain();
-      crowdMaster.gain.value = 0.75;
-      crowdMaster.connect(ctx.destination);
-
-      const crowdVerb = ctx.createConvolver();
-      crowdVerb.buffer = impulse;
-      const crowdVerbWet = ctx.createGain();
-      crowdVerbWet.gain.value = 0.24;
-      crowdMaster.connect(crowdVerb);
-      crowdVerb.connect(crowdVerbWet);
-      crowdVerbWet.connect(ctx.destination);
-
-      const sources: AudioScheduledSourceNode[] = [];
-      const noiseBuffer = noiseRef.current ?? makeNoise(ctx);
-
-      /** Sorgente stereo continua (loop) di rumore. */
-      const createNoiseSource = (): AudioBufferSourceNode => {
-        const src = ctx.createBufferSource();
-        src.buffer = noiseBuffer;
-        src.loop = true;
-        sources.push(src);
-        return src;
-      };
-
-      /** Curva morbida per crescendo naturali (nessun salto brusco). */
-      const makeCurve = (points: number, fn: (t: number) => number): Float32Array => {
-        const curve = new Float32Array(points);
-        for (let i = 0; i < points; i += 1) {
-          curve[i] = Math.max(0.0001, fn(i / (points - 1)));
-        }
-        return curve;
-      };
-
-      /** LFO lenti e irregolari per modulare il volume del pubblico. */
-      const addSlowModulation = (
-        target: AudioParam,
-        base: number,
-        depth: number,
-        startAt: number,
-        stopAt: number,
-        rates: number[],
-      ) => {
-        target.setValueAtTime(base, startAt);
-        rates.forEach((rate, index) => {
-          const lfo = ctx.createOscillator();
-          lfo.type = index % 2 === 0 ? 'sine' : 'triangle';
-          lfo.frequency.value = rate;
-          const lfoGain = ctx.createGain();
-          lfoGain.gain.value = depth / rates.length;
-          lfo.connect(lfoGain);
-          lfoGain.connect(target);
-          lfo.start(startAt);
-          lfo.stop(stopAt);
-          sources.push(lfo);
-        });
-      };
-
-      /** Helper: rumore filtrato con biquad + guadagno verso un nodo di mix. */
-      const addFilteredNoise = (
-        source: AudioNode,
-        dest: AudioNode,
-        freq: number,
-        type: BiquadFilterType,
-        q: number,
-        gainValue: number,
-      ) => {
-        const filter = ctx.createBiquadFilter();
-        filter.type = type;
-        filter.frequency.value = freq;
-        filter.Q.value = q;
-        const gain = ctx.createGain();
-        gain.gain.value = gainValue;
-        source.connect(filter);
-        filter.connect(gain);
-        gain.connect(dest);
-        return { filter, gain };
-      };
-
-      /** Helper: tono filtrato (usato per la fanfara della tromba). */
-      const makeTone = (
-        at: number,
-        dur: number,
-        freq: number,
-        type: OscillatorType,
-        gainPeak: number,
-        filterFreq: number,
-        pan = 0,
-      ) => {
-        const osc = ctx.createOscillator();
-        osc.type = type;
-        osc.frequency.value = freq;
-        const filter = ctx.createBiquadFilter();
-        filter.type = 'lowpass';
-        filter.frequency.value = filterFreq;
-        filter.Q.value = 1.2;
-        const g = ctx.createGain();
-        g.gain.setValueAtTime(0.0001, at);
-        g.gain.exponentialRampToValueAtTime(Math.max(0.0002, gainPeak), at + 0.03);
-        g.gain.exponentialRampToValueAtTime(0.0001, at + dur);
-        const panNode = ctx.createStereoPanner();
-        panNode.pan.value = pan;
-        osc.connect(filter);
-        filter.connect(g);
-        g.connect(panNode);
-        panNode.connect(crowdMaster);
-        osc.start(at);
-        osc.stop(at + dur + 0.05);
-        sources.push(osc);
-      };
-
-      if (id === 'applause') {
-        // Applausi: buffer stereo continuo di rumore filtrato (bandpass 1100Hz e 2100Hz, Q 0.7)
-        // con modulazione morbida continua (LFO lenti irregolari), fade-in 250ms + fade-out 700ms.
-        const total = 2.8;
-        const src = createNoiseSource();
-        const mix = ctx.createGain();
-        mix.gain.value = 1;
-        addFilteredNoise(src, mix, 1100, 'bandpass', 0.7, 0.55);
-        addFilteredNoise(src, mix, 2100, 'bandpass', 0.7, 0.45);
-
-        const modGain = ctx.createGain();
-        modGain.gain.value = 0.85;
-        addSlowModulation(modGain.gain, 0.85, 0.16, now, now + total + 0.2, [0.27, 0.43, 0.71]);
-
-        const env = ctx.createGain();
-        env.gain.setValueAtTime(0.0001, now);
-        env.gain.linearRampToValueAtTime(0.82, now + 0.25);
-        env.gain.setValueAtTime(0.82, now + total - 0.7);
-        env.gain.linearRampToValueAtTime(0.0001, now + total);
-
-        mix.connect(modGain);
-        modGain.connect(env);
-        env.connect(crowdMaster);
-        src.start(now);
-        src.stop(now + total + 0.15);
-      } else if (id === 'ovation') {
-        // Ovazione: rumore filtrato caldo (bandpass 600Hz–1600Hz) + coro armonico morbido
-        // (sine/triangle filtrati) in crescendo fluido di 2.5s con riverbero naturale.
-        const crescendo = 2.5;
-        const tail = 0.85;
-        const total = crescendo + tail;
-        const src = createNoiseSource();
-        const mix = ctx.createGain();
-        mix.gain.value = 1;
-        addFilteredNoise(src, mix, 600, 'bandpass', 0.75, 0.55);
-        addFilteredNoise(src, mix, 1000, 'bandpass', 0.7, 0.4);
-        addFilteredNoise(src, mix, 1600, 'bandpass', 0.75, 0.45);
-
-        const env = ctx.createGain();
-        env.gain.setValueAtTime(0.0001, now);
-        env.gain.setValueCurveAtTime(
-          makeCurve(64, (t) => 0.0001 + 0.78 * Math.pow(t, 1.6)),
-          now,
-          crescendo,
-        );
-        env.gain.linearRampToValueAtTime(0.0001, now + total);
-        mix.connect(env);
-        env.connect(crowdMaster);
-        src.start(now);
-        src.stop(now + total + 0.15);
-
-        // Coro armonico morbido in crescendo
-        const chord = [261.63, 329.63, 392.0, 523.25];
-        const choirGain = ctx.createGain();
-        choirGain.gain.setValueAtTime(0.0001, now);
-        choirGain.gain.setValueCurveAtTime(
-          makeCurve(64, (t) => 0.0001 + 0.16 * Math.pow(t, 1.8)),
-          now,
-          crescendo,
-        );
-        choirGain.gain.linearRampToValueAtTime(0.0001, now + total);
-        choirGain.connect(crowdMaster);
-
-        const choirFilter = ctx.createBiquadFilter();
-        choirFilter.type = 'lowpass';
-        choirFilter.frequency.value = 1350;
-        choirFilter.Q.value = 0.6;
-        choirFilter.connect(choirGain);
-
-        chord.forEach((freq, index) => {
-          const voice = ctx.createOscillator();
-          voice.type = index % 2 === 0 ? 'sine' : 'triangle';
-          voice.frequency.value = freq * (index === 3 ? 1.002 : 1);
-          voice.detune.value = index % 2 === 0 ? -4 : 4;
-          const voiceGain = ctx.createGain();
-          voiceGain.gain.value = 0.22;
-          const vibrato = ctx.createOscillator();
-          vibrato.type = 'sine';
-          vibrato.frequency.value = 4.6 + index * 0.37;
-          const vibratoGain = ctx.createGain();
-          vibratoGain.gain.value = 2.2;
-          vibrato.connect(vibratoGain);
-          vibratoGain.connect(voice.detune);
-          voice.connect(voiceGain);
-          voiceGain.connect(choirFilter);
-          voice.start(now);
-          voice.stop(now + total + 0.15);
-          vibrato.start(now);
-          vibrato.stop(now + total + 0.15);
-          sources.push(voice, vibrato);
-        });
-      } else if (id === 'drums') {
-        // Rullo: rumore rullante continuo modulato con inviluppo morbido in crescendo 1.8s,
-        // seguito da crash naturale con decadimento lento di 1.5s.
-        const rollTime = 1.8;
-        const crashTime = 1.5;
-        const src = createNoiseSource();
-        const rollMix = ctx.createGain();
-        rollMix.gain.value = 1;
-        addFilteredNoise(src, rollMix, 1900, 'bandpass', 0.85, 0.55);
-        addFilteredNoise(src, rollMix, 3400, 'bandpass', 0.8, 0.35);
-        addFilteredNoise(src, rollMix, 700, 'bandpass', 0.6, 0.22);
-
-        // Tremolo morbido che simula le bacchette senza burst discreti
-        const tremolo = ctx.createGain();
-        tremolo.gain.value = 0.72;
-        const rollLfo = ctx.createOscillator();
-        rollLfo.type = 'sine';
-        rollLfo.frequency.setValueAtTime(14, now);
-        rollLfo.frequency.linearRampToValueAtTime(19, now + rollTime);
-        const rollLfoGain = ctx.createGain();
-        rollLfoGain.gain.value = 0.26;
-        rollLfo.connect(rollLfoGain);
-        rollLfoGain.connect(tremolo.gain);
-        rollLfo.start(now);
-        rollLfo.stop(now + rollTime + 0.05);
-        sources.push(rollLfo);
-
-        const rollEnv = ctx.createGain();
-        rollEnv.gain.setValueAtTime(0.0001, now);
-        rollEnv.gain.setValueCurveAtTime(
-          makeCurve(64, (t) => 0.0001 + 0.7 * Math.pow(t, 1.5)),
-          now,
-          rollTime,
-        );
-        rollEnv.gain.linearRampToValueAtTime(0.0001, now + rollTime + 0.12);
-
-        rollMix.connect(tremolo);
-        tremolo.connect(rollEnv);
-        rollEnv.connect(crowdMaster);
-        src.start(now);
-        src.stop(now + rollTime + 0.25);
-
-        // Crash naturale: attacco breve e coda lunga 1.5s
-        const crashAt = now + rollTime;
-        const crashSrc = createNoiseSource();
-        const crashMix = ctx.createGain();
-        crashMix.gain.value = 1;
-        addFilteredNoise(crashSrc, crashMix, 4200, 'highpass', 0.8, 0.45);
-        addFilteredNoise(crashSrc, crashMix, 6800, 'bandpass', 0.7, 0.3);
-        addFilteredNoise(crashSrc, crashMix, 9800, 'highshelf', 0.5, 0.22);
-
-        const crashEnv = ctx.createGain();
-        crashEnv.gain.setValueAtTime(0.0001, crashAt);
-        crashEnv.gain.linearRampToValueAtTime(0.85, crashAt + 0.025);
-        crashEnv.gain.exponentialRampToValueAtTime(0.0001, crashAt + crashTime);
-        crashMix.connect(crashEnv);
-        crashEnv.connect(crowdMaster);
-        crashSrc.start(crashAt);
-        crashSrc.stop(crashAt + crashTime + 0.15);
-      } else if (id === 'trumpet') {
-        // Tromba: fanfara 3 note (C5 - E5 - G5) con armoniche filtrate
-        const notes = [
-          { freq: 523.25, dur: 0.35, pan: -0.25 },
-          { freq: 659.25, dur: 0.35, pan: 0.25 },
-          { freq: 783.99, dur: 0.55, pan: 0 },
-        ];
-        notes.forEach(({ freq, dur, pan }, index) => {
-          const at = now + index * 0.22;
-          [1, 2, 3, 4, 5].forEach((harm, h) => {
-            const harmGain = (0.15 / (h + 1)) * Math.exp(-h * 0.25);
-            makeTone(at, dur, freq * harm, 'sawtooth', harmGain, 4000 - h * 500, pan);
-          });
-        });
-      }
-
-      // Cleanup dopo la coda naturale degli effetti
-      window.setTimeout(() => {
-        sources.forEach((node) => {
-          try { node.stop(); } catch {}
-          try { node.disconnect(); } catch {}
-        });
+  const triggerCrowdFx = useCallback((id: string) => {
+    let audio = crowdAudioRef.current.get(id);
+    if (!audio) {
+      audio = new Audio(`${CROWD_FX_BASE}${id}${CROWD_FX_EXT}`);
+      audio.preload = 'auto';
+      crowdAudioRef.current.set(id, audio);
+    }
+    // Un solo effetto pubblico alla volta: ferma gli altri e riparte da zero.
+    crowdAudioRef.current.forEach((other, key) => {
+      if (key !== id) {
         try {
-          crowdMaster.disconnect();
-          crowdVerb.disconnect();
-          crowdVerbWet.disconnect();
-        } catch {}
-      }, 5200);
-    },
-    [ensureAudio],
-  );
+          other.pause();
+          other.currentTime = 0;
+        } catch {
+          // ignorato
+        }
+      }
+    });
+    try {
+      audio.pause();
+      audio.currentTime = 0;
+    } catch {
+      // ignorato
+    }
+    audio.volume = clamp(crowdVolumeRef.current / 100, 0, 1);
+    audio.onended = () => setCrowdPlaying((cur) => (cur === id ? null : cur));
+    audio.onerror = () => {
+      setCrowdPlaying((cur) => (cur === id ? null : cur));
+      setCrowdError(`Impossibile riprodurre ${id}.mp3`);
+    };
+    setCrowdError(null);
+    setHitPad(id);
+    setCrowdPlaying(id);
+    window.setTimeout(() => setHitPad((current) => (current === id ? null : current)), 260);
+    void audio.play().catch((error) => {
+      setCrowdPlaying((cur) => (cur === id ? null : cur));
+      setCrowdError(error instanceof Error ? error.message : 'Riproduzione audio bloccata');
+    });
+  }, []);
 
   /* ---------------------------------------------------------------------- */
   /*                           Caricamento brani                            */
@@ -1793,22 +1582,48 @@ export default function KaraokeProView({ embedded = false, onBack }: KaraokeProV
             <div className="kpro-card kpro-card--pads">
               <div className="kpro-card__head">
                 <span>Pad Effetti Pubblico</span>
-                <small>live</small>
+                <small>{crowdPlaying ? 'in riproduzione' : '8 campioni reali'}</small>
               </div>
               <div className="kpro-pads">
                 {CROWD_FX.map((pad) => (
                   <button
                     key={pad.id}
                     type="button"
-                    className={`kpro-pad ${hitPad === pad.id ? 'is-hit' : ''}`}
-                    onClick={() => void triggerCrowdFx(pad.id)}
+                    className={`kpro-pad ${hitPad === pad.id ? 'is-hit' : ''} ${crowdPlaying === pad.id ? 'is-playing' : ''}`}
+                    onClick={() => triggerCrowdFx(pad.id)}
                     title={`Effetto pubblico: ${pad.label}`}
+                    data-sound={pad.id}
                   >
                     <span>{pad.icon}</span>
                     {pad.label}
                   </button>
                 ))}
               </div>
+              <div className="kpro-pad-controls">
+                <label className="kpro-pad-vol">
+                  <span>VOL</span>
+                  <input
+                    type="range"
+                    min={0}
+                    max={100}
+                    step={1}
+                    value={crowdVolume}
+                    onChange={(e) => setCrowdVolume(Number(e.target.value))}
+                    aria-label="Volume effetti pubblico"
+                  />
+                  <strong>{crowdVolume}%</strong>
+                </label>
+                <button
+                  type="button"
+                  className="kpro-pad-stop"
+                  onClick={stopCrowdFx}
+                  disabled={!crowdPlaying}
+                  title="Ferma subito l'effetto pubblico"
+                >
+                  ⏹ STOP FX
+                </button>
+              </div>
+              {crowdError && <div className="kpro-pad-error">{crowdError}</div>}
             </div>
           </aside>
         </div>

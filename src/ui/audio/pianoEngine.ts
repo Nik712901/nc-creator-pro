@@ -337,9 +337,17 @@ interface ActiveVoice {
   release: number;
   stopped: boolean;
   isDrum?: boolean;
-  /** LFO chorus/vibrato della voce (da fermare al release). */
+  /** LFO chorus/vibrato/modulazione della voce (da fermare al release). */
   extras?: AudioScheduledSourceNode[];
+  /** Profondità modulazione (cents) aggiornata live dalla ruota MOD. */
+  modGain?: GainNode;
+  /** Ordine di creazione per il Voice Stealing (voci più vecchie rimosse per prime). */
+  seq: number;
+  startedAt: number;
 }
+
+const MAX_VOICES = 12;
+const VOICE_GAIN = 0.14;
 
 export type PianoFxName = 'reverb' | 'delay' | 'phaser' | 'flanger' | 'bitcrush' | 'formant';
 
@@ -351,6 +359,11 @@ export class PianoEngine {
   private voices = new Map<number, ActiveVoice[]>();
   private noiseBuffer: AudioBuffer | null = null;
   private activeNodes: AudioScheduledSourceNode[] = [];
+  private voiceSeq = 0;
+  private lastFreq = 0;
+  private lastNoteAt = -10;
+  private analyserL: AnalyserNode | null = null;
+  private analyserR: AnalyserNode | null = null;
   // FX nodes
   private reverbWet: GainNode | null = null;
   private delayWet: GainNode | null = null;
@@ -374,6 +387,8 @@ export class PianoEngine {
   private adsr = { attack: 0.012, decay: 0.18, sustain: 0.82, release: 0.28 };
   private pitchBend = 0;
   private modulation = 0;
+  private glide = 0; // secondi (portamento)
+  private unison = 0; // 0..1 super-detune
   private sustainOn = false;
   private sustained = new Set<number>();
   private fx: Record<PianoFxName, number> = {
@@ -429,13 +444,13 @@ export class PianoEngine {
     eqHigh.frequency.value = 5200;
     eqHigh.gain.value = this.eq.high;
 
-    // Limiter (safety compressor) - placed after master/EQ, before analyser/destination
+    // Limiter (DynamicsCompressorNode) sul master: zero distorsione con Sustain + Arp + FX.
     const limiter = ctx.createDynamicsCompressor();
-    limiter.threshold.value = -3; // dB
-    limiter.knee.value = 6;
-    limiter.ratio.value = 12; // High ratio for limiting
-    limiter.attack.value = 0.001; // Fast attack
-    limiter.release.value = 0.1; // Medium release
+    limiter.threshold.value = -6; // dB
+    limiter.knee.value = 0; // hard limiter
+    limiter.ratio.value = 20; // altissima riduzione dei picchi
+    limiter.attack.value = 0.002; // attacco rapidissimo
+    limiter.release.value = 0.22;
     master.connect(eqLow);
     eqLow.connect(eqMid);
     eqMid.connect(eqHigh);
@@ -445,10 +460,28 @@ export class PianoEngine {
     this.eqHigh = eqHigh;
 
     const analyser = ctx.createAnalyser();
-    analyser.fftSize = 256;
+    analyser.fftSize = 1024;
     analyser.smoothingTimeConstant = 0.78;
     limiter.connect(analyser);
     analyser.connect(ctx.destination);
+    // Analyser stereo L/R per le modalità oscilloscopio (onda neon, spettro, radar, doppia onda)
+    const splitter = ctx.createChannelSplitter(2);
+    limiter.connect(splitter);
+    const analyserL = ctx.createAnalyser();
+    analyserL.fftSize = 1024;
+    analyserL.smoothingTimeConstant = 0.72;
+    const analyserR = ctx.createAnalyser();
+    analyserR.fftSize = 1024;
+    analyserR.smoothingTimeConstant = 0.72;
+    splitter.connect(analyserL, 0);
+    splitter.connect(analyserR, 1);
+    const silentSink = ctx.createGain();
+    silentSink.gain.value = 0;
+    analyserL.connect(silentSink);
+    analyserR.connect(silentSink);
+    silentSink.connect(ctx.destination);
+    this.analyserL = analyserL;
+    this.analyserR = analyserR;
     this.master = master;
     this.analyser = analyser;
     this.limiter = limiter;
@@ -628,6 +661,11 @@ export class PianoEngine {
     return this.analyser;
   }
 
+  getStereoAnalysers(): { left: AnalyserNode; right: AnalyserNode } | null {
+    if (!this.analyserL || !this.analyserR) return null;
+    return { left: this.analyserL, right: this.analyserR };
+  }
+
   getContext(): AudioContext | null {
     return this.ctx;
   }
@@ -725,9 +763,39 @@ export class PianoEngine {
 
   setModulation(value: number): void {
     this.modulation = clamp(value, 0, 1);
-    if (this.carrierOsc && this.ctx) {
-      this.carrierOsc.frequency.setTargetAtTime(110 + this.modulation * 330, this.ctx.currentTime, 0.02);
+    if (this.ctx) {
+      const now = this.ctx.currentTime;
+      this.voices.forEach((list) => {
+        list.forEach((voice) => {
+          voice.modGain?.gain.setTargetAtTime(this.modulation * 45, now, 0.03);
+        });
+      });
+      if (this.carrierOsc) {
+        this.carrierOsc.frequency.setTargetAtTime(110 + this.modulation * 330, now, 0.02);
+      }
     }
+  }
+
+  getModulation(): number {
+    return this.modulation;
+  }
+
+  /** Glide / Portamento in secondi (0 = spento). */
+  setGlide(seconds: number): void {
+    this.glide = clamp(seconds, 0, 1);
+  }
+
+  getGlide(): number {
+    return this.glide;
+  }
+
+  /** Unison Super-Detune (0..1). */
+  setUnison(amount: number): void {
+    this.unison = clamp(amount, 0, 1);
+  }
+
+  getUnison(): number {
+    return this.unison;
   }
 
   setSustain(on: boolean): void {
@@ -922,6 +990,8 @@ export class PianoEngine {
       release: Math.max(0.03, this.adsr.release),
       stopped: false,
       extras,
+      seq: this.voiceSeq++,
+      startedAt: now,
     };
     existing.push(voice);
     this.voices.set(midi, existing);

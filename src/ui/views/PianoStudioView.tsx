@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
-import { ArrowLeft, Maximize, Mic, MicOff, Minimize, Play, Square, X } from 'lucide-react';
+import { ArrowLeft, Maximize, Mic, MicOff, Minimize, Play, Square, X, Zap, Radio, Circle, GitBranch } from 'lucide-react';
 import { SYNTH_PRESETS, PianoEngine, type PianoFxName } from '@/ui/audio/pianoEngine';
 import { closeDetachedModuleWindow, isDetachedModuleWindow } from '@/utils/detachedWindows';
 import { toggleAppFullscreen } from '@/utils/fullscreen';
@@ -11,6 +11,23 @@ const KEY_BOARD_MAP: Record<string, number> = {
   a: 0, w: 1, s: 2, e: 3, d: 4, f: 5, t: 6, g: 7, y: 8, h: 9, u: 10, j: 11, k: 12, o: 13, l: 14, p: 15, ';': 16, "'": 17,
 };
 const SEQ_OFFSETS = [0, 3, 5, 7, 10, 12, 15];
+
+/** Pattern arpeggiatore disponibili */
+const ARP_PATTERNS = [
+  { id: 'up', label: 'UP', icon: '↑' },
+  { id: 'down', label: 'DOWN', icon: '↓' },
+  { id: 'updown', label: 'UP/DOWN', icon: '↕' },
+  { id: 'random', label: 'RANDOM', icon: '⊙' },
+  { id: 'trancegate', label: 'TRANCE GATE', icon: '◼◻' },
+] as const;
+
+/** Modalità oscilloscopio */
+const SCOPE_MODES = [
+  { id: 'neon', label: 'ONDA NEON', icon: Radio },
+  { id: 'bars', label: 'SPETTRO BARRE LED', icon: Zap },
+  { id: 'lissajous', label: 'RADAR LISSAJOUS', icon: Circle },
+  { id: 'stereo', label: 'DOPPIA ONDA STEREO', icon: GitBranch },
+] as const;
 
 /** I 10 banchi strumentali della workstation (mappati sui preset del motore). */
 const INSTRUMENT_BANKS: Array<{ id: string; label: string }> = [
@@ -148,7 +165,8 @@ export default function PianoStudioView({ embedded = false, onBack }: PianoStudi
   const [mod, setMod] = useState(0);
   const [downKeys, setDownKeys] = useState<Set<number>>(new Set());
   const [arpOn, setArpOn] = useState(false);
-  const [arpDivision] = useState<'8' | '16' | '32'>('16');
+  const [arpDivision, setArpDivision] = useState<'8' | '16' | '32'>('16');
+  const [arpPattern, setArpPattern] = useState<typeof ARP_PATTERNS[number]['id']>('up');
   const [bpm] = useState(128);
   const [seqOn, setSeqOn] = useState(false);
   const [seqSteps, setSeqSteps] = useState(EMPTY_STEPS);
@@ -162,6 +180,9 @@ export default function PianoStudioView({ embedded = false, onBack }: PianoStudi
   const [jogAngle, setJogAngle] = useState(0);
   const [jogLoop, setJogLoop] = useState(false);
   const [isFullscreen, setIsFullscreen] = useState(false);
+  const [glide, setGlide] = useState(0);
+  const [unison, setUnison] = useState(0);
+  const [scopeMode, setScopeMode] = useState<typeof SCOPE_MODES[number]['id']>('neon');
 
   const heldRef = useRef<Set<number>>(new Set());
   const arpIndexRef = useRef(0);
@@ -171,6 +192,8 @@ export default function PianoStudioView({ embedded = false, onBack }: PianoStudi
   const lastNoteRef = useRef<number | null>(null);
   const jogAngleRef = useRef(0);
   const scopeCanvasRef = useRef<HTMLCanvasElement>(null);
+  const isPointerDownRef = useRef(false);
+  const lastHoveredKeyRef = useRef<number | null>(null);
 
   const preset = SYNTH_PRESETS.find((p) => p.id === presetId) ?? SYNTH_PRESETS[0];
   const baseMidi = (octave + 1) * 12;
@@ -246,15 +269,18 @@ export default function PianoStudioView({ embedded = false, onBack }: PianoStudi
   useEffect(() => engine.setSustain(sustain), [engine, sustain]);
   useEffect(() => engine.setPitchBend(bend), [engine, bend]);
   useEffect(() => engine.setModulation(mod), [engine, mod]);
+  useEffect(() => engine.setGlide(glide), [engine, glide]);
+  useEffect(() => engine.setUnison(unison), [engine, unison]);
 
-  /* ---------- Oscilloscopio real-time ---------- */
+  /* ---------- Oscilloscopio real-time 4 modalità a 60 FPS ---------- */
   useEffect(() => {
     const canvas = scopeCanvasRef.current;
     if (!canvas) return;
     const drawCtx = canvas.getContext('2d');
     if (!drawCtx) return;
     let raf = 0;
-    const timeData = new Uint8Array(256);
+    const timeData = new Uint8Array(1024);
+    const freqData = new Uint8Array(1024);
     const resize = () => {
       const rect = canvas.getBoundingClientRect();
       const dpr = Math.min(2, window.devicePixelRatio || 1);
@@ -272,8 +298,20 @@ export default function PianoStudioView({ embedded = false, onBack }: PianoStudi
       if (w < 2 || h < 2) return;
       phase += 0.04;
       drawCtx.clearRect(0, 0, w, h);
-      // Griglia
-      drawCtx.strokeStyle = 'rgba(120, 255, 190, 0.10)';
+
+      const accent = getComputedStyle(canvas).getPropertyValue('--accent').trim() || '#00ff9d';
+      const accent2 = getComputedStyle(canvas).getPropertyValue('--accent-2').trim() || '#00ff66';
+      const stereo = engine.getStereoAnalysers();
+      let hasSignal = false;
+
+      if (stereo) {
+        stereo.left.getByteTimeDomainData(timeData);
+        stereo.left.getByteFrequencyData(freqData);
+        hasSignal = true;
+      }
+
+      // Griglia sottile
+      drawCtx.strokeStyle = 'rgba(120, 255, 190, 0.06)';
       drawCtx.lineWidth = 1;
       drawCtx.beginPath();
       drawCtx.moveTo(0, h / 2);
@@ -284,37 +322,135 @@ export default function PianoStudioView({ embedded = false, onBack }: PianoStudi
         drawCtx.lineTo(x, h);
       }
       drawCtx.stroke();
-      const analyser = engine.getAnalyser();
-      if (analyser) {
-        analyser.getByteTimeDomainData(timeData);
-      } else {
-        for (let i = 0; i < timeData.length; i += 1) {
-          timeData[i] = 128 + Math.sin(phase + i * 0.08) * 4;
+
+      switch (scopeMode) {
+        case 'neon': {
+          // 1. ONDA NEON - Waveform classica neon glow
+          if (!hasSignal) {
+            for (let i = 0; i < timeData.length; i += 1) {
+              timeData[i] = 128 + Math.sin(phase + i * 0.08) * 4;
+            }
+          }
+          drawCtx.beginPath();
+          const slice = w / timeData.length;
+          for (let i = 0; i < timeData.length; i += 1) {
+            const v = (timeData[i] - 128) / 128;
+            const x = i * slice;
+            const y = h / 2 + v * h * 0.44;
+            if (i === 0) drawCtx.moveTo(x, y);
+            else drawCtx.lineTo(x, y);
+          }
+          drawCtx.lineWidth = Math.max(1.5, h * 0.04);
+          drawCtx.strokeStyle = accent;
+          drawCtx.shadowColor = accent;
+          drawCtx.shadowBlur = Math.max(6, h * 0.25);
+          drawCtx.stroke();
+          drawCtx.shadowBlur = 0;
+          break;
+        }
+        case 'bars': {
+          // 2. SPETTRO BARRE LED - Barre spettrali stile LED meter
+          if (stereo) {
+            stereo.left.getByteFrequencyData(freqData);
+          } else {
+            for (let i = 0; i < freqData.length; i += 1) freqData[i] = Math.random() * 64;
+          }
+          const bars = 64;
+          const barW = w / bars;
+          for (let i = 0; i < bars; i += 1) {
+            const idx = Math.floor(i * (freqData.length / bars));
+            const value = freqData[idx] / 255;
+            const barH = Math.max(2, value * h * 0.7);
+            const x = i * barW + barW * 0.1;
+            const y = h - barH;
+            const grad = drawCtx.createLinearGradient(0, h, 0, y);
+            grad.addColorStop(0, accent);
+            grad.addColorStop(1, accent2);
+            drawCtx.fillStyle = grad;
+            drawCtx.fillRect(x, y, barW * 0.75, barH);
+            // Riflesso
+            drawCtx.globalAlpha = 0.15;
+            drawCtx.fillRect(x, h - barH * 0.3, barW * 0.75, barH * 0.25);
+            drawCtx.globalAlpha = 1;
+          }
+          break;
+        }
+        case 'lissajous': {
+          // 3. RADAR LISSAJOUS - Figura di Lissajous L/R
+          if (stereo) {
+            stereo.left.getByteTimeDomainData(timeData);
+            const timeDataR = new Uint8Array(1024);
+            stereo.right.getByteTimeDomainData(timeDataR);
+            drawCtx.beginPath();
+            for (let i = 0; i < timeData.length; i += 4) {
+              const x = w / 2 + ((timeData[i] - 128) / 128) * w * 0.4;
+              const y = h / 2 + ((timeDataR[i] - 128) / 128) * h * 0.4;
+              if (i === 0) drawCtx.moveTo(x, y);
+              else drawCtx.lineTo(x, y);
+            }
+            drawCtx.closePath();
+            drawCtx.lineWidth = 2;
+            drawCtx.strokeStyle = accent;
+            drawCtx.shadowColor = accent;
+            drawCtx.shadowBlur = 8;
+            drawCtx.stroke();
+            drawCtx.shadowBlur = 0;
+          }
+          break;
+        }
+        case 'stereo': {
+          // 4. DOPPIA ONDA STEREO - L e R sovrapposte
+          if (stereo) {
+            stereo.left.getByteTimeDomainData(timeData);
+            const timeDataR = new Uint8Array(1024);
+            stereo.right.getByteTimeDomainData(timeDataR);
+            // Canale L
+            drawCtx.beginPath();
+            let slice = w / timeData.length;
+            for (let i = 0; i < timeData.length; i += 1) {
+              const v = (timeData[i] - 128) / 128;
+              const x = i * slice;
+              const y = h * 0.35 + v * h * 0.25;
+              if (i === 0) drawCtx.moveTo(x, y);
+              else drawCtx.lineTo(x, y);
+            }
+            drawCtx.lineWidth = 2;
+            drawCtx.strokeStyle = accent;
+            drawCtx.shadowColor = accent;
+            drawCtx.shadowBlur = 6;
+            drawCtx.stroke();
+            drawCtx.shadowBlur = 0;
+            // Canale R
+            drawCtx.beginPath();
+            for (let i = 0; i < timeDataR.length; i += 1) {
+              const v = (timeDataR[i] - 128) / 128;
+              const x = i * slice;
+              const y = h * 0.65 + v * h * 0.25;
+              if (i === 0) drawCtx.moveTo(x, y);
+              else drawCtx.lineTo(x, y);
+            }
+            drawCtx.strokeStyle = accent2;
+            drawCtx.shadowColor = accent2;
+            drawCtx.shadowBlur = 6;
+            drawCtx.stroke();
+            drawCtx.shadowBlur = 0;
+            // Labels
+            drawCtx.font = '10px Orbitron';
+            drawCtx.fillStyle = accent;
+            drawCtx.fillText('L', 10, h * 0.3);
+            drawCtx.fillStyle = accent2;
+            drawCtx.fillText('R', 10, h * 0.6);
+          }
+          break;
         }
       }
-      const accent = getComputedStyle(canvas).getPropertyValue('--accent').trim() || '#00ff9d';
-      drawCtx.beginPath();
-      const slice = w / timeData.length;
-      for (let i = 0; i < timeData.length; i += 1) {
-        const v = (timeData[i] - 128) / 128;
-        const x = i * slice;
-        const y = h / 2 + v * h * 0.44;
-        if (i === 0) drawCtx.moveTo(x, y);
-        else drawCtx.lineTo(x, y);
-      }
-      drawCtx.lineWidth = Math.max(1.2, h * 0.045);
-      drawCtx.strokeStyle = accent;
-      drawCtx.shadowColor = accent;
-      drawCtx.shadowBlur = Math.max(4, h * 0.2);
-      drawCtx.stroke();
-      drawCtx.shadowBlur = 0;
     };
     render();
     return () => {
       cancelAnimationFrame(raf);
       observer?.disconnect();
     };
-  }, [engine]);
+  }, [engine, scopeMode]);
 
   /* ---------- Tastiera fisica ---------- */
   useEffect(() => {
@@ -384,7 +520,7 @@ export default function PianoStudioView({ embedded = false, onBack }: PianoStudi
     return () => { cancelled = true; };
   }, [pressNote, releaseNote]);
 
-  /* ---------- Arp / Step Sequencer ---------- */
+  /* ---------- Arp / Step Sequencer con Pattern ---------- */
   useEffect(() => {
     if (!arpOn && !seqOn) return;
     const intervalMs = arpOn
@@ -392,14 +528,45 @@ export default function PianoStudioView({ embedded = false, onBack }: PianoStudi
       : (60000 / clamp(bpm, 50, 220)) / 4;
     const timer = window.setInterval(() => {
       if (arpOn) {
-        const held = Array.from(heldRef.current);
+        const held = Array.from(heldRef.current).sort((a, b) => a - b);
         if (held.length > 0) {
-          const index = arpIndexRef.current % held.length;
-          arpIndexRef.current += 1;
-          const midi = held[index] + (held.length > 1 ? 12 * Math.floor(index / held.length) : 0);
-          const arpMidi = held.length === 1 ? held[0] + [0, 7, 12, 7][arpIndexRef.current % 4] : midi;
-          engine.noteOn(arpMidi, 0.8);
-          window.setTimeout(() => engine.noteOff(arpMidi), Math.max(50, intervalMs * 0.8));
+          let midi = held[0];
+          switch (arpPattern) {
+            case 'up':
+              midi = held[arpIndexRef.current % held.length];
+              break;
+            case 'down':
+              midi = held[(held.length - 1 - (arpIndexRef.current % held.length))];
+              break;
+            case 'updown': {
+              const cycle = held.length * 2 - 2;
+              const idx = arpIndexRef.current % cycle;
+              midi = idx < held.length ? held[idx] : held[cycle - idx];
+              break;
+            }
+            case 'random':
+              midi = held[Math.floor(Math.random() * held.length)];
+              break;
+            case 'trancegate': {
+              // Trance gate: suona note corte con pattern ritmico
+              const gatePattern = [1, 0, 1, 0, 1, 1, 0, 1];
+              const gateIdx = arpIndexRef.current % gatePattern.length;
+              if (gatePattern[gateIdx]) {
+                midi = held[arpIndexRef.current % held.length];
+                engine.noteOn(midi, 0.8);
+                window.setTimeout(() => engine.noteOff(midi), Math.max(30, intervalMs * 0.4));
+              }
+              arpIndexRef.current++;
+              break;
+            }
+            default:
+              midi = held[arpIndexRef.current % held.length];
+          }
+          if (arpPattern !== 'trancegate') {
+            arpIndexRef.current++;
+            engine.noteOn(midi, 0.8);
+            window.setTimeout(() => engine.noteOff(midi), Math.max(50, intervalMs * 0.8));
+          }
         }
       }
       if (seqOn) {
@@ -418,7 +585,7 @@ export default function PianoStudioView({ embedded = false, onBack }: PianoStudi
       }
     }, intervalMs);
     return () => window.clearInterval(timer);
-  }, [arpOn, seqOn, bpm, arpDivision, seqRoot, engine]);
+  }, [arpOn, seqOn, bpm, arpDivision, arpPattern, seqRoot, engine]);
 
   useEffect(() => {
     if (!seqOn) { setCurrentStep(-1); seqIndexRef.current = 0; }
@@ -465,6 +632,7 @@ export default function PianoStudioView({ embedded = false, onBack }: PianoStudi
     }
   });
 
+  // Ruota MOD fissa: NON torna al centro al rilascio
   const updateWheel = (kind: 'bend' | 'mod', clientY: number, rect: DOMRect) => {
     const ratio = 1 - clamp((clientY - rect.top) / rect.height, 0, 1);
     if (kind === 'bend') setBend(Math.round((ratio * 2 - 1) * 2 * 10) / 10);
@@ -558,9 +726,46 @@ export default function PianoStudioView({ embedded = false, onBack }: PianoStudi
     },
   ];
 
+  /* ---------- Handler per tastiera con glissando ---------- */
+  const handleKeyPointerDown = (e: ReactPointerEvent<HTMLDivElement>, midi: number) => {
+    e.preventDefault();
+    isPointerDownRef.current = true;
+    lastHoveredKeyRef.current = midi;
+    pressNote(midi, 0.9);
+  };
+
+  const handleKeyPointerUp = (midi: number) => {
+    isPointerDownRef.current = false;
+    lastHoveredKeyRef.current = null;
+    releaseNote(midi);
+  };
+
+  const handleKeyPointerEnter = (e: ReactPointerEvent<HTMLDivElement>, midi: number) => {
+    if (!isPointerDownRef.current) return;
+    if (lastHoveredKeyRef.current === midi) return;
+    if (lastHoveredKeyRef.current !== null) {
+      releaseNote(lastHoveredKeyRef.current);
+    }
+    lastHoveredKeyRef.current = midi;
+    pressNote(midi, 0.9);
+  };
+
+  const handleKeyPointerLeave = () => {
+    if (isPointerDownRef.current && lastHoveredKeyRef.current !== null) {
+      releaseNote(lastHoveredKeyRef.current);
+      lastHoveredKeyRef.current = null;
+    }
+  };
+
+  const handleKeyPointerCancel = (midi: number) => {
+    isPointerDownRef.current = false;
+    lastHoveredKeyRef.current = null;
+    releaseNote(midi);
+  };
+
   return (
     <div className={`module-view piano-view pno-workstation ${embedded ? 'module-view--embedded' : ''}`}>
-      {/* Azioni overlay: tornano sempre alla Consolle DJ resettando lo stato React */}
+      {/* Azioni overlay */}
       <div className="pno-actions">
         <button
           type="button"
@@ -581,7 +786,7 @@ export default function PianoStudioView({ embedded = false, onBack }: PianoStudi
 
       {/* ===== PLANCIA SUPERIORE HARDWARE (~48%) ===== */}
       <header className="pno-hardware">
-        {/* SINISTRA: Pad RGB / Step Sequencer + Wheels + OCT/SUSTAIN/ARP */}
+        {/* SINISTRA: Pad RGB / Step Sequencer + Wheels + OCT/SUSTAIN/ARP + GLIDE/UNISON/ARP PATTERN */}
         <section className="pno-section pno-left" aria-label="Pad, ruote e controlli">
           <div className="pno-wheels">
             <div
@@ -629,8 +834,8 @@ export default function PianoStudioView({ embedded = false, onBack }: PianoStudi
                   updateWheel('mod', e.clientY, e.currentTarget.getBoundingClientRect());
                 }
               }}
-              onPointerUp={() => setMod(0)}
-              onPointerCancel={() => setMod(0)}
+              onPointerUp={() => { /* MOD FISSA: non torna a 0 */ }}
+              onPointerCancel={() => { /* MOD FISSA: non torna a 0 */ }}
             >
               <div className="pno-wheel__label">MOD</div>
               <div className="pno-wheel__track">
@@ -735,16 +940,81 @@ export default function PianoStudioView({ embedded = false, onBack }: PianoStudi
                 ARP
               </button>
             </div>
+
+            {/* Nuove manopole: GLIDE, UNISON, ARP DIVISION, ARP PATTERN */}
+            <div className="pno-knobs pno-knobs--extra">
+              <PnoKnob
+                label="GLIDE"
+                value={Math.round(glide * 100)}
+                min={0}
+                max={100}
+                step={1}
+                unit="%"
+                onChange={(v) => setGlide(v / 100)}
+                compact
+              />
+              <PnoKnob
+                label="UNISON"
+                value={Math.round(unison * 100)}
+                min={0}
+                max={100}
+                step={1}
+                unit="%"
+                onChange={(v) => setUnison(v / 100)}
+                compact
+              />
+              <div className="pno-knob pno-knob--select" role="group" aria-label="Arpeggiator Division">
+                <div className="pno-knob__label">ARP DIV</div>
+                <select
+                  className="pno-select"
+                  value={arpDivision}
+                  onChange={(e) => setArpDivision(e.target.value as '8' | '16' | '32')}
+                  aria-label="Arpeggiator division"
+                >
+                  <option value="8">1/8</option>
+                  <option value="16">1/16</option>
+                  <option value="32">1/32</option>
+                </select>
+              </div>
+              <div className="pno-knob pno-knob--select" role="group" aria-label="Arpeggiator Pattern">
+                <div className="pno-knob__label">ARP MODE</div>
+                <select
+                  className="pno-select"
+                  value={arpPattern}
+                  onChange={(e) => setArpPattern(e.target.value as typeof ARP_PATTERNS[number]['id'])}
+                  aria-label="Arpeggiator pattern"
+                >
+                  {ARP_PATTERNS.map((p) => (
+                    <option key={p.id} value={p.id}>{p.icon} {p.label}</option>
+                  ))}
+                </select>
+              </div>
+            </div>
           </div>
         </section>
 
-        {/* CENTRO: Oscilloscopio + Banchi strumentali + 4 Manopole + Mini-EQ */}
+        {/* CENTRO: Oscilloscopio 4 modalità + Banchi strumentali + 4 Manopole + Mini-EQ */}
         <section className="pno-section pno-center" aria-label="Display e banchi strumentali">
           <div className="pno-scope">
             <div className="pno-scope__head">
               <span className="pno-scope__title">OSCILLOSCOPIO</span>
               <span className="pno-scope__preset">{preset.label}</span>
               <span className="pno-scope__group">{preset.group}</span>
+              <div className="pno-scope__mode-select" role="group" aria-label="Oscilloscope Mode">
+                {SCOPE_MODES.map((mode) => (
+                  <button
+                    key={mode.id}
+                    type="button"
+                    className={`pno-scope-mode-btn ${scopeMode === mode.id ? 'is-active' : ''}`}
+                    onClick={() => setScopeMode(mode.id)}
+                    title={mode.label}
+                    aria-pressed={scopeMode === mode.id}
+                  >
+                    <mode.icon size={11} />
+                    <span className="pno-scope-mode-text">{mode.label}</span>
+                  </button>
+                ))}
+              </div>
             </div>
             <canvas ref={scopeCanvasRef} className="pno-scope__canvas" aria-hidden />
           </div>
@@ -876,35 +1146,52 @@ export default function PianoStudioView({ embedded = false, onBack }: PianoStudi
         </section>
       </header>
 
-      {/* ===== TASTIERA MUSICALE 3D (~52%) ===== */}
+      {/* ===== TASTIERA MUSICALE 3D FOTOREALISTICA (~52%) ===== */}
       <main className="pno-keyboard-section" role="region" aria-label="Musical Keyboard">
-        <div className="pno-keys" aria-label="Multi-octave touch keyboard">
+        <div className="pno-keys-3d" aria-label="Multi-octave touch keyboard">
+          {/* Cornice display in vetro scuro incassato */}
+          <div className="pno-display-frame" aria-hidden>
+            <div className="pno-status-leds" aria-hidden />
+          </div>
           {whiteKeys.map((midi) => (
             <div
               key={midi}
-              className={`pno-key-white ${downKeys.has(midi) ? 'is-down' : ''}`}
+              className={`pno-key-white-3d ${downKeys.has(midi) ? 'is-down' : ''}`}
               role="button"
               aria-label={noteName(midi)}
-              onPointerDown={(e) => { e.preventDefault(); pressNote(midi, 0.9); }}
-              onPointerUp={() => releaseNote(midi)}
-              onPointerLeave={() => { if (downKeys.has(midi)) releaseNote(midi); }}
-              onPointerCancel={() => releaseNote(midi)}
+              onPointerDown={(e) => handleKeyPointerDown(e, midi)}
+              onPointerUp={() => handleKeyPointerUp(midi)}
+              onPointerEnter={(e) => handleKeyPointerEnter(e, midi)}
+              onPointerLeave={handleKeyPointerLeave}
+              onPointerCancel={() => handleKeyPointerCancel(midi)}
+              style={{ cursor: 'grab' }}
             >
-              <span className="pno-key-note">{noteName(midi)}</span>
+              <div className="pno-key-white-3d__top">
+                <span className="pno-key-note">{noteName(midi)}</span>
+              </div>
+              <div className="pno-key-white-3d__front" />
+              <div className="pno-key-white-3d__side" />
             </div>
           ))}
           {blackKeys.map(({ midi, leftPct }) => (
             <div
               key={midi}
-              className={`pno-key-black ${downKeys.has(midi) ? 'is-down' : ''}`}
-              style={{ left: `${leftPct}%` }}
+              className={`pno-key-black-3d ${downKeys.has(midi) ? 'is-down' : ''}`}
+              style={{ left: `${leftPct}%`, cursor: 'grab' }}
               role="button"
               aria-label={noteName(midi)}
-              onPointerDown={(e) => { e.preventDefault(); e.stopPropagation(); pressNote(midi, 0.9); }}
-              onPointerUp={(e) => { e.stopPropagation(); releaseNote(midi); }}
-              onPointerLeave={() => { if (downKeys.has(midi)) releaseNote(midi); }}
-              onPointerCancel={() => releaseNote(midi)}
-            />
+              onPointerDown={(e) => { e.preventDefault(); e.stopPropagation(); handleKeyPointerDown(e, midi); }}
+              onPointerUp={(e) => { e.stopPropagation(); handleKeyPointerUp(midi); }}
+              onPointerEnter={(e) => { e.stopPropagation(); handleKeyPointerEnter(e, midi); }}
+              onPointerLeave={(e) => { e.stopPropagation(); handleKeyPointerLeave(); }}
+              onPointerCancel={() => handleKeyPointerCancel(midi)}
+            >
+              <div className="pno-key-black-3d__top">
+                <span className="pno-key-note">{noteName(midi)}</span>
+              </div>
+              <div className="pno-key-black-3d__front" />
+              <div className="pno-key-black-3d__side" />
+            </div>
           ))}
         </div>
       </main>

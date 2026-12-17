@@ -2691,6 +2691,99 @@
   line-height: 1;
 }
 
+.kpro-pad.is-playing {
+  border-color: var(--accent);
+  color: #fff;
+  background: color-mix(in srgb, var(--accent) 32%, var(--panel-2));
+  box-shadow:
+    0 0 16px 1px var(--glow),
+    0 0 0 1px color-mix(in srgb, var(--accent) 60%, transparent),
+    inset 0 0 12px color-mix(in srgb, var(--accent) 35%, transparent);
+  animation: kpro-pad-pulse 0.9s ease-in-out infinite;
+}
+
+@keyframes kpro-pad-pulse {
+  0%, 100% {
+    box-shadow:
+      0 0 10px 0 var(--glow),
+      0 0 0 1px color-mix(in srgb, var(--accent) 55%, transparent),
+      inset 0 0 10px color-mix(in srgb, var(--accent) 30%, transparent);
+  }
+  50% {
+    box-shadow:
+      0 0 22px 3px var(--glow),
+      0 0 0 2px var(--accent),
+      inset 0 0 16px color-mix(in srgb, var(--accent) 55%, transparent);
+  }
+}
+
+.kpro-pad-controls {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  margin-top: 5px;
+  min-width: 0;
+}
+
+.kpro-pad-vol {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-family: Orbitron, Inter, sans-serif;
+  font-size: 6.5px;
+  font-weight: 800;
+  color: var(--muted);
+}
+
+.kpro-pad-vol input[type='range'] {
+  flex: 1;
+  min-width: 0;
+  height: 3px;
+  accent-color: var(--accent);
+  cursor: pointer;
+}
+
+.kpro-pad-vol strong {
+  flex: none;
+  min-width: 24px;
+  text-align: right;
+  font-size: 6.5px;
+  color: var(--accent);
+  font-variant-numeric: tabular-nums;
+}
+
+.kpro-pad-stop {
+  flex: none;
+  height: 22px;
+  padding: 0 7px;
+  border-radius: 7px;
+  font-family: Orbitron, Inter, sans-serif;
+  font-size: 6.5px;
+  font-weight: 900;
+  letter-spacing: 0.03em;
+  color: #ffe4e8;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--danger) 78%, #fff 8%), color-mix(in srgb, var(--danger) 80%, black));
+  border: 1px solid color-mix(in srgb, var(--danger) 70%, black);
+  box-shadow: 0 0 10px -4px var(--danger);
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.kpro-pad-stop:disabled {
+  opacity: 0.4;
+  filter: saturate(0.5);
+  cursor: default;
+  box-shadow: none;
+}
+
+.kpro-pad-error {
+  margin-top: 4px;
+  font-size: 7px;
+  color: var(--danger);
+}
+
 .kpro-bottom {
   flex: none;
   min-width: 0;
@@ -4917,4 +5010,612 @@
 
 .module-topbar {
   z-index: 30;
+}
+
+/* ==========================================================================
+   PIANO STUDIO — NUOVE ESTENSIONI: Tastiera 3D, Oscilloscopio 4 modalità,
+   Glide/Unison/Arp Pattern, Selettori, Hardware 3D "WOW"
+   ========================================================================== */
+
+/* ---------- Manopole extra (Glide, Unison, ARP DIV, ARP MODE) ---------- */
+.pno-knobs--extra {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 3px;
+  margin-top: 4px;
+}
+
+.pno-knob--select {
+  background: color-mix(in srgb, var(--input-bg) 80%, transparent);
+  border: 1px solid var(--hairline);
+  border-radius: 7px;
+  padding: 2px 1px;
+}
+
+.pno-knob--select .pno-knob__label {
+  font-size: 4.5px;
+  letter-spacing: 0.02em;
+  line-height: 1.15;
+  color: var(--muted);
+}
+
+.pno-select {
+  width: 100%;
+  appearance: none;
+  background: linear-gradient(180deg, var(--well), var(--input-bg));
+  border: 1px solid var(--border);
+  border-radius: 5px;
+  color: var(--accent);
+  font-family: Orbitron, Inter, sans-serif;
+  font-size: 5.5px;
+  font-weight: 700;
+  padding: 1px 4px;
+  cursor: pointer;
+  min-height: 22px;
+}
+
+.pno-select:focus {
+  outline: none;
+  border-color: var(--accent);
+  box-shadow: 0 0 8px -2px var(--glow);
+}
+
+/* ---------- Selettore modalità Oscilloscopio ---------- */
+.pno-scope__mode-select {
+  display: flex;
+  gap: 3px;
+  margin-left: auto;
+}
+
+.pno-scope-mode-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 2px 6px;
+  border-radius: 5px;
+  font-family: Orbitron, Inter, sans-serif;
+  font-size: 4.5px;
+  font-weight: 800;
+  letter-spacing: 0.03em;
+  color: var(--muted);
+  background: var(--input-bg);
+  border: 1px solid var(--border);
+  white-space: nowrap;
+  transition: all 0.12s;
+  cursor: pointer;
+}
+
+.pno-scope-mode-btn:hover {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.pno-scope-mode-btn.is-active {
+  color: var(--accent-contrast);
+  background: linear-gradient(180deg, color-mix(in srgb, var(--accent) 86%, white), var(--accent));
+  border-color: var(--accent);
+  box-shadow: 0 0 10px -3px var(--glow);
+}
+
+.pno-scope-mode-text {
+  display: none;
+}
+
+@media (min-width: 900px) {
+  .pno-scope-mode-text {
+    display: inline;
+  }
+}
+
+/* ---------- Tastiera 3D Fotorealistica ---------- */
+.pno-keys-3d {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  width: 100%;
+  height: 100%;
+  display: flex;
+  border-radius: 12px;
+  overflow: hidden;
+  background:
+    linear-gradient(180deg, #14181c 0%, #0d0f12 100%),
+    radial-gradient(ellipse at 50% 0%, rgba(0,255,157,0.03) 0%, transparent 50%);
+  border: 1px solid var(--border-strong);
+  box-shadow:
+    inset 0 12px 24px rgba(0, 0, 0, 0.7),
+    inset 0 -8px 16px rgba(0, 0, 0, 0.5),
+    0 16px 32px -12px var(--shadow),
+    0 0 0 1px rgba(255,255,255,0.02) inset;
+  touch-action: none;
+}
+
+/* Fianchetti laterali metallici/legno scuro con viti */
+.pno-keys-3d::before,
+.pno-keys-3d::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 14px;
+  z-index: 5;
+  background:
+    linear-gradient(90deg, #1a1d21 0%, #2a2f35 30%, #1e2228 70%, #121418 100%),
+    repeating-linear-gradient(180deg, transparent, transparent 28px, rgba(0,0,0,0.15) 28px, rgba(0,0,0,0.15) 30px);
+  border-top: 1px solid rgba(255,255,255,0.06);
+  border-bottom: 1px solid rgba(0,0,0,0.4);
+  box-shadow:
+    inset 0 0 0 1px rgba(255,255,255,0.03),
+    inset 4px 0 8px -2px rgba(0,0,0,0.6);
+}
+.pno-keys-3d::before { left: 0; border-left: 1px solid rgba(0,0,0,0.5); }
+.pno-keys-3d::after { right: 0; border-right: 1px solid rgba(0,0,0,0.5); }
+
+/* Viti agli angoli */
+.pno-keys-3d::before,
+.pno-keys-3d::after {
+  /* viti simulate con gradienti radiali */
+  background-image:
+    linear-gradient(90deg, #1a1d21 0%, #2a2f35 30%, #1e2228 70%, #121418 100%),
+    radial-gradient(circle at 7px 12px, #3a3f45 0%, #1a1d21 60%),
+    radial-gradient(circle at 7px 12px, rgba(255,255,255,0.1) 0%, transparent 40%),
+    radial-gradient(circle at 7px calc(100% - 12px), #3a3f45 0%, #1a1d21 60%),
+    radial-gradient(circle at 7px calc(100% - 12px), rgba(255,255,255,0.1) 0%, transparent 40%);
+  background-size:
+    100% 100%,
+    8px 8px,
+    10px 10px,
+    8px 8px,
+    10px 10px;
+  background-position:
+    0 0,
+    3px 8px,
+    2px 7px,
+    3px calc(100% - 8px),
+    2px calc(100% - 7px);
+  background-repeat: no-repeat;
+}
+
+/* Cornice display in vetro scuro incassato (sovrapposta ai tasti bassi) */
+.pno-keys-3d .pno-display-frame {
+  position: absolute;
+  top: 8px;
+  left: 18px;
+  right: 18px;
+  height: 28px;
+  z-index: 30;
+  pointer-events: none;
+  background:
+    linear-gradient(180deg, rgba(0,0,0,0.85) 0%, rgba(0,0,0,0.65) 50%, rgba(0,0,0,0.85) 100%);
+  border-radius: 6px;
+  border: 1px solid rgba(255,255,255,0.08);
+  box-shadow:
+    inset 0 2px 4px rgba(255,255,255,0.05),
+    inset 0 -2px 4px rgba(0,0,0,0.5),
+    0 0 0 1px rgba(255,255,255,0.03),
+    0 4px 12px -4px rgba(0,0,0,0.8);
+}
+
+/* LED di stato luminosi */
+.pno-keys-3d .pno-status-leds {
+  position: absolute;
+  top: 10px;
+  right: 22px;
+  display: flex;
+  gap: 6px;
+  z-index: 30;
+  pointer-events: none;
+}
+.pno-keys-3d .pno-status-leds::before,
+.pno-keys-3d .pno-status-leds::after {
+  content: '';
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 30% 30%, #00ff66, #004422);
+  box-shadow:
+    0 0 6px #00ff66,
+    0 0 12px #00ff66;
+  animation: pno-led-pulse 2s ease-in-out infinite alternate;
+}
+.pno-keys-3d .pno-status-leds::after {
+  background: radial-gradient(circle at 30% 30%, #ff3366, #440011);
+  box-shadow:
+    0 0 6px #ff3366,
+    0 0 12px #ff3366;
+  animation-delay: 1s;
+}
+
+@keyframes pno-led-pulse {
+  0% { opacity: 0.6; transform: scale(1); }
+  100% { opacity: 1; transform: scale(1.15); }
+}
+
+/* Tasto bianco 3D */
+.pno-key-white-3d {
+  position: relative;
+  flex: 1 1 0;
+  min-width: 0;
+  height: 100%;
+  z-index: 10;
+  display: flex;
+  flex-direction: column;
+  cursor: grab;
+  perspective: 200px;
+  transform-style: preserve-3d;
+}
+
+.pno-key-white-3d__top {
+  flex: 1;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  padding-bottom: clamp(4px, 1.2dvh, 10px);
+  background:
+    linear-gradient(180deg,
+      #ffffff 0%,
+      #f8f9fa 15%,
+      #eef0f3 35%,
+      #dce1e8 65%,
+      #c8ced9 100%);
+  border-right: 1px solid rgba(0, 0, 0, 0.18);
+  border-radius: 0 0 0 0;
+  box-shadow:
+    inset 0 1px 0 rgba(255,255,255,0.9),
+    inset 0 -2px 2px rgba(255,255,255,0.3),
+    inset 0 -8px 12px -6px rgba(0,0,0,0.25),
+    inset -1px 0 0 rgba(0,0,0,0.06),
+    0 4px 8px -2px rgba(0,0,0,0.3);
+  transform: rotateX(0deg);
+  transform-origin: bottom;
+  transition: transform 0.06s cubic-bezier(0.25, 0.46, 0.45, 0.94),
+              background 0.04s, box-shadow 0.04s;
+}
+
+.pno-key-white-3d__front {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  height: clamp(12px, 3dvh, 22px);
+  background:
+    linear-gradient(180deg,
+      #e8ebef 0%,
+      #d0d5dc 50%,
+      #b8bfc9 100%);
+  border-right: 1px solid rgba(0,0,0,0.12);
+  box-shadow:
+    inset 0 1px 0 rgba(255,255,255,0.4),
+    0 2px 4px rgba(0,0,0,0.25);
+  transform: rotateX(-90deg);
+  transform-origin: bottom;
+  transform-style: preserve-3d;
+}
+
+.pno-key-white-3d__side {
+  position: absolute;
+  right: 0;
+  top: 0;
+  bottom: 0;
+  width: 1px;
+  background: linear-gradient(180deg, transparent, rgba(0,0,0,0.15) 50%, transparent);
+}
+
+.pno-key-white-3d:last-child .pno-key-white-3d__top,
+.pno-key-white-3d:last-child .pno-key-white-3d__front {
+  border-right: none;
+}
+
+.pno-key-white-3d.is-down .pno-key-white-3d__top {
+  transform: rotateX(8deg) translateY(2px);
+  background:
+    linear-gradient(180deg,
+      color-mix(in srgb, var(--accent) 25%, #fff) 0%,
+      color-mix(in srgb, var(--accent) 55%, #fff) 40%,
+      color-mix(in srgb, var(--accent) 75%, #eee) 100%);
+  box-shadow:
+    inset 0 6px 16px rgba(0,0,0,0.3),
+    0 0 20px -4px var(--glow),
+    0 2px 4px rgba(0,0,0,0.2);
+}
+
+.pno-key-white-3d.is-down .pno-key-white-3d__front {
+  transform: rotateX(-82deg);
+  background:
+    linear-gradient(180deg,
+      color-mix(in srgb, var(--accent) 35%, #e8ebef) 0%,
+      color-mix(in srgb, var(--accent) 65%, #b8bfc9) 100%);
+}
+
+.pno-key-note {
+  pointer-events: none;
+  font-family: Orbitron, Inter, sans-serif;
+  font-size: clamp(5px, 1.15dvh, 9px);
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  color: #5b6472;
+  text-shadow: 0 1px 0 rgba(255, 255, 255, 0.8);
+  white-space: nowrap;
+  z-index: 5;
+}
+
+.pno-key-white-3d.is-down .pno-key-note {
+  color: #1a1d22;
+  text-shadow: 0 1px 0 rgba(255,255,255,0.6);
+}
+
+/* Tasto nero 3D */
+.pno-key-black-3d {
+  position: absolute;
+  top: 0;
+  height: 58%;
+  z-index: 20;
+  width: 4.2%;
+  transform: translateX(-50%);
+  display: flex;
+  flex-direction: column;
+  cursor: grab;
+  perspective: 200px;
+  transform-style: preserve-3d;
+  border-radius: 0 0 6px 6px;
+}
+
+.pno-key-black-3d__top {
+  flex: 1;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  padding-bottom: clamp(4px, 1.2dvh, 10px);
+  background:
+    linear-gradient(180deg,
+      #2d2d2d 0%,
+      #1a1a1a 25%,
+      #0d0d0d 55%,
+      #050505 100%);
+  border: 1px solid rgba(255, 255, 255, 0.06);
+  border-top: none;
+  border-radius: 0 0 6px 6px;
+  box-shadow:
+    0 6px 12px rgba(0, 0, 0, 0.85),
+    inset 0 -2px 3px rgba(255, 255, 255, 0.06),
+    inset 1px 0 2px rgba(255, 255, 255, 0.08),
+    inset -1px 0 2px rgba(0, 0, 0, 0.3);
+  transform: rotateX(0deg);
+  transform-origin: bottom;
+  transition: transform 0.06s cubic-bezier(0.25, 0.46, 0.45, 0.94),
+              background 0.04s, box-shadow 0.04s, height 0.04s;
+}
+
+.pno-key-black-3d__front {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  height: clamp(10px, 2.5dvh, 18px);
+  background:
+    linear-gradient(180deg,
+      #1a1a1a 0%,
+      #0d0d0d 50%,
+      #000000 100%);
+  border-radius: 0 0 6px 6px;
+  box-shadow:
+    inset 0 1px 0 rgba(255,255,255,0.08),
+    0 3px 6px rgba(0,0,0,0.5);
+  transform: rotateX(-90deg);
+  transform-origin: bottom;
+  transform-style: preserve-3d;
+}
+
+.pno-key-black-3d__side {
+  position: absolute;
+  right: 0;
+  top: 0;
+  bottom: 0;
+  width: 1px;
+  background: linear-gradient(180deg, transparent, rgba(255,255,255,0.04) 50%, transparent);
+}
+
+.pno-key-black-3d.is-down {
+  height: 56%;
+}
+
+.pno-key-black-3d.is-down .pno-key-black-3d__top {
+  transform: rotateX(8deg) translateY(2px);
+  background:
+    linear-gradient(180deg,
+      color-mix(in srgb, var(--accent-2) 55%, #2d2d2d) 0%,
+      color-mix(in srgb, var(--accent-2) 35%, #1a1a1a) 50%,
+      color-mix(in srgb, var(--accent-2) 20%, #0d0d0d) 100%);
+  box-shadow:
+    0 0 18px -2px var(--accent-2),
+    0 6px 12px rgba(0, 0, 0, 0.8),
+    inset 0 -2px 3px rgba(255, 255, 255, 0.06);
+}
+
+.pno-key-black-3d.is-down .pno-key-black-3d__front {
+  transform: rotateX(-82deg);
+  background:
+    linear-gradient(180deg,
+      color-mix(in srgb, var(--accent-2) 45%, #1a1a1a) 0%,
+      color-mix(in srgb, var(--accent-2) 25%, #0d0d0d) 100%);
+}
+
+/* ---------- Hardware 3D: Fianchetti laterali plancia ---------- */
+.pno-hardware {
+  position: relative;
+  background:
+    linear-gradient(180deg,
+      color-mix(in srgb, var(--panel-2) 94%, white) 0%,
+      var(--panel) 50%,
+      color-mix(in srgb, var(--panel) 88%, black) 100%);
+  border-bottom: 1px solid var(--border);
+  box-shadow:
+    inset 0 -1px 0 var(--hairline),
+    0 8px 24px -12px var(--shadow),
+    inset 0 1px 0 rgba(255,255,255,0.04);
+}
+
+.pno-hardware::before,
+.pno-hardware::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 20px;
+  z-index: 5;
+  background:
+    linear-gradient(90deg,
+      #15181c 0%,
+      #252a30 25%,
+      #1e2329 50%,
+      #252a30 75%,
+      #15181c 100%);
+  border: 1px solid var(--border-strong);
+  box-shadow:
+    inset 0 0 0 1px rgba(255,255,255,0.04),
+    0 4px 12px -4px rgba(0,0,0,0.6);
+}
+.pno-hardware::before {
+  left: 0;
+  border-radius: 10px 0 0 10px;
+  border-right: none;
+}
+.pno-hardware::after {
+  right: 0;
+  border-radius: 0 10px 10px 0;
+  border-left: none;
+}
+
+/* Viti agli angoli della plancia */
+.pno-hardware::before,
+.pno-hardware::after {
+  background-image:
+    linear-gradient(90deg,
+      #15181c 0%,
+      #252a30 25%,
+      #1e2329 50%,
+      #252a30 75%,
+      #15181c 100%),
+    radial-gradient(circle at 8px 14px, #3a3f45 0%, #15181c 60%),
+    radial-gradient(circle at 8px 14px, rgba(255,255,255,0.08) 0%, transparent 50%),
+    radial-gradient(circle at 8px calc(100% - 14px), #3a3f45 0%, #15181c 60%),
+    radial-gradient(circle at 8px calc(100% - 14px), rgba(255,255,255,0.08) 0%, transparent 50%);
+  background-size:
+    100% 100%,
+    10px 10px,
+    12px 12px,
+    10px 10px,
+    12px 12px;
+  background-position:
+    0 0,
+    5px 10px,
+    4px 9px,
+    5px calc(100% - 10px),
+    4px calc(100% - 9px);
+  background-repeat: no-repeat;
+}
+
+/* Cornice display in vetro scuro incassato (sotto oscilloscopio) */
+.pno-scope {
+  position: relative;
+  background:
+    linear-gradient(180deg, #07110b 0%, #030805 100%);
+  border: 1px solid color-mix(in srgb, var(--accent) 38%, var(--border));
+  border-radius: 10px;
+  box-shadow:
+    inset 0 2px 10px rgba(0, 0, 0, 0.75),
+    0 0 18px -10px var(--glow),
+    inset 0 1px 0 color-mix(in srgb, var(--accent) 16%, transparent);
+  overflow: hidden;
+}
+
+.pno-scope::before {
+  content: '';
+  position: absolute;
+  top: -2px;
+  left: -2px;
+  right: -2px;
+  height: 4px;
+  background:
+    linear-gradient(90deg,
+      transparent 0%,
+      rgba(0,255,157,0.3) 25%,
+      rgba(0,255,157,0.6) 50%,
+      rgba(0,255,157,0.3) 75%,
+      transparent 100%);
+  border-radius: 10px 10px 0 0;
+  pointer-events: none;
+  z-index: 10;
+}
+
+/* LED stato sulla plancia */
+.pno-section::after {
+  content: '';
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 30% 30%, var(--accent), color-mix(in srgb, var(--accent) 60%, black));
+  box-shadow: 0 0 8px var(--accent);
+  opacity: 0.8;
+  animation: pno-panel-led 3s ease-in-out infinite alternate;
+  pointer-events: none;
+  z-index: 20;
+}
+
+@keyframes pno-panel-led {
+  0% { opacity: 0.5; box-shadow: 0 0 4px var(--accent); }
+  100% { opacity: 1; box-shadow: 0 0 12px var(--accent); }
+}
+
+/* ---------- Responsive aggiuntivo per nuovi elementi ---------- */
+@media (max-width: 767px), (max-height: 539px) {
+  .pno-knobs--extra {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .pno-knob--select {
+    padding: 1px;
+  }
+  .pno-select {
+    font-size: 4.5px;
+    min-height: 18px;
+  }
+  .pno-scope__mode-select {
+    gap: 2px;
+  }
+  .pno-scope-mode-btn {
+    padding: 1px 4px;
+    font-size: 4px;
+  }
+  .pno-scope-mode-text {
+    display: none;
+  }
+  .pno-keys-3d::before,
+  .pno-keys-3d::after {
+    width: 10px;
+  }
+  .pno-hardware::before,
+  .pno-hardware::after {
+    width: 14px;
+  }
+}
+
+@media (max-width: 480px) {
+  .pno-knobs--extra {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 2px;
+  }
+  .pno-knob--select .pno-knob__label {
+    font-size: 4px;
+  }
+  .pno-select {
+    font-size: 4px;
+    padding: 1px 3px;
+  }
+  .pno-keys-3d::before,
+  .pno-keys-3d::after {
+    width: 8px;
+  }
 }
