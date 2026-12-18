@@ -21,7 +21,8 @@
     "cap:android": "npx cap run android",
     "cap:ios": "npx cap run ios",
     "mobile:android": "npx cap run android",
-    "mobile:ios": "npx cap run ios"
+    "mobile:ios": "npx cap run ios",
+    "generate:crowd-fx": "node scripts/generate-crowd-fx.mjs"
   },
   "dependencies": {
     "clsx": "^2.1.1",

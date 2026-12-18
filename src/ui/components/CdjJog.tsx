@@ -157,6 +157,12 @@ export default function CdjJog({
     <div
       className={`cdj-jog deck-${side.toLowerCase()} ${isPlaying ? 'is-spinning' : ''} ${hasTrack ? 'has-track' : ''}`}
       data-side={side}
+      style={{
+        width: 'var(--platter-w, 100%)',
+        height: 'var(--platter-h, 100%)',
+        maxWidth: 'var(--platter-max, 390px)',
+        maxHeight: 'var(--platter-max, 390px)',
+      } as React.CSSProperties}
     >
       <div className="cdj-housing" aria-hidden />
       <div className="cdj-chassis" aria-hidden />

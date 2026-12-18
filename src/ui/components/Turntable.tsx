@@ -148,6 +148,12 @@ export default function Turntable({
     <div
       className={`turntable deck-${side.toLowerCase()} ${isPlaying ? 'is-spinning' : ''} ${hasTrack ? 'has-track' : ''}`}
       data-side={side}
+      style={{
+        width: 'var(--platter-w, 100%)',
+        height: 'var(--platter-h, 100%)',
+        maxWidth: 'var(--platter-max, 390px)',
+        maxHeight: 'var(--platter-max, 390px)',
+      } as React.CSSProperties}
     >
       <div className="tt-plinth" aria-hidden />
       <div className="tt-housing" aria-hidden />

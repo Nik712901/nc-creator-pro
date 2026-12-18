@@ -1,0 +1,650 @@
+/* ==========================================================================
+   MATHEMATICAL RESPONSIVE ENGINE — Professional Adaptive Architecture
+   Algoriddim djay Pro-style: precise math, safe areas, invariant 2-column layout
+   ========================================================================== */
+
+/* ---------- CSS Custom Properties: Mathematical Constants ---------- */
+:root {
+  /* Safe-area aware full-height shell */
+  --app-height: 100vh;
+  --app-height-dynamic: 100dvh;
+  --topbar-h: 48px;
+  --topbar-h-compact: 42px;
+  --safe-top: env(safe-area-inset-top, 0);
+  --safe-bottom: env(safe-area-inset-bottom, 0);
+  --safe-left: env(safe-area-inset-left, 0);
+  --safe-right: env(safe-area-inset-right, 0);
+
+  /* Deck platter sizing: mathematical formula */
+  --platter-min: 120px;
+  --platter-max: 390px;
+  --platter-gap: 16px; /* 8px each side = 16px total margin */
+
+  /* Transport bar height */
+  --transport-h: 56px;
+  --transport-h-compact: 46px;
+
+  /* Crossfader width */
+  --xfader-w: 180px;
+  --xfader-w-compact: 140px;
+
+  /* Z-index layers (professional stacking context) */
+  --z-base: 1;
+  --z-deck: 10;
+  --z-center: 20;
+  --z-dock: 30;
+  --z-handle: 40;
+  --z-popover: 50;
+  --z-modal: 100;
+  --z-toast: 90;
+  --z-topbar: 1000;
+  --z-module-back: 9999; /* Critical: module back/close buttons */
+
+  /* Density tokens */
+  --density-gap: clamp(4px, 0.7vh, 8px);
+  --density-pad: clamp(6px, 1vmin, 12px);
+  --radius-lg: 16px;
+  --radius-md: 12px;
+  --radius-sm: 9px;
+}
+
+/* ---------- App Shell: Full-Screen, Safe-Area Aware ---------- */
+.nc-app {
+  position: relative;
+  width: 100vw;
+  height: var(--app-height);
+  height: var(--app-height-dynamic);
+  display: grid;
+  grid-template-rows: var(--topbar-h) minmax(0, 1fr);
+  overflow: hidden;
+  background: var(--bg-grad);
+  background-color: var(--bg);
+  isolation: isolate;
+  touch-action: manipulation;
+}
+
+/* Compact topbar on low-height viewports */
+@media (max-height: 539px), (orientation: landscape) and (max-height: 560px) {
+  :root { --topbar-h: var(--topbar-h-compact); }
+}
+
+.nc-main {
+  position: relative;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+}
+
+/* When module open (Tastiera/Karaoke): hide underlying console completely */
+.nc-app--module-open .nc-main,
+.nc-app--module-open .topbar {
+  visibility: hidden;
+  pointer-events: none;
+}
+
+/* ---------- Topbar: Safe-Area Padding, No Overlap ---------- */
+.topbar {
+  position: relative;
+  z-index: var(--z-topbar);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: center;
+  gap: clamp(6px, 1.2vw, 18px);
+  padding: 0 clamp(8px, 1.4vw, 20px);
+  padding-top: max(0.4rem, var(--safe-top));
+  background: var(--topbar-bg);
+  border-bottom: 1px solid var(--border);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  box-shadow: 0 8px 26px -18px var(--shadow);
+}
+
+/* ---------- Invariant 2-Column Console Layout (Desktop/Tablet) ---------- */
+.console-view.classic-view {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) clamp(252px, 23vw, 332px) minmax(0, 1fr);
+  gap: var(--density-gap);
+  padding: var(--density-pad);
+  height: 100%;
+  min-height: 0;
+  overflow: hidden;
+}
+
+/* Deck A always left, Deck B always right — NEVER stacked */
+.deck-a { grid-column: 1; }
+.deck-b { grid-column: 3; }
+.center-column { grid-column: 2; }
+
+/* Deck shell: flex column with platter-area as flexible center */
+.deck {
+  position: relative;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto auto;
+  gap: var(--density-gap);
+  min-width: 0;
+  min-height: 0;
+  padding: var(--density-pad);
+  border-radius: var(--radius-lg);
+  border: 1px solid var(--border);
+  background:
+    linear-gradient(165deg, var(--deck-sheen), transparent 42%),
+    linear-gradient(180deg, var(--panel-2), var(--panel));
+  box-shadow: inset 0 1px 0 var(--hairline), 0 18px 36px -24px var(--shadow);
+  overflow: hidden;
+}
+
+/* Platter area: mathematical sizing with ResizeObserver-driven CSS custom props */
+.platter-area {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  container-type: size;
+  /* ResizeObserver will set --platter-w and --platter-h on this element */
+  width: min(100%, 100cqw);
+  height: min(100%, 100cqh);
+}
+
+/* Turntable / CDJ: exact diameter = min(boxWidth, boxHeight) - 16px */
+.turntable,
+.cdj-jog {
+  position: relative;
+  width: min(100%, 46dvh);
+  max-width: var(--platter-max);
+  max-height: var(--platter-max);
+  aspect-ratio: 1;
+  flex: none;
+  isolation: isolate;
+  touch-action: none;
+}
+
+/* Container-query fallback for precise sizing */
+@supports (width: 1cqw) {
+  .turntable,
+  .cdj-jog {
+    width: min(100cqw, 100cqh, var(--platter-max));
+  }
+}
+
+/* ---------- Bottom Transport Bar: Always Visible ---------- */
+.deck-transport {
+  display: grid;
+  grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr) minmax(0, 1fr);
+  gap: var(--density-gap);
+  min-width: 0;
+  /* Fixed height ensures always visible */
+  min-height: var(--transport-h);
+}
+
+/* ---------- Starter View: 2 Decks + Center FX Toggle + Bottom Transport ---------- */
+.starter-view {
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto;
+  gap: var(--density-gap);
+  padding: var(--density-pad);
+  height: 100%;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.starter-main {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  gap: var(--density-gap);
+  align-items: stretch;
+}
+
+.starter-decks {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--density-gap);
+  width: 100%;
+}
+
+.starter-xfader-row {
+  padding: var(--density-pad);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  background: var(--panel-2);
+  border-top: 1px solid var(--hairline);
+  border-radius: var(--radius-lg);
+}
+
+/* ---------- AutoMix View: 2 Decks Always Visible + Compact Popover ---------- */
+.automix-view {
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto;
+  gap: var(--density-gap);
+  padding: var(--density-pad);
+  height: 100%;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.automix-decks {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  gap: var(--density-gap);
+  min-width: 0;
+  min-height: 0;
+}
+
+.automix-decks .deck-a { grid-column: 1; }
+.automix-decks .deck-b { grid-column: 3; }
+.automix-compact-rail { grid-column: 2; }
+
+/* Mobile/Tablet (< 1024px): Popover centered, decks stay visible */
+.automix-view--compact .automix-compact-stage {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  gap: var(--density-gap);
+  height: 100%;
+  min-height: 0;
+}
+
+.automix-view--compact .automix-compact-rail {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 8px;
+}
+
+.automix-pop-layer {
+  position: fixed;
+  inset: 0;
+  z-index: var(--z-popover);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+}
+
+.automix-pop-backdrop {
+  position: absolute;
+  inset: 0;
+  background: rgba(2, 5, 12, 0.6);
+  backdrop-filter: blur(8px);
+  pointer-events: auto;
+}
+
+.automix-pop {
+  pointer-events: auto;
+  width: min(300px, calc(100vw - 32px));
+  max-height: 75dvh;
+  border-radius: var(--radius-lg);
+  background: var(--menu-bg);
+  border: 1px solid var(--border-strong);
+  box-shadow: 0 24px 60px -20px var(--shadow);
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  animation: pop-in 0.18s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+@keyframes pop-in {
+  from { opacity: 0; transform: translateY(8px) scale(0.98); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+/* ---------- Module Views (PianoStudioView / KaraokeProView): Safe-Area Topbar ---------- */
+.module-view {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  background: var(--bg);
+  background-image: var(--bg-grad);
+  color: var(--text);
+  overflow: hidden;
+  z-index: 200;
+}
+
+.module-view--embedded {
+  isolation: isolate;
+  background-color: var(--bg);
+}
+
+.module-topbar {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 8px 12px;
+  padding-top: max(8px, var(--safe-top));
+  min-width: 0;
+  background: var(--topbar-bg);
+  border-bottom: 1px solid var(--hairline);
+  backdrop-filter: blur(12px);
+  z-index: var(--z-topbar);
+}
+
+/* Critical: Back/Close buttons with maximum z-index and safe-area awareness */
+.module-topbar__right {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.module-chip--primary,
+.module-chip--close {
+  position: relative;
+  z-index: var(--z-module-back);
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  height: clamp(36px, 5dvh, 44px);
+  min-height: 44px; /* Minimum touch target */
+  padding: 0 14px;
+  border-radius: 9px;
+  font-size: 9.5px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+  transition: color 0.15s, border-color 0.15s, background 0.15s, transform 0.12s;
+}
+
+.module-chip--primary {
+  color: var(--accent-contrast);
+  background: linear-gradient(180deg, color-mix(in srgb, var(--accent) 86%, white), var(--accent));
+  border-color: color-mix(in srgb, var(--accent) 65%, black);
+  box-shadow: 0 8px 18px -10px var(--glow);
+}
+
+.module-chip--primary:active {
+  transform: scale(0.97);
+}
+
+.module-chip--close {
+  color: var(--text-soft);
+  border-color: var(--border-strong);
+  background: var(--input-bg);
+}
+
+.module-chip--close:hover,
+.module-chip--close:active {
+  color: #fff;
+  border-color: var(--danger);
+  background: color-mix(in srgb, var(--danger) 18%, transparent);
+}
+
+.module-chip--close:active {
+  transform: scale(0.97);
+}
+
+/* ---------- Studio Tastiera: Pitch/Mod Wheels with Centered Values ---------- */
+.pws-wheel-group {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: 100%;
+  max-width: 140px;
+}
+
+.pws-wheel {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 6px;
+  border-radius: 14px;
+  background: linear-gradient(180deg, var(--input-bg), var(--well));
+  border: 1px solid var(--border);
+  box-shadow: inset 0 2px 8px rgba(0,0,0,0.3), 0 2px 4px rgba(0,0,0,0.2);
+  touch-action: none;
+  cursor: ns-resize;
+  min-height: clamp(100px, 14dvh, 130px);
+}
+
+.pws-wheel__track {
+  flex: 1;
+  width: 28px;
+  min-height: 60px;
+  position: relative;
+  border-radius: 999px;
+  background: var(--well);
+  border: 1px solid var(--border-strong);
+  overflow: hidden;
+  box-shadow: inset 0 2px 6px rgba(0,0,0,0.5);
+}
+
+.pws-wheel__fill {
+  position: absolute;
+  left: 1px; right: 1px; bottom: 1px;
+  border-radius: 999px;
+  background: linear-gradient(180deg, var(--accent), color-mix(in srgb, var(--accent) 50%, transparent));
+  opacity: 0.9;
+  box-shadow: 0 -2px 8px color-mix(in srgb, var(--accent) 40%, transparent);
+}
+
+.pws-wheel__value {
+  font-family: Orbitron, Inter, sans-serif;
+  font-size: 8px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: var(--accent);
+  /* Centered display: +0.0 / 0% */
+  text-align: center;
+  min-width: 3.5ch;
+}
+
+/* ---------- Crossfader FX Popover (same as AutoMix) ---------- */
+.xfader-popover {
+  position: fixed !important;
+  left: 50% !important;
+  right: auto !important;
+  bottom: calc(var(--safe-bottom) + 48px) !important;
+  top: auto !important;
+  transform: translateX(-50%) !important;
+  z-index: var(--z-popover) !important;
+  width: min(300px, calc(100vw - 16px)) !important;
+  max-height: 75dvh !important;
+  overflow-y: auto !important;
+  animation: xfader-pop-in 0.16s ease both;
+}
+
+@keyframes xfader-pop-in {
+  from { opacity: 0; transform: translate(-50%, 6px) scale(0.98); }
+  to { opacity: 1; transform: translate(-50%, 0) scale(1); }
+}
+
+/* ---------- Starter FX Center Popover (Mobile) ---------- */
+.starter-view.is-fx-open .starter-fx-stage {
+  position: fixed;
+  inset: 0;
+  z-index: var(--z-popover);
+  display: flex;
+  flex-direction: column;
+  padding: 12px;
+  gap: 8px;
+  background: var(--menu-bg);
+  border-radius: 0;
+  overflow-y: auto;
+  max-height: 85dvh;
+}
+
+/* ---------- Responsive Breakpoints: Mathematical, Not Arbitrary ---------- */
+
+/* Tablet Landscape (1024px - 1280px): Comfortable density */
+@media (min-width: 1024px) and (max-width: 1280px) {
+  :root {
+    --density-gap: clamp(5px, 0.8vh, 10px);
+    --density-pad: clamp(8px, 1.2vmin, 14px);
+  }
+  .console-view.classic-view {
+    grid-template-columns: minmax(0, 1fr) clamp(220px, 24vw, 280px) minmax(0, 1fr);
+  }
+}
+
+/* Tablet Portrait / Small Laptop (768px - 1023px): Center column compresses */
+@media (max-width: 1023px) and (min-width: 768px) {
+  :root {
+    --topbar-h: 44px;
+  }
+  .console-view.classic-view {
+    grid-template-columns: minmax(0, 1fr) clamp(180px, 28vw, 240px) minmax(0, 1fr);
+    gap: 4px;
+    padding: 4px;
+  }
+  .deck { padding: 6px; gap: 4px; }
+  .platter-area { padding: 2px; }
+  .deck-pitch { width: clamp(28px, 5vw, 36px); }
+  .transport-btn { height: clamp(32px, 5dvh, 40px); font-size: 7px; }
+  .transport-btn span { display: none; }
+  .transport-btn--play span { display: inline; }
+  .center-tabs { gap: 2px; padding: 2px; }
+  .center-tab { height: 28px; font-size: 6.5px; }
+  .xfader-dock { gap: 3px; }
+}
+
+/* Smartphone Landscape (max-height: 480px, width up to 850px): Ultra-compact */
+@media (max-height: 480px), (max-width: 480px) {
+  :root {
+    --topbar-h: 40px;
+    --transport-h: 42px;
+    --platter-max: 280px;
+  }
+  .nc-app { grid-template-rows: var(--topbar-h) minmax(0, 1fr); }
+  .topbar { padding: 0 6px; gap: 4px; }
+  .topbar-mode, .karaoke-live-chip, .topbar-brand__labels { display: none; }
+  .topbar-brand { gap: 4px; }
+  .topbar-tool-btn { width: 28px; height: 28px; padding: 0; }
+  .topbar-tool-btn span { display: none; }
+  .topbar-tool-btn--style { width: auto; padding: 0 6px; gap: 3px; }
+  .topbar-tool-btn--style span { display: inline; font-size: 6.5px; }
+  .logo-btn { width: 32px; height: 32px; }
+  .load-btn { height: 28px; padding: 0 4px; gap: 3px; }
+  .load-btn__badge, .load-btn__sub { display: none; }
+  .load-btn__icon { width: 20px; height: 20px; }
+  .load-btn__title { font-size: 9px; }
+
+  .console-view.classic-view {
+    grid-template-columns: minmax(0, 1fr) clamp(80px, 30vw, 140px) minmax(0, 1fr);
+    gap: 3px;
+    padding: 3px;
+  }
+  .deck { padding: 4px; gap: 3px; border-radius: 10px; }
+  .deck-head { min-height: 18px; gap: 3px; }
+  .deck-badge { width: 18px; height: 18px; font-size: 8px; }
+  .deck-title { font-size: 8px; }
+  .deck-time { font-size: 7px; }
+  .deck-monitor { height: 20px; padding: 0 4px; font-size: 6.5px; }
+  .deck-monitor__label { display: none; }
+  .deck-stage { gap: 2px; }
+  .platter-area { padding: 0; }
+  .deck-pitch { width: clamp(20px, 5vw, 28px); }
+  .deck-midrow { gap: 2px; }
+  .deck-sync-btn { min-width: 0; height: 20px; padding: 0 3px; font-size: 6.5px; }
+  .deck-loop { gap: 1px; padding: 1px; }
+  .deck-loop__arrow { width: 16px; height: 17px; }
+  .deck-loop__arrow svg { width: 11px; height: 11px; }
+  .deck-loop__value { height: 17px; padding: 0 3px; font-size: 7px; }
+  .deck-bpm-tag { flex: none; font-size: 8px; }
+  .deck-transport { gap: 2px; min-height: var(--transport-h); }
+  .transport-btn { height: 26px; padding: 0 2px; font-size: 6px; gap: 2px; }
+  .transport-btn svg { width: 11px; height: 11px; }
+  .transport-btn span { display: none; }
+  .transport-btn--play span { display: inline; }
+  .deck-functions-btn { width: 22px; height: 22px; padding: 0; border-radius: 50%; }
+  .deck-functions-btn span { display: none; }
+
+  .center-column { padding: 3px; gap: 2px; border-radius: 10px; }
+  .center-tabs { gap: 1px; padding: 1px; border-radius: 7px; }
+  .center-tab { height: 24px; font-size: 5.5px; }
+  .center-content { padding: 2px; border-radius: 7px; }
+  .mixer-channels { grid-template-columns: minmax(0, 1fr) 14px minmax(0, 1fr); gap: 2px; }
+  .mix-strip { padding: 2px 1px; gap: 1px; }
+  .mix-strip__badge { width: 14px; height: 14px; font-size: 6.5px; }
+  .mix-vu-wrap { padding: 8px 0 1px; }
+  .mix-vu-wrap .vu { transform: scaleX(0.55); }
+  .xfader-dock { flex-direction: column; align-items: stretch; gap: 2px; padding-top: 2px; }
+  .xfader-main { gap: 2px; }
+  .xfader-slider .hs-track { height: 4px; margin: 4px 0; }
+  .xfader-slider .hs-thumb { width: 10px; height: 16px; }
+  .xfader-side { font-size: 6.5px; }
+  .xfader-menu-btn { width: 100%; height: 20px; padding: 0 3px; font-size: 7px; }
+  .xfader-menu-btn__text { display: none; }
+
+  .starter-main { grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); gap: 2px; }
+  .starter-pitch { padding: 2px 0; }
+  .starter-center-rail { width: clamp(36px, 14vw, 50px); }
+  .starter-fx-btn { width: 100%; aspect-ratio: 1; max-height: 56px; padding: 3px 0; }
+  .starter-xfader-row { padding: 2px 6px; }
+  .starter-pt-bar { gap: 8px; padding: 4px 8px; }
+  .starter-pt-play { width: 36px; height: 36px; }
+  .starter-pt-xfade { flex: 1; }
+  .starter-ls-controls { gap: 4px; }
+  .starter-ls-play { width: 32px; height: 32px; }
+  .starter-ls-mini { width: 32px; height: 32px; font-size: 7px; }
+
+  .automix-view { grid-template-rows: minmax(0, 1fr) auto; gap: 3px; padding: 3px; }
+  .automix-decks { grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); gap: 3px; }
+  .automix-compact-rail { gap: 4px; padding: 4px; }
+  .automix-compact-btn { height: 28px; padding: 0 6px; font-size: 7px; }
+  .automix-compact-xfade .xfader-dock { flex-direction: row; }
+  .automix-module { display: none; } /* Hidden on phone, popover only */
+
+  .automix-pop { width: min(280px, calc(100vw - 16px)); max-height: 70dvh; }
+  .automix-pop__head { padding: 8px 10px; }
+  .automix-pop__scroll { padding: 8px; gap: 6px; }
+  .automix-pop__label { font-size: 7px; }
+  .automix-pop__cfx, .automix-pop__transitions { gap: 3px; }
+  .automix-pop__cfx button, .automix-pop__transition button { padding: 4px 6px; font-size: 7px; }
+  .automix-pop__queue { gap: 2px; }
+  .automix-pop__item { padding: 4px 6px; }
+  .automix-pop__item-info strong { font-size: 8px; }
+  .automix-pop__item-info small { font-size: 6.5px; }
+  .automix-pop__footer { padding: 6px 8px; gap: 6px; }
+  .automix-pop__beats span { font-size: 8px; }
+  .automix-pop__mix { height: 32px; font-size: 8px; }
+}
+
+/* Smartphone Portrait (max-width: 375px-420px): Minimal chrome */
+@media (max-width: 420px) {
+  :root { --topbar-h: 38px; }
+  .topbar { padding: 0 4px; gap: 3px; }
+  .logo-btn { width: 28px; height: 28px; }
+  .logo-btn__text strong { font-size: 9px; }
+  .logo-btn__text small { font-size: 4.5px; }
+  .topbar-tool-btn { width: 24px; height: 24px; }
+  .topbar-tool-btn--style { height: 22px; padding: 0 4px; gap: 2px; }
+  .topbar-tool-btn--style span { font-size: 5.5px; }
+  .load-btn { height: 26px; }
+  .load-btn__icon { width: 18px; height: 18px; }
+  .load-btn__title { font-size: 8.5px; }
+}
+
+/* ---------- Print / Reduced Motion ---------- */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+/* ---------- High Contrast / Forced Colors ---------- */
+@media (forced-colors: active) {
+  :root {
+    --border: CanvasText;
+    --border-strong: CanvasText;
+    --accent: Highlight;
+    --ok: Highlight;
+    --danger: Highlight;
+  }
+  .deck, .center-column, .module-topbar, .automix-pop {
+    forced-color-adjust: none;
+    border: 1px solid CanvasText;
+  }
+}

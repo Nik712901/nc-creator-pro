@@ -408,6 +408,7 @@ export default function PianoStudioView({ embedded = false, onBack }: PianoStudi
   const [stereoDelay, setStereoDelay] = useState(0.2);
   const [chorusAmount, setChorusAmount] = useState(0);
   const [phaserAmount, setPhaserAmount] = useState(0);
+  const [synthOn, setSynthOn] = useState(true);
   const [chordMode, setChordMode] = useState<(typeof CHORD_MODES)[number]['id']>('off');
   const [arrangerStyleId, setArrangerStyleId] = useState(ARRANGER_STYLES[0].id);
   const [arrangerSection, setArrangerSection] = useState<ArrangerSectionId>('mainA');
@@ -574,6 +575,12 @@ export default function PianoStudioView({ embedded = false, onBack }: PianoStudi
   useEffect(() => engine.setModulation(mod), [engine, mod]);
   useEffect(() => engine.setGlide(glide), [engine, glide]);
   useEffect(() => engine.setUnison(unison), [engine, unison]);
+
+  // SYNTH ON/OFF: muta/riattiva il motore sintesi istantaneamente
+  useEffect(() => {
+    engine.setSynthEnabled(synthOn);
+    if (!synthOn) engine.allNotesOff();
+  }, [engine, synthOn]);
 
   /* ---------- Oscilloscopio real-time 4 modalità a 60 FPS ---------- */
   useEffect(() => {
@@ -1540,6 +1547,20 @@ export default function PianoStudioView({ embedded = false, onBack }: PianoStudi
                 >
                   <span className="pws-knob-tab__num">2</span>
                   <span className="pws-knob-tab__name">EFFETTI &amp; EQ</span>
+                </button>
+                {/* SYNTH ON/OFF Interruttore luminoso */}
+                <button
+                  type="button"
+                  role="switch"
+                  aria-checked={synthOn}
+                  className={`pws-synth-toggle ${synthOn ? 'is-on' : ''}`}
+                  onClick={() => setSynthOn(v => !v)}
+                  aria-label={synthOn ? 'Disattiva motore synth' : 'Attiva motore synth'}
+                  title={synthOn ? 'SYNTH: ON — clic per spegnere' : 'SYNTH: OFF — clic per accendere'}
+                >
+                  <span className="pws-synth-toggle__label">SYNTH</span>
+                  <span className="pws-synth-toggle__state">{synthOn ? 'ON' : 'OFF'}</span>
+                  <span className="pws-synth-toggle__led" aria-hidden />
                 </button>
               </div>
 

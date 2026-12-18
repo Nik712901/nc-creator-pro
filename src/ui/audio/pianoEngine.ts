@@ -853,6 +853,13 @@ export class PianoEngine {
   private safetyLowPass: BiquadFilterNode | null = null;
   private safetyWaveShaper: WaveShaperNode | null = null;
   private safetyLimiter: DynamicsCompressorNode | null = null;
+  private masterOut: GainNode | null = null;
+
+  // Sub-bus nodes (anti-clipping architecture)
+  private synthBus: GainNode | null = null;
+  private arrangerBus: GainNode | null = null;
+  private padsBus: GainNode | null = null;
+  private fxReturnBus: GainNode | null = null;
 
   private preset: SynthPreset = SYNTH_PRESETS[0];
   private cutoff = 55;
@@ -898,12 +905,28 @@ export class PianoEngine {
     this.noiseBuffer = makeNoiseBuffer(ctx);
 
     // ============================================================
-    // SAFETY DSP CHAIN (pre-master output)
-    // HighPassFilter (30Hz) -> LowPassFilter (18000Hz) -> 
-    // WaveShaperNode (soft-clipper tanh) -> DynamicsCompressorNode Brickwall Limiter
+    // MASTER ANTI-CLIPPING DSP CHAIN — Professional Grade
+    // Sub-bus attenuation -> HPF 35Hz -> LPF 17500Hz -> WaveShaper tanh -> Limiter (-8dB, 20:1) -> MasterGain 0.85
     // ============================================================
     
-    // Master gain (pre-safety chain)
+    // Sub-bus gains (pre-summing attenuation)
+    const synthBus = ctx.createGain();
+    synthBus.gain.value = 0.26; // max 6 voices scaled
+    this.synthBus = synthBus;
+    
+    const arrangerBus = ctx.createGain();
+    arrangerBus.gain.value = 0.25;
+    this.arrangerBus = arrangerBus;
+    
+    const padsBus = ctx.createGain();
+    padsBus.gain.value = 0.26;
+    this.padsBus = padsBus;
+    
+    const fxReturnBus = ctx.createGain();
+    fxReturnBus.gain.value = 0.20;
+    this.fxReturnBus = fxReturnBus;
+
+    // Master gain (post-summing, pre-safety chain)
     const master = ctx.createGain();
     master.gain.value = this.volume;
     this.master = master;
@@ -926,36 +949,47 @@ export class PianoEngine {
     this.eqMid = eqMid;
     this.eqHigh = eqHigh;
 
-    // SAFETY CHAIN START: HighPass 30Hz (elimina picchi subsonici)
+    // SAFETY CHAIN: HighPass 35Hz (elimina subsonico DC + rumore)
     const safetyHighPass = ctx.createBiquadFilter();
     safetyHighPass.type = 'highpass';
-    safetyHighPass.frequency.value = 30;
+    safetyHighPass.frequency.value = 35;
     safetyHighPass.Q.value = 0.707;
     this.safetyHighPass = safetyHighPass;
 
-    // LowPass 18000Hz (anti-aliasing / protezione tweeter)
+    // LowPass 17500Hz (anti-aliasing, protezione tweeter, headroom)
     const safetyLowPass = ctx.createBiquadFilter();
     safetyLowPass.type = 'lowpass';
-    safetyLowPass.frequency.value = 18000;
+    safetyLowPass.frequency.value = 17500;
     safetyLowPass.Q.value = 0.707;
     this.safetyLowPass = safetyLowPass;
 
-    // WaveShaper soft-clipper tanh (soft saturation)
+    // WaveShaper soft-clipper tanh (soft saturation, musical warmth)
     const safetyWaveShaper = ctx.createWaveShaper();
     safetyWaveShaper.curve = makeSoftClipCurve();
     safetyWaveShaper.oversample = '4x'; // 4x oversampling per qualità
     this.safetyWaveShaper = safetyWaveShaper;
 
-    // Brickwall Limiter (DynamicsCompressorNode)
+    // Brickwall Limiter (DynamicsCompressorNode) - threshold -8dB, ratio 20:1
     const safetyLimiter = ctx.createDynamicsCompressor();
-    safetyLimiter.threshold.value = -4; // dB
+    safetyLimiter.threshold.value = -8; // dB
     safetyLimiter.knee.value = 0; // hard knee
     safetyLimiter.ratio.value = 20; // 20:1 brickwall
     safetyLimiter.attack.value = 0.001; // 1ms attack
     safetyLimiter.release.value = 0.12; // 120ms release
     this.safetyLimiter = safetyLimiter;
 
-    // Connect safety chain: master -> EQ -> HighPass -> LowPass -> WaveShaper -> Limiter -> Analyser -> Destination
+    // Master output gain (final attenuation 0.85 = -1.4dB headroom)
+    const masterOut = ctx.createGain();
+    masterOut.gain.value = 0.85;
+    this.masterOut = masterOut;
+
+    // Connect sub-buses to master (summing node)
+    synthBus.connect(master);
+    arrangerBus.connect(master);
+    padsBus.connect(master);
+    fxReturnBus.connect(master);
+
+    // Safety chain: master -> EQ -> HPF -> LPF -> WaveShaper -> Limiter -> MasterOut -> Analyser -> Destination
     master.connect(eqLow);
     eqLow.connect(eqMid);
     eqMid.connect(eqHigh);
@@ -963,6 +997,7 @@ export class PianoEngine {
     safetyHighPass.connect(safetyLowPass);
     safetyLowPass.connect(safetyWaveShaper);
     safetyWaveShaper.connect(safetyLimiter);
+    safetyLimiter.connect(masterOut);
 
     const analyser = ctx.createAnalyser();
     analyser.fftSize = 1024;
@@ -994,23 +1029,23 @@ export class PianoEngine {
     input.gain.value = 1;
     this.input = input;
 
-    // Dry path
+    // Dry path -> synthBus (main synth voices)
     const dry = ctx.createGain();
     dry.gain.value = 1;
     input.connect(dry);
-    dry.connect(master);
+    dry.connect(synthBus);
 
-    // Reverb
+    // Reverb -> fxReturnBus
     const convolver = ctx.createConvolver();
     convolver.buffer = makeReverbImpulse(ctx);
     const reverbWet = ctx.createGain();
     reverbWet.gain.value = this.fx.reverb * 0.6;
     input.connect(convolver);
     convolver.connect(reverbWet);
-    reverbWet.connect(master);
+    reverbWet.connect(fxReturnBus);
     this.reverbWet = reverbWet;
 
-    // Ping-pong delay
+    // Ping-pong delay -> fxReturnBus
     const delaySend = ctx.createGain();
     delaySend.gain.value = 1;
     input.connect(delaySend);
@@ -1034,20 +1069,20 @@ export class PianoEngine {
     dl.connect(mr, 0, 0);
     delayMerge.connect(mr, 0, 1);
     mr.connect(delayWet);
-    delayWet.connect(master);
+    delayWet.connect(fxReturnBus);
     this.delayL = delayL;
     this.delayR = delayR;
     this.delayFeedback = delayFeedback;
     this.delayMerge = delayMerge;
     this.delayWet = delayWet;
 
-    // Phaser
+    // Phaser -> fxReturnBus
     const phaserDry = ctx.createGain();
     phaserDry.gain.value = 1;
     const phaserWet = ctx.createGain();
     phaserWet.gain.value = this.fx.phaser * 0.5;
     input.connect(phaserDry);
-    phaserDry.connect(master);
+    phaserDry.connect(synthBus);
     let node: AudioNode = input;
     const lfo = ctx.createOscillator();
     lfo.type = 'sine';
@@ -1065,17 +1100,17 @@ export class PianoEngine {
       node = ap;
     }
     node.connect(phaserWet);
-    phaserWet.connect(master);
+    phaserWet.connect(fxReturnBus);
     lfo.start();
     this.phaserDry = phaserDry;
     this.phaserWet = phaserWet;
     this.phaserLfo = lfo;
 
-    // Flanger
+    // Flanger -> fxReturnBus
     const flangerDry = ctx.createGain();
     flangerDry.gain.value = 1;
     input.connect(flangerDry);
-    flangerDry.connect(master);
+    flangerDry.connect(synthBus);
     const flangerDelay = ctx.createDelay(0.1);
     flangerDelay.delayTime.value = 0.003;
     const flangerWet = ctx.createGain();
@@ -1089,31 +1124,31 @@ export class PianoEngine {
     flangerLfoGain.connect(flangerDelay.delayTime);
     input.connect(flangerDelay);
     flangerDelay.connect(flangerWet);
-    flangerWet.connect(master);
+    flangerWet.connect(fxReturnBus);
     flangerLfo.start();
     this.flangerDry = flangerDry;
     this.flangerWet = flangerWet;
 
-    // Bitcrusher
+    // Bitcrusher -> fxReturnBus
     const bitDry = ctx.createGain();
     bitDry.gain.value = 1;
     input.connect(bitDry);
-    bitDry.connect(master);
+    bitDry.connect(synthBus);
     const shaper = ctx.createWaveShaper();
     shaper.curve = makeBitCurve(4);
     const bitWet = ctx.createGain();
     bitWet.gain.value = this.fx.bitcrush * 0.5;
     input.connect(shaper);
     shaper.connect(bitWet);
-    bitWet.connect(master);
+    bitWet.connect(fxReturnBus);
     this.bitDry = bitDry;
     this.bitWet = bitWet;
 
-    // Formant shifter
+    // Formant shifter -> fxReturnBus
     const formantDry = ctx.createGain();
     formantDry.gain.value = 1;
     input.connect(formantDry);
-    formantDry.connect(master);
+    formantDry.connect(synthBus);
     const formantWet = ctx.createGain();
     formantWet.gain.value = this.fx.formant * 0.6;
     [620, 1100, 2600].forEach((freq, index) => {
@@ -1127,14 +1162,14 @@ export class PianoEngine {
       bp.connect(g);
       g.connect(formantWet);
     });
-    formantWet.connect(master);
+    formantWet.connect(fxReturnBus);
     this.formantDry = formantDry;
     this.formantWet = formantWet;
 
-    // Vocoder chain
+    // Vocoder chain -> fxReturnBus
     const vocoderGain = ctx.createGain();
     vocoderGain.gain.value = 0;
-    vocoderGain.connect(master);
+    vocoderGain.connect(fxReturnBus);
     this.vocoderGain = vocoderGain;
     const carrierOsc = ctx.createOscillator();
     carrierOsc.type = 'sawtooth';
@@ -1292,6 +1327,19 @@ export class PianoEngine {
 
   getUnison(): number {
     return this.unison;
+  }
+
+  private synthEnabled = true;
+
+  setSynthEnabled(on: boolean): void {
+    this.synthEnabled = on;
+    if (this.master && this.ctx) {
+      this.master.gain.setTargetAtTime(on ? this.volume : 0, this.ctx.currentTime, 0.01);
+    }
+  }
+
+  getSynthEnabled(): boolean {
+    return this.synthEnabled;
   }
 
   setSustain(on: boolean): void {
@@ -1484,7 +1532,7 @@ export class PianoEngine {
 
     // Coriste trance: chorus stereo ampio
     if (preset.chorus && preset.chorus > 0) {
-      const bus = this.input!;
+      const bus = this.synthBus!;
       const dry = ctx.createGain();
       dry.gain.value = 0.7;
       output.connect(dry);
@@ -1516,7 +1564,7 @@ export class PianoEngine {
         panner.connect(wet);
       });
     } else {
-      output.connect(this.input!);
+      output.connect(this.synthBus!);
     }
 
     const voice: ActiveVoice = {
@@ -1544,7 +1592,7 @@ export class PianoEngine {
     const ctx = this.ctx!;
     const now = ctx.currentTime;
     const kind = ((midi % 12) + 12) % 12;
-    const out = this.input!;
+    const out = this.padsBus!;
     const peak = 0.55 * velocity;
 
     const noiseBurst = (duration: number, filterFreq: number, type: BiquadFilterType = 'highpass') => {

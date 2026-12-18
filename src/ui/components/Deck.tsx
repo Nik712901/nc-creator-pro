@@ -50,6 +50,7 @@ export default function Deck({ side, variant, showPitch = true, large = false }:
   const title = deck.track?.title ?? '';
   const accent = side === 'A' ? 'var(--deck-a)' : 'var(--deck-b)';
   const deckRef = useRef<HTMLElement>(null);
+  const platterRef = useRef<HTMLDivElement>(null);
 
   // Reattività audio -> CSS custom properties sul deck (senza re-render React).
   useEffect(() => {
@@ -73,6 +74,27 @@ export default function Deck({ side, variant, showPitch = true, large = false }:
     raf = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(raf);
   }, [engine, side]);
+
+  // MATHEMATICAL RESPONSIVE ENGINE: ResizeObserver per diametro esatto del disco
+  // Formula: diametro = floor(min(boxWidth, boxHeight) - 16px)
+  // Il disco è sempre centrato via flexbox (align-items: center; justify-content: center)
+  useEffect(() => {
+    const el = platterRef.current;
+    if (!el) return;
+    const ro = new ResizeObserver((entries) => {
+      for (const entry of entries) {
+        const { width, height } = entry.contentRect;
+        const diameter = Math.floor(Math.min(width, height) - 16);
+        const clamped = Math.max(120, Math.min(390, diameter)); // clamp tra min/max
+        el.style.setProperty('--platter-w', `${clamped}px`);
+        el.style.setProperty('--platter-h', `${clamped}px`);
+        // Passa anche al deck parent per eventuali calcoli derivati
+        deckRef.current?.style.setProperty('--deck-platter-size', `${clamped}px`);
+      }
+    });
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
 
   return (
     <section
@@ -108,7 +130,7 @@ export default function Deck({ side, variant, showPitch = true, large = false }:
       </header>
 
       <div className="deck-stage">
-        <div className="platter-area">
+        <div className="platter-area" ref={platterRef}>
           {deck.tool === 'turntable' ? (
             <>
               {deckStyle === 'cdj' ? (

@@ -7968,3 +7968,73 @@
   color: #ffffff !important;
   text-shadow: 0 1px 2px rgba(0,0,0,0.7);
 }
+
+/* ==========================================================================
+   SYNTH ON/OFF Toggle Button — Studio Tastiera
+   ========================================================================== */
+.pws-synth-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 28px;
+  padding: 0 10px;
+  border-radius: 14px;
+  font-family: Orbitron, Inter, sans-serif;
+  font-size: 7px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--text-soft);
+  background: var(--input-bg);
+  border: 1px solid var(--border);
+  transition: all 0.15s ease;
+  cursor: pointer;
+}
+
+.pws-synth-toggle:hover {
+  border-color: var(--border-strong);
+  color: var(--text);
+}
+
+.pws-synth-toggle.is-on {
+  color: var(--accent-contrast);
+  background: linear-gradient(180deg, color-mix(in srgb, var(--ok) 85%, white), var(--ok));
+  border-color: var(--ok);
+  box-shadow: 0 0 14px -4px var(--ok), inset 0 1px 0 rgba(255,255,255,0.3);
+}
+
+.pws-synth-toggle__led {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--border-strong);
+  box-shadow: 0 0 6px var(--border-strong);
+  transition: all 0.15s;
+}
+
+.pws-synth-toggle.is-on .pws-synth-toggle__led {
+  background: var(--ok);
+  box-shadow: 0 0 10px var(--ok), 0 0 20px var(--ok);
+  animation: synth-led-pulse 1.5s ease-in-out infinite;
+}
+
+@keyframes synth-led-pulse {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50% { opacity: 0.7; transform: scale(0.9); }
+}
+
+/* ==========================================================================
+   PWS Wheel Value Centering (+0.0 / 0%)
+   ========================================================================== */
+.pws-wheel__value {
+  font-family: Orbitron, Inter, sans-serif;
+  font-size: 8px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: var(--accent);
+  text-align: center;
+  min-width: 3.5ch;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
