@@ -25,6 +25,7 @@
   },
   "dependencies": {
     "clsx": "^2.1.1",
+    "ffmpeg-static": "^5.3.0",
     "framer-motion": "^11.11.17",
     "kokoro-js": "^1.2.1",
     "lucide-react": "^0.468.0",
@@ -70,6 +71,9 @@
       "dist/**/*",
       "electron/**/*",
       "package.json"
+    ],
+    "asarUnpack": [
+      "node_modules/ffmpeg-static/**/*"
     ],
     "win": {
       "icon": "build/icons/icon.ico",

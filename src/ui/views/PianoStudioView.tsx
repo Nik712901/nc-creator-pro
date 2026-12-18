@@ -244,6 +244,7 @@ export default function PianoStudioView({ embedded = false, onBack }: PianoStudi
   const [unison, setUnison] = useState(0);
   const [scopeMode, setScopeMode] = useState<typeof SCOPE_MODES[number]['id']>('neon');
   const [bankPage, setBankPage] = useState(1);
+  const [knobTab, setKnobTab] = useState<'synth' | 'fx'>('synth');
   const [lfoRate, setLfoRate] = useState(5);
   const [lfoDepth, setLfoDepth] = useState(0);
   const [spaceReverb, setSpaceReverb] = useState(0.3);
@@ -797,14 +798,6 @@ export default function PianoStudioView({ embedded = false, onBack }: PianoStudi
     releaseNote(midi);
   };
 
-  // Marquee component for long text
-  const MarqueeText = ({ text, className = '' }: { text: string; className?: string }) => (
-    <div className={`pws-marquee ${className}`}>
-      <span>{text}</span>
-      <span>{text}</span>
-    </div>
-  );
-
   // Precision knob helpers
   const onCutoffMinus = () => setCutoff(v => clamp(v - 1, 0, 100));
   const onCutoffPlus = () => setCutoff(v => clamp(v + 1, 0, 100));
@@ -841,24 +834,63 @@ export default function PianoStudioView({ embedded = false, onBack }: PianoStudi
 
   return (
     <div className={`module-view piano-view pws-workstation ${embedded ? 'module-view--embedded' : ''}`}>
-      {/* Azioni overlay */}
-      <div className="pws-actions">
-        <button
-          type="button"
-          className="pws-action-btn pws-action-btn--full"
-          onClick={() => void toggleFullscreen()}
-          title={isFullscreen ? 'Riduci finestra' : 'Schermo intero'}
-        >
-          {isFullscreen ? <Minimize size={12} /> : <Maximize size={12} />}
-          {isFullscreen ? 'RIDUCI' : 'SCHERMO INTERO'}
-        </button>
-        <button type="button" className="pws-action-btn pws-action-btn--back" onClick={goBack}>
-          <ArrowLeft size={12} /> Torna alla Consolle DJ
-        </button>
-        <button type="button" className="pws-action-btn pws-action-btn--close" onClick={goBack}>
-          <X size={12} /> Chiudi
-        </button>
-      </div>
+      {/* ===== BARRA SUPERIORE DEDICATA: mai sovrapposta ai pannelli ===== */}
+      <header className="pws-topbar h-11 flex items-center justify-between px-4">
+        <div className="pws-topbar__left">
+          <button
+            type="button"
+            className="pws-action-btn pws-action-btn--full"
+            onClick={() => void toggleFullscreen()}
+            title={isFullscreen ? 'Riduci finestra' : 'Schermo intero'}
+          >
+            {isFullscreen ? <Minimize size={13} /> : <Maximize size={13} />}
+            {isFullscreen ? 'RIDUCI' : 'SCHERMO INTERO'}
+          </button>
+        </div>
+        <div className="pws-topbar__center">
+          <div className="pws-lcd" role="status" aria-live="polite">
+            <span className="pws-lcd__label">STRUMENTO ATTIVO</span>
+            <strong className="pws-lcd__value" title={preset.label}>{preset.label}</strong>
+            <span className="pws-lcd__group">{preset.group}</span>
+          </div>
+          <div className="pws-octave-controls" role="group" aria-label="Selezione ottava">
+            <button
+              type="button"
+              className="pws-oct-btn"
+              onClick={() => setOctave((v) => clamp(v - 1, -2, 2))}
+              aria-label="Ottava giù"
+            >
+              OCT −
+            </button>
+            <div className="pws-oct-value" aria-live="polite">{octaveDisplay}</div>
+            <button
+              type="button"
+              className="pws-oct-btn"
+              onClick={() => setOctave(0)}
+              title="Riporta l'ottava a 0"
+              aria-label="Ottava zero"
+            >
+              OCT 0
+            </button>
+            <button
+              type="button"
+              className="pws-oct-btn"
+              onClick={() => setOctave((v) => clamp(v + 1, -2, 2))}
+              aria-label="Ottava su"
+            >
+              OCT +
+            </button>
+          </div>
+        </div>
+        <div className="pws-topbar__right">
+          <button type="button" className="pws-action-btn pws-action-btn--back" onClick={goBack}>
+            <ArrowLeft size={13} /> Torna alla Consolle DJ
+          </button>
+          <button type="button" className="pws-action-btn pws-action-btn--close" onClick={goBack}>
+            <X size={13} /> Chiudi
+          </button>
+        </div>
+      </header>
 
       {/* ===== WORKSTATION LAYOUT: 70% TOP / 30% BOTTOM ===== */}
       <div className="pws-layout">
@@ -870,7 +902,7 @@ export default function PianoStudioView({ embedded = false, onBack }: PianoStudi
             <div className="pws-banks-section">
               <div className="pws-banks-header">
                 <h3 className="pws-section-title">
-                  <MarqueeText text={bankPage === 1 ? 'SINTETIZZATORI & STRUMENTI' : 'VOCALIST DONNE REALI'} />
+                  {bankPage === 1 ? 'SINTETIZZATORI & STRUMENTI' : 'VOCALIST DONNE REALI'}
                 </h3>
                 <div className="pws-page-nav">
                   <button
@@ -906,7 +938,7 @@ export default function PianoStudioView({ embedded = false, onBack }: PianoStudi
                     title={bank.label}
                   >
                     <span className="pws-bank__num">{String(index + 1).padStart(2, '0')}</span>
-                    <MarqueeText text={bank.label} className="pws-bank__label" />
+                    <span className="pws-bank__label">{bank.label}</span>
                     <span className="pws-bank__group">{bank.group}</span>
                   </button>
                 ))}
@@ -916,9 +948,7 @@ export default function PianoStudioView({ embedded = false, onBack }: PianoStudi
             {/* Sampler & Sequencer 16 Pad Multi-Mode */}
             <div className="pws-sampler-section">
               <div className="pws-sampler-header">
-                <h3 className="pws-section-title">
-                  <MarqueeText text="CAMPIONATORE & SEQUENCER 16 PAD" />
-                </h3>
+                <h3 className="pws-section-title">CAMPIONATORE &amp; SEQUENCER 16 PAD</h3>
                 <div className="pws-pad-mode-toggle" role="group" aria-label="Pad Mode">
                   <button
                     type="button"
@@ -1024,8 +1054,7 @@ export default function PianoStudioView({ embedded = false, onBack }: PianoStudi
             {/* Oscilloscope */}
             <div className="pws-scope-section">
               <div className="pws-scope-head">
-                <span className="pws-scope-title">OSCILLOSCOPIO</span>
-                <MarqueeText text={preset.label} className="pws-scope-preset" />
+                <span className="pws-scope-preset" title={preset.label}>{preset.label}</span>
                 <span className="pws-scope-group">{preset.group}</span>
                 <div className="pws-scope-mode-select" role="group" aria-label="Oscilloscope Mode">
                   {SCOPE_MODES.map((mode) => (
@@ -1046,16 +1075,34 @@ export default function PianoStudioView({ embedded = false, onBack }: PianoStudi
               <canvas ref={scopeCanvasRef} className="pws-scope-canvas" aria-hidden />
             </div>
 
-            {/* Modulation & Synthesis Complete Controls */}
-            <div className="pws-modulation-section">
-              <h3 className="pws-section-title">
-                <MarqueeText text="MODULAZIONE & SINTESI COMPLETA" />
-              </h3>
-              <div className="pws-mod-grid">
-                {/* ADSR */}
-                <div className="pws-mod-group">
-                  <h4 className="pws-mod-group-title">ENVELOPE ADSR</h4>
-                  <div className="pws-knobs-row">
+            {/* Manopole di precisione in 2 schede pulite: 1. SYNTH & ADSR · 2. EFFETTI & EQ */}
+            <div className="pws-knobs-section">
+              <div className="pws-knob-tabs" role="tablist" aria-label="Schede manopole di precisione">
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={knobTab === 'synth'}
+                  className={`pws-knob-tab ${knobTab === 'synth' ? 'is-active' : ''}`}
+                  onClick={() => setKnobTab('synth')}
+                >
+                  <span className="pws-knob-tab__num">1</span>
+                  <span className="pws-knob-tab__name">SYNTH &amp; ADSR</span>
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={knobTab === 'fx'}
+                  className={`pws-knob-tab ${knobTab === 'fx' ? 'is-active' : ''}`}
+                  onClick={() => setKnobTab('fx')}
+                >
+                  <span className="pws-knob-tab__num">2</span>
+                  <span className="pws-knob-tab__name">EFFETTI &amp; EQ</span>
+                </button>
+              </div>
+
+              {knobTab === 'synth' ? (
+                <div className="pws-knob-tab-panel" role="tabpanel" aria-label="Sintetizzatore e inviluppo ADSR">
+                  <div className="pws-knobs-grid">
                     <PrecisionKnob
                       label="ATTACK"
                       value={adsr.attack}
@@ -1104,44 +1151,28 @@ export default function PianoStudioView({ embedded = false, onBack }: PianoStudi
                       onMinus={onReleaseMinus}
                       onPlus={onReleasePlus}
                     />
-                  </div>
-                </div>
-
-                {/* LFO Modulation */}
-                <div className="pws-mod-group">
-                  <h4 className="pws-mod-group-title">LFO MODULAZIONE</h4>
-                  <div className="pws-knobs-row">
                     <PrecisionKnob
-                      label="RATE"
-                      value={lfoRate}
-                      min={0.1}
-                      max={50}
-                      step={0.1}
-                      unit="Hz"
-                      decimals={1}
-                      onChange={setLfoRate}
-                      onMinus={onLfoRateMinus}
-                      onPlus={onLfoRatePlus}
-                    />
-                    <PrecisionKnob
-                      label="DEPTH"
-                      value={lfoDepth}
+                      label="CUTOFF"
+                      value={cutoff}
                       min={0}
-                      max={1}
-                      step={0.01}
-                      unit=""
-                      decimals={2}
-                      onChange={setLfoDepth}
-                      onMinus={onLfoDepthMinus}
-                      onPlus={onLfoDepthPlus}
+                      max={100}
+                      step={1}
+                      unit="%"
+                      onChange={setCutoff}
+                      onMinus={onCutoffMinus}
+                      onPlus={onCutoffPlus}
                     />
-                  </div>
-                </div>
-
-                {/* Glide / Portamento / Unison */}
-                <div className="pws-mod-group">
-                  <h4 className="pws-mod-group-title">GLIDE / UNISON</h4>
-                  <div className="pws-knobs-row">
+                    <PrecisionKnob
+                      label="RESONANCE"
+                      value={resonance}
+                      min={0}
+                      max={100}
+                      step={1}
+                      unit="%"
+                      onChange={setResonance}
+                      onMinus={onResonanceMinus}
+                      onPlus={onResonancePlus}
+                    />
                     <PrecisionKnob
                       label="GLIDE"
                       value={glide}
@@ -1167,231 +1198,172 @@ export default function PianoStudioView({ embedded = false, onBack }: PianoStudi
                       onPlus={onUnisonPlus}
                     />
                   </div>
-                </div>
-
-                {/* Arpeggiator Pattern */}
-                <div className="pws-mod-group">
-                  <h4 className="pws-mod-group-title">ARPEGGIATORE</h4>
-                  <div className="pws-arp-controls">
-                    <div className="pws-arp-row">
-                      <label className="pws-arp-label">DIVISIONE</label>
-                      <select
-                        className="pws-select"
-                        value={arpDivision}
-                        onChange={(e) => setArpDivision(e.target.value as '8' | '16' | '32')}
-                        aria-label="Arpeggiator division"
-                      >
-                        <option value="8">1/8</option>
-                        <option value="16">1/16</option>
-                        <option value="32">1/32</option>
-                      </select>
-                    </div>
-                    <div className="pws-arp-row">
-                      <label className="pws-arp-label">PATTERN</label>
-                      <select
-                        className="pws-select"
-                        value={arpPattern}
-                        onChange={(e) => setArpPattern(e.target.value as typeof ARP_PATTERNS[number]['id'])}
-                        aria-label="Arpeggiator pattern"
-                      >
-                        {ARP_PATTERNS.map((p) => (
-                          <option key={p.id} value={p.id}>{p.icon} {p.label}</option>
-                        ))}
-                      </select>
-                    </div>
+                  <div className="pws-arp-inline">
+                    <span className="pws-arp-inline__label">ARPEGGIATORE</span>
+                    <select
+                      className="pws-select"
+                      value={arpDivision}
+                      onChange={(e) => setArpDivision(e.target.value as '8' | '16' | '32')}
+                      aria-label="Divisione arpeggiatore"
+                    >
+                      <option value="8">1/8</option>
+                      <option value="16">1/16</option>
+                      <option value="32">1/32</option>
+                    </select>
+                    <select
+                      className="pws-select"
+                      value={arpPattern}
+                      onChange={(e) => setArpPattern(e.target.value as typeof ARP_PATTERNS[number]['id'])}
+                      aria-label="Pattern arpeggiatore"
+                    >
+                      {ARP_PATTERNS.map((p) => (
+                        <option key={p.id} value={p.id}>{p.icon} {p.label}</option>
+                      ))}
+                    </select>
                   </div>
                 </div>
-
-                {/* Spatial Effects */}
-                <div className="pws-mod-group">
-                  <h4 className="pws-mod-group-title">EFFETTI SPAZIALI</h4>
-                  <div className="pws-knobs-row">
+              ) : (
+                <div className="pws-knob-tab-panel" role="tabpanel" aria-label="Effetti master ed equalizzatore">
+                  <div className="pws-knobs-grid">
                     <PrecisionKnob
-                      label="SPACE REVERB"
-                      value={spaceReverb}
+                      label="REVERB"
+                      value={Math.round(fx.reverb * 100)}
                       min={0}
-                      max={1}
-                      step={0.01}
-                      unit=""
-                      decimals={2}
-                      onChange={(v) => { setSpaceReverb(v); setFx(p => ({ ...p, reverb: v })); }}
-                      onMinus={onSpaceReverbMinus}
-                      onPlus={onSpaceReverbPlus}
+                      max={100}
+                      step={1}
+                      unit="%"
+                      onChange={(v) => setFx(p => ({ ...p, reverb: v / 100 }))}
+                      onMinus={() => setFx(p => ({ ...p, reverb: clamp(p.reverb - 0.01, 0, 1) }))}
+                      onPlus={() => setFx(p => ({ ...p, reverb: clamp(p.reverb + 0.01, 0, 1) }))}
                     />
                     <PrecisionKnob
-                      label="STEREO DELAY"
-                      value={stereoDelay}
+                      label="DELAY"
+                      value={Math.round(fx.delay * 100)}
                       min={0}
-                      max={1}
-                      step={0.01}
-                      unit=""
-                      decimals={2}
-                      onChange={(v) => { setStereoDelay(v); setFx(p => ({ ...p, delay: v })); }}
-                      onMinus={onStereoDelayMinus}
-                      onPlus={onStereoDelayPlus}
+                      max={100}
+                      step={1}
+                      unit="%"
+                      onChange={(v) => setFx(p => ({ ...p, delay: v / 100 }))}
+                      onMinus={() => setFx(p => ({ ...p, delay: clamp(p.delay - 0.01, 0, 1) }))}
+                      onPlus={() => setFx(p => ({ ...p, delay: clamp(p.delay + 0.01, 0, 1) }))}
                     />
                     <PrecisionKnob
                       label="CHORUS"
-                      value={chorusAmount}
+                      value={Math.round(chorusAmount * 100)}
                       min={0}
-                      max={1}
-                      step={0.01}
-                      unit=""
-                      decimals={2}
-                      onChange={setChorusAmount}
+                      max={100}
+                      step={1}
+                      unit="%"
+                      onChange={(v) => setChorusAmount(v / 100)}
                       onMinus={onChorusMinus}
                       onPlus={onChorusPlus}
                     />
                     <PrecisionKnob
                       label="PHASER"
-                      value={phaserAmount}
+                      value={Math.round(fx.phaser * 100)}
+                      min={0}
+                      max={100}
+                      step={1}
+                      unit="%"
+                      onChange={(v) => setFx(p => ({ ...p, phaser: v / 100 }))}
+                      onMinus={() => setFx(p => ({ ...p, phaser: clamp(p.phaser - 0.01, 0, 1) }))}
+                      onPlus={() => setFx(p => ({ ...p, phaser: clamp(p.phaser + 0.01, 0, 1) }))}
+                    />
+                    <PrecisionKnob
+                      label="VOLUME"
+                      value={volume}
+                      min={0}
+                      max={100}
+                      step={1}
+                      unit="%"
+                      onChange={setVolume}
+                      onMinus={onVolumeMinus}
+                      onPlus={onVolumePlus}
+                    />
+                    <PrecisionKnob
+                      label="VELOCITY"
+                      value={velocity}
+                      min={0}
+                      max={100}
+                      step={1}
+                      unit="%"
+                      onChange={setVelocity}
+                      onMinus={onVelocityMinus}
+                      onPlus={onVelocityPlus}
+                    />
+                    <PrecisionKnob
+                      label="LFO RATE"
+                      value={lfoRate}
+                      min={0.1}
+                      max={50}
+                      step={0.1}
+                      unit="Hz"
+                      decimals={1}
+                      onChange={setLfoRate}
+                      onMinus={onLfoRateMinus}
+                      onPlus={onLfoRatePlus}
+                    />
+                    <PrecisionKnob
+                      label="LFO DEPTH"
+                      value={lfoDepth}
                       min={0}
                       max={1}
                       step={0.01}
                       unit=""
                       decimals={2}
-                      onChange={setPhaserAmount}
-                      onMinus={onPhaserMinus}
-                      onPlus={onPhaserPlus}
+                      onChange={setLfoDepth}
+                      onMinus={onLfoDepthMinus}
+                      onPlus={onLfoDepthPlus}
                     />
                   </div>
+                  <div className="pws-eq-inline">
+                    <span className="pws-arp-inline__label">MINI EQ 3 BANDE</span>
+                    {(['high', 'mid', 'low'] as const).map((band) => (
+                      <label key={band} className="pws-eq-band pws-eq-band--inline">
+                        <span className="pws-eq-label">{band === 'low' ? 'LOW' : band === 'mid' ? 'MID' : 'HIGH'}</span>
+                        <input
+                          type="range"
+                          className="pws-eq-slider"
+                          min={-12}
+                          max={12}
+                          step={1}
+                          value={eq[band]}
+                          onChange={(e) => setEq((prev) => ({ ...prev, [band]: Number(e.target.value) }))}
+                          aria-label={`EQ ${band}`}
+                        />
+                        <span className="pws-eq-value">{eq[band] > 0 ? `+${eq[band]}` : eq[band]}</span>
+                      </label>
+                    ))}
+                  </div>
                 </div>
-              </div>
+              )}
             </div>
           </div>
 
-          {/* RIGHT: Master Controls + EQ + FX + Jog Wheel */}
+          {/* RIGHT: Info Preset + Jog Wheel + Microfono/Vocoder */}
           <div className="pws-right-column">
-            {/* Master Volume / Velocity / Cutoff / Resonance */}
-            <div className="pws-master-section">
-              <h3 className="pws-section-title">
-                <MarqueeText text="CONTROLLI MASTER" />
-              </h3>
-              <div className="pws-knobs-row">
-                <PrecisionKnob
-                  label="VOLUME"
-                  value={volume}
-                  min={0}
-                  max={100}
-                  step={1}
-                  unit="%"
-                  onChange={setVolume}
-                  onMinus={onVolumeMinus}
-                  onPlus={onVolumePlus}
-                />
-                <PrecisionKnob
-                  label="VELOCITY"
-                  value={velocity}
-                  min={0}
-                  max={100}
-                  step={1}
-                  unit="%"
-                  onChange={setVelocity}
-                  onMinus={onVelocityMinus}
-                  onPlus={onVelocityPlus}
-                />
-                <PrecisionKnob
-                  label="CUTOFF"
-                  value={cutoff}
-                  min={0}
-                  max={100}
-                  step={1}
-                  unit="%"
-                  onChange={setCutoff}
-                  onMinus={onCutoffMinus}
-                  onPlus={onCutoffPlus}
-                />
-                <PrecisionKnob
-                  label="RESONANCE"
-                  value={resonance}
-                  min={0}
-                  max={100}
-                  step={1}
-                  unit="%"
-                  onChange={setResonance}
-                  onMinus={onResonanceMinus}
-                  onPlus={onResonancePlus}
-                />
+            <div className="pws-info-section">
+              <h3 className="pws-section-title">PRESET IN USO</h3>
+              <div className="pws-info-body">
+                <div className="pws-info-row">
+                  <span>STRUMENTO</span>
+                  <strong title={preset.label}>{preset.label}</strong>
+                </div>
+                <div className="pws-info-row">
+                  <span>FAMIGLIA</span>
+                  <strong>{preset.group}</strong>
+                </div>
+                <div className="pws-info-row">
+                  <span>BANCA</span>
+                  <strong>{bankPage === 1 ? '1 · SYNTH' : '2 · VOCAL'}</strong>
+                </div>
+                <div className="pws-info-row">
+                  <span>OTTAVA</span>
+                  <strong>{octaveDisplay}</strong>
+                </div>
               </div>
             </div>
 
-            {/* Mini EQ 3 Band */}
-            <div className="pws-eq-section">
-              <h3 className="pws-section-title">
-                <MarqueeText text="MINI EQ 3 BANDE" />
-              </h3>
-              <div className="pws-eq-grid" aria-label="Mini EQ 3 bande">
-                {(['high', 'mid', 'low'] as const).map((band) => (
-                  <label key={band} className="pws-eq-band">
-                    <span className="pws-eq-label">{band === 'low' ? 'LOW' : band === 'mid' ? 'MID' : 'HIGH'}</span>
-                    <input
-                      type="range"
-                      className="pws-eq-slider"
-                      min={-12}
-                      max={12}
-                      step={1}
-                      value={eq[band]}
-                      onChange={(e) => setEq((prev) => ({ ...prev, [band]: Number(e.target.value) }))}
-                      aria-label={`EQ ${band}`}
-                    />
-                    <span className="pws-eq-value">{eq[band] > 0 ? `+${eq[band]}` : eq[band]}</span>
-                  </label>
-                ))}
-              </div>
-            </div>
-
-            {/* FX Controls */}
-            <div className="pws-fx-section">
-              <h3 className="pws-section-title">
-                <MarqueeText text="EFFETTI MASTER" />
-              </h3>
-              <div className="pws-knobs-row">
-                <PrecisionKnob
-                  label="REVERB"
-                  value={Math.round(fx.reverb * 100)}
-                  min={0}
-                  max={100}
-                  step={1}
-                  unit="%"
-                  onChange={(v) => setFx(p => ({ ...p, reverb: v / 100 }))}
-                  onMinus={() => setFx(p => ({ ...p, reverb: clamp(p.reverb - 0.01, 0, 1) }))}
-                  onPlus={() => setFx(p => ({ ...p, reverb: clamp(p.reverb + 0.01, 0, 1) }))}
-                />
-                <PrecisionKnob
-                  label="DELAY"
-                  value={Math.round(fx.delay * 100)}
-                  min={0}
-                  max={100}
-                  step={1}
-                  unit="%"
-                  onChange={(v) => setFx(p => ({ ...p, delay: v / 100 }))}
-                  onMinus={() => setFx(p => ({ ...p, delay: clamp(p.delay - 0.01, 0, 1) }))}
-                  onPlus={() => setFx(p => ({ ...p, delay: clamp(p.delay + 0.01, 0, 1) }))}
-                />
-                <PrecisionKnob
-                  label="PHASER"
-                  value={Math.round(fx.phaser * 100)}
-                  min={0}
-                  max={100}
-                  step={1}
-                  unit="%"
-                  onChange={(v) => setFx(p => ({ ...p, phaser: v / 100 }))}
-                  onMinus={() => setFx(p => ({ ...p, phaser: clamp(p.phaser - 0.01, 0, 1) }))}
-                  onPlus={() => setFx(p => ({ ...p, phaser: clamp(p.phaser + 0.01, 0, 1) }))}
-                />
-                <PrecisionKnob
-                  label="FORMANT"
-                  value={Math.round(fx.formant * 100)}
-                  min={0}
-                  max={100}
-                  step={1}
-                  unit="%"
-                  onChange={(v) => setFx(p => ({ ...p, formant: v / 100 }))}
-                  onMinus={() => setFx(p => ({ ...p, formant: clamp(p.formant - 0.01, 0, 1) }))}
-                  onPlus={() => setFx(p => ({ ...p, formant: clamp(p.formant + 0.01, 0, 1) }))}
-                />
-              </div>
-            </div>
 
             {/* Mini Jog Wheel */}
             <div className="pws-jog-section">
@@ -1449,143 +1421,126 @@ export default function PianoStudioView({ embedded = false, onBack }: PianoStudi
           </div>
         </section>
 
-        {/* BOTTOM 30% - COMPACT KEYBOARD */}
+        {/* BOTTOM 30% - TASTIERA CON RUOTE PITCH/MOD A SINISTRA DEI TASTI */}
         <section className="pws-keyboard-section" role="region" aria-label="Musical Keyboard">
-          <div className="pws-octave-display">
-            <button
-              type="button"
-              className="pws-oct-btn"
-              onClick={() => setOctave((v) => clamp(v - 1, -2, 2))}
-              aria-label="Octave Down"
-            >
-              OCT −
-            </button>
-            <div className="pws-oct-value" aria-live="polite">{octaveDisplay}</div>
-            <button
-              type="button"
-              className="pws-oct-btn"
-              onClick={() => setOctave((v) => clamp(v + 1, -2, 2))}
-              aria-label="Octave Up"
-            >
-              OCT +
-            </button>
-          </div>
-          <div className="pws-keys-3d" aria-label="Multi-octave touch keyboard">
-            {/* Display frame */}
-            <div className="pws-display-frame" aria-hidden>
-              <div className="pws-status-leds" aria-hidden />
-            </div>
-            {whiteKeys.map((midi) => (
+          <div className="pws-keys-layout">
+            <div className="pws-side-wheels" aria-label="Ruote pitch bend e modulazione">
               <div
-                key={midi}
-                className={`pws-key-white ${downKeys.has(midi) ? 'is-down' : ''}`}
-                role="button"
-                aria-label={noteName(midi)}
-                onPointerDown={(e) => handleKeyPointerDown(e, midi)}
-                onPointerUp={() => handleKeyPointerUp(midi)}
-                onPointerEnter={(e) => handleKeyPointerEnter(e, midi)}
-                onPointerLeave={handleKeyPointerLeave}
-                onPointerCancel={() => handleKeyPointerCancel(midi)}
-                style={{ cursor: 'grab' }}
-              >
-                <div className="pws-key-white__top">
-                  <span className="pws-key-note">{noteName(midi)}</span>
-                </div>
-                <div className="pws-key-white__front" />
-                <div className="pws-key-white__side" />
-              </div>
-            ))}
-            {blackKeys.map(({ midi, leftPct }) => (
-              <div
-                key={midi}
-                className={`pws-key-black ${downKeys.has(midi) ? 'is-down' : ''}`}
-                style={{ left: `${leftPct}%`, cursor: 'grab' }}
-                role="button"
-                aria-label={noteName(midi)}
-                onPointerDown={(e) => { e.preventDefault(); e.stopPropagation(); handleKeyPointerDown(e, midi); }}
-                onPointerUp={(e) => { e.stopPropagation(); handleKeyPointerUp(midi); }}
-                onPointerEnter={(e) => { e.stopPropagation(); handleKeyPointerEnter(e, midi); }}
-                onPointerLeave={(e) => { e.stopPropagation(); handleKeyPointerLeave(); }}
-                onPointerCancel={() => handleKeyPointerCancel(midi)}
-              >
-                <div className="pws-key-black__top">
-                  <span className="pws-key-note">{noteName(midi)}</span>
-                </div>
-                <div className="pws-key-black__front" />
-                <div className="pws-key-black__side" />
-              </div>
-            ))}
-          </div>
-          <div className="pws-pitch-mod-wheels">
-            <div
-              className="pws-wheel"
-              role="slider"
-              aria-label="Pitch Bend"
-              aria-valuemin={-2}
-              aria-valuemax={2}
-              aria-valuenow={bend}
-              onPointerDown={(e) => {
-                e.currentTarget.setPointerCapture(e.pointerId);
-                updateWheel('bend', e.clientY, e.currentTarget.getBoundingClientRect());
-              }}
-              onPointerMove={(e) => {
-                if (e.currentTarget.hasPointerCapture(e.pointerId)) {
+                className="pws-wheel"
+                role="slider"
+                aria-label="Pitch Bend"
+                aria-valuemin={-2}
+                aria-valuemax={2}
+                aria-valuenow={bend}
+                onPointerDown={(e) => {
+                  e.currentTarget.setPointerCapture(e.pointerId);
                   updateWheel('bend', e.clientY, e.currentTarget.getBoundingClientRect());
-                }
-              }}
-              onPointerUp={() => { setBend(0); }}
-              onPointerCancel={() => setBend(0)}
-            >
-              <div className="pws-wheel__label">PITCH</div>
-              <div className="pws-wheel__track">
-                <div className="pws-wheel__fill" style={{ height: `${((bend + 2) / 4) * 100}%` }} />
-                <div className="pws-wheel__cap" style={{ bottom: `calc(${((bend + 2) / 4) * 100}% - 4px)` }} />
+                }}
+                onPointerMove={(e) => {
+                  if (e.currentTarget.hasPointerCapture(e.pointerId)) {
+                    updateWheel('bend', e.clientY, e.currentTarget.getBoundingClientRect());
+                  }
+                }}
+                onPointerUp={() => { setBend(0); }}
+                onPointerCancel={() => setBend(0)}
+              >
+                <div className="pws-wheel__label">PITCH</div>
+                <div className="pws-wheel__track">
+                  <div className="pws-wheel__fill" style={{ height: `${((bend + 2) / 4) * 100}%` }} />
+                  <div className="pws-wheel__cap" style={{ bottom: `calc(${((bend + 2) / 4) * 100}% - 4px)` }} />
+                </div>
+                <div className="pws-wheel__value">{bend >= 0 ? '+' : ''}{bend.toFixed(1)}</div>
               </div>
-              <div className="pws-wheel__value">{bend >= 0 ? '+' : ''}{bend.toFixed(1)}</div>
-            </div>
-            <div
-              className="pws-wheel"
-              role="slider"
-              aria-label="Modulation"
-              aria-valuemin={0}
-              aria-valuemax={1}
-              aria-valuenow={mod}
-              onPointerDown={(e) => {
-                e.currentTarget.setPointerCapture(e.pointerId);
-                updateWheel('mod', e.clientY, e.currentTarget.getBoundingClientRect());
-              }}
-              onPointerMove={(e) => {
-                if (e.currentTarget.hasPointerCapture(e.pointerId)) {
+              <div
+                className="pws-wheel"
+                role="slider"
+                aria-label="Modulation"
+                aria-valuemin={0}
+                aria-valuemax={1}
+                aria-valuenow={mod}
+                onPointerDown={(e) => {
+                  e.currentTarget.setPointerCapture(e.pointerId);
                   updateWheel('mod', e.clientY, e.currentTarget.getBoundingClientRect());
-                }
-              }}
-              onPointerUp={() => { /* MOD FISSA: non torna a 0 */ }}
-              onPointerCancel={() => { /* MOD FISSA: non torna a 0 */ }}
-            >
-              <div className="pws-wheel__label">MOD</div>
-              <div className="pws-wheel__track">
-                <div className="pws-wheel__fill" style={{ height: `${mod * 100}%` }} />
-                <div className="pws-wheel__cap" style={{ bottom: `calc(${mod * 100}% - 4px)` }} />
+                }}
+                onPointerMove={(e) => {
+                  if (e.currentTarget.hasPointerCapture(e.pointerId)) {
+                    updateWheel('mod', e.clientY, e.currentTarget.getBoundingClientRect());
+                  }
+                }}
+                onPointerUp={() => { /* MOD FISSA: non torna a 0 al rilascio */ }}
+                onPointerCancel={() => { /* MOD FISSA: non torna a 0 al rilascio */ }}
+              >
+                <div className="pws-wheel__label">MOD</div>
+                <div className="pws-wheel__track">
+                  <div className="pws-wheel__fill" style={{ height: `${mod * 100}%` }} />
+                  <div className="pws-wheel__cap" style={{ bottom: `calc(${mod * 100}% - 4px)` }} />
+                </div>
+                <div className="pws-wheel__value">{Math.round(mod * 100)}%</div>
               </div>
-              <div className="pws-wheel__value">{Math.round(mod * 100)}%</div>
+              <div className="pws-wheels-buttons">
+                <button
+                  type="button"
+                  className={`pws-btn ${sustain ? 'is-active' : ''}`}
+                  onClick={() => setSustain((v) => !v)}
+                  aria-label="Sustain"
+                >
+                  SUSTAIN
+                </button>
+                <button
+                  type="button"
+                  className={`pws-btn ${arpOn ? 'is-active' : ''}`}
+                  onClick={() => setArpOn((v) => !v)}
+                  aria-label="Arpeggiator"
+                >
+                  ARP
+                </button>
+              </div>
             </div>
-            <div className="pws-sustain-arp">
-              <button
-                type="button"
-                className={`pws-btn ${sustain ? 'is-active' : ''}`}
-                onClick={() => setSustain((v) => !v)}
-                aria-label="Sustain"
-              >
-                SUSTAIN
-              </button>
-              <button
-                type="button"
-                className={`pws-btn ${arpOn ? 'is-active' : ''}`}
-                onClick={() => setArpOn((v) => !v)}
-                aria-label="Arpeggiator"
-              >
-                ARP
-              </button>
+            <div className="pws-keys-3d" aria-label="Multi-octave touch keyboard">
+              {/* Display frame */}
+              <div className="pws-display-frame" aria-hidden>
+                <div className="pws-status-leds" aria-hidden />
+              </div>
+              {whiteKeys.map((midi) => (
+                <div
+                  key={midi}
+                  className={`pws-key-white ${downKeys.has(midi) ? 'is-down' : ''}`}
+                  role="button"
+                  aria-label={noteName(midi)}
+                  onPointerDown={(e) => handleKeyPointerDown(e, midi)}
+                  onPointerUp={() => handleKeyPointerUp(midi)}
+                  onPointerEnter={(e) => handleKeyPointerEnter(e, midi)}
+                  onPointerLeave={handleKeyPointerLeave}
+                  onPointerCancel={() => handleKeyPointerCancel(midi)}
+                  style={{ cursor: 'grab' }}
+                >
+                  <div className="pws-key-white__top">
+                    <span className="pws-key-note">{noteName(midi)}</span>
+                  </div>
+                  <div className="pws-key-white__front" />
+                  <div className="pws-key-white__side" />
+                </div>
+              ))}
+              {blackKeys.map(({ midi, leftPct }) => (
+                <div
+                  key={midi}
+                  className={`pws-key-black ${downKeys.has(midi) ? 'is-down' : ''}`}
+                  style={{ left: `${leftPct}%`, cursor: 'grab' }}
+                  role="button"
+                  aria-label={noteName(midi)}
+                  onPointerDown={(e) => { e.preventDefault(); e.stopPropagation(); handleKeyPointerDown(e, midi); }}
+                  onPointerUp={(e) => { e.stopPropagation(); handleKeyPointerUp(midi); }}
+                  onPointerEnter={(e) => { e.stopPropagation(); handleKeyPointerEnter(e, midi); }}
+                  onPointerLeave={(e) => { e.stopPropagation(); handleKeyPointerLeave(); }}
+                  onPointerCancel={() => handleKeyPointerCancel(midi)}
+                >
+                  <div className="pws-key-black__top">
+                    <span className="pws-key-note">{noteName(midi)}</span>
+                  </div>
+                  <div className="pws-key-black__front" />
+                  <div className="pws-key-black__side" />
+                </div>
+              ))}
             </div>
           </div>
         </section>

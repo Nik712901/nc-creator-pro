@@ -13,6 +13,8 @@ interface NcDesktopMachineInfo {
 }
 
 interface NcDesktopBridge {
+  getPathForFile?: (file: File) => string;
+  getMediaStreamUrl?: (filePath: string, kind?: 'video' | 'audio' | 'auto') => Promise<string | null>;
   getMachineInfo?: () => Promise<NcDesktopMachineInfo>;
   getTrustedTime?: () => Promise<{ ts: number; nonce: string; signature: string } | null>;
   openModule?: (module: 'piano' | 'vocals' | 'fx' | 'video' | 'library') => Promise<boolean>;

@@ -1,6 +1,11 @@
 const { app, BrowserWindow, Menu, ipcMain, net, screen } = require('electron');
 const path = require('node:path');
 const os = require('node:os');
+const http = require('node:http');
+const fs = require('node:fs');
+const crypto = require('node:crypto');
+const { spawn } = require('node:child_process');
+const ffmpegStatic = require('ffmpeg-static');
 const { computeStudioLayout } = require('./studioTiling.cjs');
 
 const isDev = !app.isPackaged;
@@ -21,6 +26,390 @@ const moduleWindows = new Map();
 let tilingScheduled = false;
 let dockInsets = { left: 0, right: 0, top: 0, bottom: 0 };
 let dockBaseBounds = null;
+
+/* ========================================================================== */
+/*  Stream Media Server locale (ffmpeg-static): transcodifica formati non     */
+/*  nativi (.mkv/.avi/.mov/.wma ecc.) in MP4 H.264/AAC o MP3 via HTTP locale.  */
+/* ========================================================================== */
+
+const VIDEO_TRANSCODE_EXTS = new Set([
+  'mkv', 'avi', 'mov', 'wmv', 'flv', 'mpg', 'mpeg', 'ts', 'm2ts', 'mts',
+  'vob', '3gp', '3g2', 'divx', 'f4v', 'rm', 'rmvb', 'asf', 'ogm', 'mxf',
+]);
+const AUDIO_TRANSCODE_EXTS = new Set([
+  'wma', 'mka', 'ape', 'wv', 'aiff', 'aif', 'amr', 'au', 'ra', 'dts', 'ac3',
+]);
+const NATIVE_MP4_AUDIO_CODECS = new Set(['aac', 'mp3']);
+
+const mediaStreamState = {
+  server: null,
+  port: 0,
+  ready: null,
+  cacheDir: null,
+  jobs: new Map(),
+  children: new Set(),
+};
+
+function resolveFfmpegBinary() {
+  const candidates = [];
+  if (process.env.FFMPEG_PATH) candidates.push(process.env.FFMPEG_PATH);
+  if (ffmpegStatic) {
+    const raw = String(ffmpegStatic);
+    if (raw.includes('app.asar')) candidates.push(raw.replace('app.asar', 'app.asar.unpacked'));
+    candidates.push(raw);
+  }
+  candidates.push('ffmpeg');
+  for (const candidate of candidates) {
+    try {
+      if (candidate === 'ffmpeg' || fs.existsSync(candidate)) return candidate;
+    } catch {
+      // candidato non valido, prova il successivo
+    }
+  }
+  return 'ffmpeg';
+}
+
+function ensureMediaCacheDir() {
+  if (!mediaStreamState.cacheDir) {
+    mediaStreamState.cacheDir = path.join(app.getPath('temp'), 'nc-creator-pro-media-cache');
+  }
+  fs.mkdirSync(mediaStreamState.cacheDir, { recursive: true });
+  return mediaStreamState.cacheDir;
+}
+
+function execFfmpeg(args, timeoutMs = 0) {
+  return new Promise((resolve, reject) => {
+    let child;
+    try {
+      child = spawn(resolveFfmpegBinary(), args, { windowsHide: true, stdio: ['ignore', 'ignore', 'pipe'] });
+    } catch (error) {
+      reject(error);
+      return;
+    }
+    mediaStreamState.children.add(child);
+    let stderr = '';
+    let settled = false;
+    let timer = null;
+    const finish = (fn, value) => {
+      if (settled) return;
+      settled = true;
+      if (timer) clearTimeout(timer);
+      mediaStreamState.children.delete(child);
+      fn(value);
+    };
+    if (timeoutMs > 0) {
+      timer = setTimeout(() => {
+        try {
+          child.kill();
+        } catch {
+          // ignorato
+        }
+        finish(reject, new Error('ffmpeg timeout'));
+      }, timeoutMs);
+    }
+    child.stderr.on('data', (chunk) => {
+      stderr += chunk.toString();
+      if (stderr.length > 16000) stderr = stderr.slice(-16000);
+    });
+    child.on('error', (error) => finish(reject, error));
+    child.on('close', (code) => finish(resolve, { code, stderr }));
+  });
+}
+
+function parseCodecsFromFfmpeg(stderr) {
+  let videoCodec = null;
+  let audioCodec = null;
+  for (const line of String(stderr || '').split(/\r?\n/)) {
+    if (!/Stream #0:/.test(line)) continue;
+    const v = line.match(/Video:\s*([a-zA-Z0-9_]+)/);
+    if (v && !/attached pic/i.test(line) && !videoCodec) videoCodec = v[1].toLowerCase();
+    const a = line.match(/Audio:\s*([a-zA-Z0-9_]+)/);
+    if (a && !audioCodec) audioCodec = a[1].toLowerCase();
+  }
+  return { videoCodec, audioCodec };
+}
+
+async function probeMediaCodecs(inputPath) {
+  try {
+    const probe = await execFfmpeg(['-hide_banner', '-i', inputPath], 12000);
+    return parseCodecsFromFfmpeg(probe.stderr);
+  } catch {
+    return { videoCodec: null, audioCodec: null };
+  }
+}
+
+async function buildTranscodedMedia(inputPath, ext, hintKind, cacheKey, audioOnly) {
+  const cacheDir = ensureMediaCacheDir();
+  const outExt = audioOnly ? '.mp3' : '.mp4';
+  const finalPath = path.join(cacheDir, `${cacheKey}${outExt}`);
+  try {
+    const stat = await fs.promises.stat(finalPath);
+    if (stat.isFile() && stat.size > 0) {
+      return { filePath: finalPath, mime: audioOnly ? 'audio/mpeg' : 'video/mp4' };
+    }
+  } catch {
+    // non ancora in cache
+  }
+
+  const existing = mediaStreamState.jobs.get(cacheKey);
+  if (existing) return existing;
+
+  const job = (async () => {
+    const probe = await probeMediaCodecs(inputPath);
+    const tmpPath = `${finalPath}.${process.pid}.${Date.now()}.part`;
+    let args;
+    if (audioOnly) {
+      args = [
+        '-y', '-hide_banner', '-loglevel', 'error',
+        '-i', inputPath,
+        '-vn', '-map', '0:a:0?',
+        '-c:a', 'libmp3lame', '-q:a', '3',
+        '-f', 'mp3', tmpPath,
+      ];
+    } else {
+      const videoCodec = probe.videoCodec;
+      const audioCodec = probe.audioCodec;
+      const copyVideo = videoCodec === 'h264';
+      const canCopyAudio = copyVideo && (!audioCodec || NATIVE_MP4_AUDIO_CODECS.has(audioCodec));
+      args = [
+        '-y', '-hide_banner', '-loglevel', 'error',
+        '-i', inputPath,
+        '-map', '0:V:0?', '-map', '0:a:0?',
+        '-sn', '-dn',
+      ];
+      if (copyVideo) {
+        args.push('-c:v', 'copy');
+      } else {
+        args.push(
+          '-c:v', 'libx264',
+          '-preset', 'veryfast',
+          '-crf', '23',
+          '-pix_fmt', 'yuv420p',
+        );
+      }
+      if (audioCodec) {
+        if (canCopyAudio) args.push('-c:a', 'copy');
+        else args.push('-c:a', 'aac', '-b:a', '192k', '-ac', '2');
+      } else {
+        args.push('-an');
+      }
+      args.push('-movflags', '+faststart', '-f', 'mp4', tmpPath);
+    }
+
+    try {
+      const result = await execFfmpeg(args);
+      if (result.code !== 0) {
+        const detail = result.stderr.trim().split(/\r?\n/).pop() || 'transcodifica fallita';
+        throw new Error(detail);
+      }
+      try {
+        await fs.promises.unlink(finalPath);
+      } catch {
+        // file finale non presente
+      }
+      await fs.promises.rename(tmpPath, finalPath);
+      return { filePath: finalPath, mime: audioOnly ? 'audio/mpeg' : 'video/mp4' };
+    } catch (error) {
+      try {
+        await fs.promises.unlink(tmpPath);
+      } catch {
+        // parziale già rimosso
+      }
+      throw error;
+    }
+  })();
+
+  mediaStreamState.jobs.set(cacheKey, job);
+  try {
+    return await job;
+  } finally {
+    mediaStreamState.jobs.delete(cacheKey);
+  }
+}
+
+function sendCorsHeaders(res) {
+  res.setHeader('Access-Control-Allow-Origin', '*');
+  res.setHeader('Access-Control-Allow-Methods', 'GET, HEAD, OPTIONS');
+  res.setHeader('Access-Control-Allow-Headers', 'Range, Content-Type');
+  res.setHeader('Access-Control-Expose-Headers', 'Content-Length, Content-Range, Accept-Ranges');
+}
+
+function serveMediaFile(req, res, filePath, mime) {
+  let stat;
+  try {
+    stat = fs.statSync(filePath);
+  } catch {
+    sendCorsHeaders(res);
+    res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' });
+    res.end('Media non trovato');
+    return;
+  }
+  const total = stat.size;
+  const rangeHeader = req.headers.range;
+  let start = 0;
+  let end = total - 1;
+  let status = 200;
+  if (rangeHeader) {
+    const match = /^bytes=(\d*)-(\d*)$/i.exec(String(rangeHeader).trim());
+    if (match) {
+      if (match[1] === '' && match[2] !== '') {
+        const suffix = Number(match[2]);
+        start = Math.max(0, total - suffix);
+        end = total - 1;
+      } else {
+        start = match[1] === '' ? 0 : Number(match[1]);
+        end = match[2] === '' ? total - 1 : Number(match[2]);
+      }
+      if (!Number.isFinite(start) || !Number.isFinite(end) || start < 0 || end >= total || start > end) {
+        sendCorsHeaders(res);
+        res.writeHead(416, { 'Content-Range': `bytes */${total}`, 'Content-Type': 'text/plain; charset=utf-8' });
+        res.end('Range non valido');
+        return;
+      }
+      status = 206;
+    }
+  }
+  const headers = {
+    'Content-Type': mime,
+    'Content-Length': end - start + 1,
+    'Accept-Ranges': 'bytes',
+    'Cache-Control': 'no-store',
+  };
+  if (status === 206) headers['Content-Range'] = `bytes ${start}-${end}/${total}`;
+  sendCorsHeaders(res);
+  res.writeHead(status, headers);
+  if (req.method === 'HEAD') {
+    res.end();
+    return;
+  }
+  const stream = fs.createReadStream(filePath, { start, end });
+  stream.on('error', () => {
+    try {
+      res.destroy();
+    } catch {
+      // ignorato
+    }
+  });
+  res.on('close', () => stream.destroy());
+  stream.pipe(res);
+}
+
+async function handleMediaStreamRequest(req, res) {
+  sendCorsHeaders(res);
+  if (req.method === 'OPTIONS') {
+    res.writeHead(204);
+    res.end();
+    return;
+  }
+  if (req.method !== 'GET' && req.method !== 'HEAD') {
+    res.writeHead(405, { 'Content-Type': 'text/plain; charset=utf-8' });
+    res.end('Metodo non consentito');
+    return;
+  }
+  let requestUrl;
+  try {
+    requestUrl = new URL(req.url || '/', 'http://127.0.0.1');
+  } catch {
+    res.writeHead(400, { 'Content-Type': 'text/plain; charset=utf-8' });
+    res.end('Richiesta non valida');
+    return;
+  }
+  if (requestUrl.pathname !== '/stream-media') {
+    res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' });
+    res.end('Endpoint non trovato');
+    return;
+  }
+  const rawPath = requestUrl.searchParams.get('path');
+  if (!rawPath) {
+    res.writeHead(400, { 'Content-Type': 'text/plain; charset=utf-8' });
+    res.end('Parametro path mancante');
+    return;
+  }
+  const inputPath = path.resolve(rawPath);
+  let stat;
+  try {
+    stat = await fs.promises.stat(inputPath);
+  } catch {
+    res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' });
+    res.end('File non trovato');
+    return;
+  }
+  if (!stat.isFile()) {
+    res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' });
+    res.end('File non valido');
+    return;
+  }
+  const ext = path.extname(inputPath).slice(1).toLowerCase();
+  const hintKind = requestUrl.searchParams.get('kind') || '';
+  const audioOnly = hintKind === 'audio'
+    || AUDIO_TRANSCODE_EXTS.has(ext)
+    || (!hintKind && !VIDEO_TRANSCODE_EXTS.has(ext) && ext !== 'mp4' && ext !== 'webm' && ext !== 'm4v' && ext !== 'ogv');
+  const cacheKey = crypto
+    .createHash('sha1')
+    .update(`${inputPath}|${stat.size}|${stat.mtimeMs}|${audioOnly ? 'audio' : 'video'}`)
+    .digest('hex');
+  try {
+    const media = await buildTranscodedMedia(inputPath, ext, hintKind, cacheKey, audioOnly);
+    serveMediaFile(req, res, media.filePath, media.mime);
+  } catch (error) {
+    const message = error instanceof Error ? error.message : 'Errore transcodifica';
+    console.error('[NC] stream-media:', message);
+    if (!res.headersSent) {
+      res.writeHead(500, { 'Content-Type': 'text/plain; charset=utf-8' });
+    }
+    res.end(`Transcodifica non riuscita: ${message}`);
+  }
+}
+
+function ensureMediaStreamServer() {
+  if (mediaStreamState.ready) return mediaStreamState.ready;
+  mediaStreamState.ready = new Promise((resolve, reject) => {
+    const server = http.createServer((req, res) => {
+      void handleMediaStreamRequest(req, res).catch((error) => {
+        console.error('[NC] stream-media handler:', error);
+        if (!res.headersSent) {
+          sendCorsHeaders(res);
+          res.writeHead(500, { 'Content-Type': 'text/plain; charset=utf-8' });
+        }
+        try {
+          res.end('Errore interno stream-media');
+        } catch {
+          // ignorato
+        }
+      });
+    });
+    server.on('error', (error) => {
+      mediaStreamState.ready = null;
+      reject(error);
+    });
+    server.listen(0, '127.0.0.1', () => {
+      const address = server.address();
+      mediaStreamState.server = server;
+      mediaStreamState.port = typeof address === 'object' && address ? address.port : 0;
+      resolve(mediaStreamState.port);
+    });
+  });
+  return mediaStreamState.ready;
+}
+
+ipcMain.handle('nc:media-stream-url', async (_event, payload) => {
+  const filePath = typeof payload === 'string' ? payload : payload && payload.path;
+  const kind = typeof payload === 'object' && payload ? payload.kind : 'auto';
+  if (!filePath || typeof filePath !== 'string') return null;
+  const absolutePath = path.resolve(filePath);
+  try {
+    const stat = await fs.promises.stat(absolutePath);
+    if (!stat.isFile()) return null;
+  } catch {
+    return null;
+  }
+  const port = await ensureMediaStreamServer();
+  if (!port) return null;
+  const url = new URL(`http://127.0.0.1:${port}/stream-media`);
+  url.searchParams.set('path', absolutePath);
+  if (kind === 'audio' || kind === 'video') url.searchParams.set('kind', kind);
+  return url.toString();
+});
 
 function insetsAreZero(value) {
   return !value.left && !value.right && !value.top && !value.bottom;
@@ -482,6 +871,9 @@ app.whenReady().then(() => {
     Menu.setApplicationMenu(null);
   }
   createWindow();
+  void ensureMediaStreamServer().catch((error) => {
+    console.error('[NC] stream-media server:', error);
+  });
 
   // Adattamento automatico: risoluzione, taskbar, monitor e DPI cambiati.
   screen.on('display-metrics-changed', scheduleStudioTiling);
@@ -491,6 +883,26 @@ app.whenReady().then(() => {
   app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length === 0) createWindow();
   });
+});
+
+app.on('before-quit', () => {
+  mediaStreamState.children.forEach((child) => {
+    try {
+      child.kill();
+    } catch {
+      // ignorato
+    }
+  });
+  mediaStreamState.children.clear();
+  if (mediaStreamState.server) {
+    try {
+      mediaStreamState.server.close();
+    } catch {
+      // ignorato
+    }
+    mediaStreamState.server = null;
+  }
+  mediaStreamState.ready = null;
 });
 
 app.on('window-all-closed', () => {

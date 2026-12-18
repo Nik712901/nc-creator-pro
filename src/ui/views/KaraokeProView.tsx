@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type SyntheticEvent } from 'react';
 import {
   ArrowLeft,
   AudioWaveform,
@@ -29,6 +29,7 @@ import {
 } from '@/ui/audio/karaokeFormats';
 import { closeDetachedModuleWindow, isDetachedModuleWindow } from '@/utils/detachedWindows';
 import { toggleAppFullscreen } from '@/utils/fullscreen';
+import karaokePitchWorkletSource from '../../../public/karaoke-pitch-worklet.js?raw';
 
 type SongKind = 'video' | 'audio' | 'midi' | 'lyrics' | 'cdg';
 
@@ -68,11 +69,29 @@ interface MicNodes {
   analyser: AnalyserNode;
 }
 
+interface KaraokeAudioGraph {
+  inputBus: GainNode;
+  offGain: GainNode;
+  removeGain: GainNode;
+  isolateGain: GainNode;
+  directGain: GainNode;
+  wetGain: GainNode;
+  pitchNode: AudioWorkletNode | null;
+  sources: MediaElementAudioSourceNode[];
+}
+
 const MEDIA_EXTS = new Set([
   'mp4', 'mkv', 'avi', 'webm', 'mov', 'ogv', 'm4v',
   'mp3', 'wav', 'flac', 'ogg', 'm4a', 'aac', 'wma',
 ]);
 const VIDEO_EXTS = new Set(['mp4', 'mkv', 'avi', 'webm', 'mov', 'ogv', 'm4v']);
+// Formati che Chromium/Electron non decodifica in modo affidabile: passano dal
+// server locale ffmpeg (MP4 H.264/AAC o MP3) per evitare schermo nero e durata 0:00.
+const TRANSCODE_VIDEO_EXTS = new Set([
+  'mkv', 'avi', 'mov', 'wmv', 'flv', 'mpg', 'mpeg', 'ts', 'm2ts', 'mts',
+  'vob', '3gp', '3g2', 'divx', 'f4v', 'rm', 'rmvb', 'asf', 'ogm',
+]);
+const TRANSCODE_AUDIO_EXTS = new Set(['wma', 'mka', 'ape', 'wv', 'aiff', 'aif', 'amr', 'au', 'ac3', 'dts']);
 const MIDI_EXTS = new Set(['mid', 'midi', 'kar']);
 const LYRIC_EXTS = new Set(['lrc', 'srt', 'txt']);
 const KEY_STORE = 'nc-karaoke-pro-keys';
@@ -152,6 +171,37 @@ function makeNoise(ctx: AudioContext, seconds = 4): AudioBuffer {
   return buf;
 }
 
+function needsNativeTranscode(entry: SongEntry): boolean {
+  if (entry.kind === 'video') return TRANSCODE_VIDEO_EXTS.has(entry.ext);
+  if (entry.kind === 'audio') return TRANSCODE_AUDIO_EXTS.has(entry.ext);
+  return false;
+}
+
+async function resolveSongMediaUrl(entry: SongEntry): Promise<{ url: string; isObjectUrl: boolean }> {
+  if (!entry.mainFile) return { url: '', isObjectUrl: false };
+  const objectUrl = URL.createObjectURL(entry.mainFile);
+  const bridge = typeof window !== 'undefined' ? window.ncDesktop ?? window.electronAPI : undefined;
+  if (
+    bridge?.getPathForFile &&
+    bridge?.getMediaStreamUrl &&
+    needsNativeTranscode(entry)
+  ) {
+    try {
+      const filePath = bridge.getPathForFile(entry.mainFile);
+      if (filePath) {
+        const streamUrl = await bridge.getMediaStreamUrl(filePath, entry.kind === 'video' ? 'video' : 'audio');
+        if (streamUrl) {
+          URL.revokeObjectURL(objectUrl);
+          return { url: streamUrl, isObjectUrl: false };
+        }
+      }
+    } catch {
+      // fallback sul blob locale
+    }
+  }
+  return { url: objectUrl, isObjectUrl: true };
+}
+
 interface KaraokeProViewProps {
   embedded?: boolean;
   onBack?: () => void;
@@ -164,7 +214,17 @@ export default function KaraokeProView({ embedded = false, onBack }: KaraokeProV
   const activeIdRef = useRef<string | null>(null);
   const [mediaUrl, setMediaUrl] = useState<string | null>(null);
   const mediaUrlRef = useRef<string | null>(null);
+  const mediaObjectUrlRef = useRef(false);
+  const releaseCurrentMediaUrl = () => {
+    if (mediaUrlRef.current && mediaObjectUrlRef.current) {
+      URL.revokeObjectURL(mediaUrlRef.current);
+    }
+    mediaUrlRef.current = null;
+    mediaObjectUrlRef.current = false;
+  };
   const [mediaKind, setMediaKind] = useState<'video' | 'audio' | 'none'>('none');
+  const mediaKindRef = useRef<'video' | 'audio' | 'none'>('none');
+  mediaKindRef.current = mediaKind;
   const [hasCdg, setHasCdg] = useState(false);
   const [activeLyrics, setActiveLyrics] = useState<LyricLine[]>([]);
   const [midiSong, setMidiSong] = useState<MidiSong | null>(null);
@@ -179,6 +239,8 @@ export default function KaraokeProView({ embedded = false, onBack }: KaraokeProV
   const keyRef = useRef(0);
   const [speed, setSpeed] = useState(0);
   const [vocalMode, setVocalMode] = useState<'off' | 'remove' | 'isolate'>('off');
+  const vocalModeRef = useRef<'off' | 'remove' | 'isolate'>(vocalMode);
+  vocalModeRef.current = vocalMode;
   const [singer, setSinger] = useState('');
   const [mics, setMics] = useState<MicState[]>([
     { active: false, gain: 80, echo: 25, reverb: 22, error: null },
@@ -201,6 +263,7 @@ export default function KaraokeProView({ embedded = false, onBack }: KaraokeProV
   const crowdAudioRef = useRef<Map<string, HTMLAudioElement>>(new Map());
 
   const videoRef = useRef<HTMLVideoElement>(null);
+  const audioRef = useRef<HTMLAudioElement>(null);
   const bgCanvasRef = useRef<HTMLCanvasElement>(null);
   const cdgCanvasRef = useRef<HTMLCanvasElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -208,9 +271,10 @@ export default function KaraokeProView({ embedded = false, onBack }: KaraokeProV
 
   // Audio graph refs
   const ctxRef = useRef<AudioContext | null>(null);
+  const audioInitRef = useRef<Promise<AudioContext> | null>(null);
   const masterRef = useRef<GainNode | null>(null);
   const analyserRef = useRef<AnalyserNode | null>(null);
-  const mediaSourceRef = useRef<MediaElementAudioSourceNode | null>(null);
+  const graphRef = useRef<KaraokeAudioGraph | null>(null);
   const pitchNodeRef = useRef<AudioWorkletNode | null>(null);
   const micNodesRef = useRef<Array<MicNodes | null>>([null, null]);
   const noiseRef = useRef<AudioBuffer | null>(null);
@@ -297,74 +361,224 @@ export default function KaraokeProView({ embedded = false, onBack }: KaraokeProV
       if (ctxRef.current.state === 'suspended') await ctxRef.current.resume().catch(() => undefined);
       return ctxRef.current;
     }
-    const Ctor: typeof AudioContext =
-      window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
-    const ctx = new Ctor();
-    const master = ctx.createGain();
-    master.gain.value = 0.9;
-    const analyser = ctx.createAnalyser();
-    analyser.fftSize = 256;
-    analyser.smoothingTimeConstant = 0.8;
-    master.connect(analyser);
-    analyser.connect(ctx.destination);
-    ctxRef.current = ctx;
-    masterRef.current = master;
-    analyserRef.current = analyser;
-    noiseRef.current = makeNoise(ctx);
-    impulseRef.current = makeImpulse(ctx);
+    if (audioInitRef.current) return audioInitRef.current;
 
-    const video = videoRef.current;
-    if (video) {
+    const initPromise = (async () => {
+      const Ctor: typeof AudioContext =
+        window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+      const ctx = new Ctor();
+      const master = ctx.createGain();
+      master.gain.value = 0.9;
+      const analyser = ctx.createAnalyser();
+      analyser.fftSize = 256;
+      analyser.smoothingTimeConstant = 0.8;
+      master.connect(analyser);
+      analyser.connect(ctx.destination);
+
+      // Ingresso comune per <video> e <audio>
+      const inputBus = ctx.createGain();
+      inputBus.gain.value = 1;
+
+      // --- Vocal Remover Pro: rete Mid/Side reale con ChannelSplitter ---
+      const modeOut = ctx.createGain();
+      modeOut.gain.value = 1;
+
+      // OFF: passa-stereo originale
+      const offGain = ctx.createGain();
+      inputBus.connect(offGain);
+      offGain.connect(modeOut);
+
+      const splitter = ctx.createChannelSplitter(2);
+      inputBus.connect(splitter);
+
+      // CENTER-CANCEL (sottrattivo): Side = (L - R) / 2 con fase destra invertita
+      const remL = ctx.createGain();
+      remL.gain.value = 0.5;
+      const remR = ctx.createGain();
+      remR.gain.value = -0.5;
+      splitter.connect(remL, 0);
+      splitter.connect(remR, 1);
+      const sideSum = ctx.createGain();
+      sideSum.channelCount = 1;
+      sideSum.channelCountMode = 'explicit';
+      sideSum.channelInterpretation = 'speakers';
+      remL.connect(sideSum);
+      remR.connect(sideSum);
+      const sideFilter = ctx.createBiquadFilter();
+      sideFilter.type = 'peaking';
+      sideFilter.frequency.value = 1800;
+      sideFilter.Q.value = 1.1;
+      sideFilter.gain.value = -4;
+      const removeGain = ctx.createGain();
+      removeGain.gain.value = 0;
+      sideSum.connect(sideFilter);
+      sideFilter.connect(removeGain);
+      removeGain.connect(modeOut);
+
+      // ISOLATION: Mid = (L + R) / 2 filtrato con EQ vocale dedicato
+      const midL = ctx.createGain();
+      midL.gain.value = 0.5;
+      const midR = ctx.createGain();
+      midR.gain.value = 0.5;
+      splitter.connect(midL, 0);
+      splitter.connect(midR, 1);
+      const midSum = ctx.createGain();
+      midSum.channelCount = 1;
+      midSum.channelCountMode = 'explicit';
+      midSum.channelInterpretation = 'speakers';
+      midL.connect(midSum);
+      midR.connect(midSum);
+      const vocalHighpass = ctx.createBiquadFilter();
+      vocalHighpass.type = 'highpass';
+      vocalHighpass.frequency.value = 150;
+      vocalHighpass.Q.value = 0.7;
+      const vocalPeak = ctx.createBiquadFilter();
+      vocalPeak.type = 'peaking';
+      vocalPeak.frequency.value = 2300;
+      vocalPeak.Q.value = 1.1;
+      vocalPeak.gain.value = 8;
+      const vocalLowpass = ctx.createBiquadFilter();
+      vocalLowpass.type = 'lowpass';
+      vocalLowpass.frequency.value = 5200;
+      vocalLowpass.Q.value = 0.7;
+      const isolateGain = ctx.createGain();
+      isolateGain.gain.value = 0;
+      midSum.connect(vocalHighpass);
+      vocalHighpass.connect(vocalPeak);
+      vocalPeak.connect(vocalLowpass);
+      vocalLowpass.connect(isolateGain);
+      isolateGain.connect(modeOut);
+
+      // --- Pitch shifter: bypass pulito a 0 semitoni, worklet a +/-6 ---
+      const directGain = ctx.createGain();
+      const wetGain = ctx.createGain();
+      modeOut.connect(directGain);
+      directGain.connect(master);
+      let pitchNode: AudioWorkletNode | null = null;
       try {
-        const source = ctx.createMediaElementSource(video);
-        mediaSourceRef.current = source;
-        let pitchNode: AudioWorkletNode | null = null;
+        let workletUrl: string | null = null;
         try {
-          const workletUrl = new URL('karaoke-pitch-worklet.js', window.location.href).toString();
+          const blob = new Blob([karaokePitchWorkletSource], { type: 'application/javascript' });
+          workletUrl = URL.createObjectURL(blob);
           await ctx.audioWorklet.addModule(workletUrl);
-          pitchNode = new AudioWorkletNode(ctx, 'karaoke-pitch', {
-            numberOfInputs: 1,
-            numberOfOutputs: 1,
-            outputChannelCount: [2],
-          });
-          pitchNode.port.postMessage({
-            semitones: keyRef.current,
-            mode: vocalMode === 'off' ? 'stereo' : vocalMode,
-          });
-          pitchNodeRef.current = pitchNode;
         } catch {
-          pitchNodeRef.current = null;
+          await ctx.audioWorklet.addModule(new URL('karaoke-pitch-worklet.js', window.location.href).toString());
+        } finally {
+          if (workletUrl) URL.revokeObjectURL(workletUrl);
         }
-        if (pitchNode) {
-          source.connect(pitchNode);
-          pitchNode.connect(master);
-        } else {
-          source.connect(master);
-        }
+        pitchNode = new AudioWorkletNode(ctx, 'karaoke-pitch', {
+          numberOfInputs: 1,
+          numberOfOutputs: 1,
+          outputChannelCount: [2],
+        });
+        pitchNode.port.postMessage({ semitones: keyRef.current, mode: 'stereo' });
+        modeOut.connect(pitchNode);
+        pitchNode.connect(wetGain);
+        wetGain.connect(master);
       } catch {
-        // sorgente già collegata o non disponibile
+        pitchNode = null;
       }
+
+      const initialMode = vocalModeRef.current;
+      const initialPitch = keyRef.current !== 0 && Boolean(pitchNode);
+      offGain.gain.value = initialMode === 'off' ? 1 : 0;
+      removeGain.gain.value = initialMode === 'remove' ? 0.95 : 0;
+      isolateGain.gain.value = initialMode === 'isolate' ? 1.15 : 0;
+      directGain.gain.value = initialPitch ? 0 : 1;
+      wetGain.gain.value = initialPitch ? 1 : 0;
+
+      // Sorgenti media: <video> e <audio> collegate una sola volta
+      const sources: MediaElementAudioSourceNode[] = [];
+      const attachMedia = (element: HTMLMediaElement | null) => {
+        if (!element) return;
+        try {
+          const source = ctx.createMediaElementSource(element);
+          source.connect(inputBus);
+          sources.push(source);
+        } catch {
+          // elemento gia' collegato o non disponibile
+        }
+      };
+      attachMedia(videoRef.current);
+      attachMedia(audioRef.current);
+
+      ctxRef.current = ctx;
+      masterRef.current = master;
+      analyserRef.current = analyser;
+      pitchNodeRef.current = pitchNode;
+      graphRef.current = {
+        inputBus,
+        offGain,
+        removeGain,
+        isolateGain,
+        directGain,
+        wetGain,
+        pitchNode,
+        sources,
+      };
+      noiseRef.current = makeNoise(ctx);
+      impulseRef.current = makeImpulse(ctx);
+      if (ctx.state === 'suspended') await ctx.resume().catch(() => undefined);
+      return ctx;
+    })();
+
+    audioInitRef.current = initPromise.catch((error) => {
+      audioInitRef.current = null;
+      throw error;
+    });
+    return audioInitRef.current;
+  }, []);
+
+  // Aggiorna il pitch shifter (audio/video live) e il bypass a 0 semitoni
+  useEffect(() => {
+    pitchNodeRef.current?.port.postMessage({ semitones: keyShift, mode: 'stereo' });
+    const graph = graphRef.current;
+    const ctx = ctxRef.current;
+    if (!graph || !ctx) return;
+    const now = ctx.currentTime;
+    const usePitch = keyShift !== 0 && Boolean(graph.pitchNode);
+    try {
+      graph.directGain.gain.cancelScheduledValues(now);
+      graph.directGain.gain.setTargetAtTime(usePitch ? 0 : 1, now, 0.015);
+      graph.wetGain.gain.cancelScheduledValues(now);
+      graph.wetGain.gain.setTargetAtTime(usePitch ? 1 : 0, now, 0.015);
+    } catch {
+      graph.directGain.gain.value = usePitch ? 0 : 1;
+      graph.wetGain.gain.value = usePitch ? 1 : 0;
     }
-    return ctx;
+  }, [keyShift]);
+
+  // Aggiorna Vocal Remover Pro in tempo reale (OFF / CENTER-CANCEL / ISOLATION)
+  useEffect(() => {
+    const graph = graphRef.current;
+    const ctx = ctxRef.current;
+    if (!graph || !ctx) return;
+    const now = ctx.currentTime;
+    const setGain = (param: AudioParam, value: number) => {
+      try {
+        param.cancelScheduledValues(now);
+        param.setTargetAtTime(value, now, 0.025);
+      } catch {
+        param.value = value;
+      }
+    };
+    setGain(graph.offGain.gain, vocalMode === 'off' ? 1 : 0);
+    setGain(graph.removeGain.gain, vocalMode === 'remove' ? 0.95 : 0);
+    setGain(graph.isolateGain.gain, vocalMode === 'isolate' ? 1.15 : 0);
   }, [vocalMode]);
 
-  // Aggiorna pitch / vocal remover sul worklet
+  // Velocita' di riproduzione reale (mantiene il pitch) su video e audio
   useEffect(() => {
-    pitchNodeRef.current?.port.postMessage({
-      semitones: keyShift,
-      mode: vocalMode === 'off' ? 'stereo' : vocalMode,
+    const rate = clamp(1 + speed / 100, 0.5, 1.5);
+    [videoRef.current, audioRef.current].forEach((media) => {
+      if (!media) return;
+      media.playbackRate = rate;
+      media.defaultPlaybackRate = rate;
+      const anyMedia = media as HTMLMediaElement & { preservesPitch?: boolean; webkitPreservesPitch?: boolean };
+      anyMedia.preservesPitch = true;
+      anyMedia.webkitPreservesPitch = true;
     });
-  }, [keyShift, vocalMode]);
-
-  // Velocità di riproduzione (mantiene il pitch)
-  useEffect(() => {
-    const video = videoRef.current;
-    if (!video) return;
-    video.playbackRate = 1 + speed / 100;
-    const anyVideo = video as HTMLVideoElement & { webkitPreservesPitch?: boolean };
-    anyVideo.preservesPitch = true;
-    anyVideo.webkitPreservesPitch = true;
-  }, [speed, mediaUrl]);
+  }, [speed, mediaUrl, mediaKind]);
 
   /* ---------------------------------------------------------------------- */
   /*                          Microfoni doppi + FX                          */
@@ -753,10 +967,7 @@ export default function KaraokeProView({ embedded = false, onBack }: KaraokeProV
         }
         video.currentTime = 0;
       }
-      if (mediaUrlRef.current) {
-        URL.revokeObjectURL(mediaUrlRef.current);
-        mediaUrlRef.current = null;
-      }
+      releaseCurrentMediaUrl();
       setMediaUrl(null);
       setHasCdg(false);
       cdgRendererRef.current = null;
@@ -786,11 +997,23 @@ export default function KaraokeProView({ embedded = false, onBack }: KaraokeProV
       }
 
       if (entry.mainFile) {
-        const url = URL.createObjectURL(entry.mainFile);
-        mediaUrlRef.current = url;
         const kind = entry.kind === 'video' ? 'video' : 'audio';
+        let resolved: { url: string; isObjectUrl: boolean };
+        try {
+          resolved = await resolveSongMediaUrl(entry);
+        } catch (error) {
+          if (token !== loadTokenRef.current) return;
+          setStatusMsg(error instanceof Error ? error.message : 'Impossibile caricare il file multimediale.');
+          return;
+        }
+        if (token !== loadTokenRef.current) {
+          if (resolved.isObjectUrl) URL.revokeObjectURL(resolved.url);
+          return;
+        }
+        mediaUrlRef.current = resolved.url;
+        mediaObjectUrlRef.current = resolved.isObjectUrl;
         setMediaKind(kind);
-        setMediaUrl(url);
+        setMediaUrl(resolved.url);
         autoPlayRef.current = autoPlay;
         // CDG
         if (entry.cdgFile) {
@@ -966,8 +1189,7 @@ export default function KaraokeProView({ embedded = false, onBack }: KaraokeProV
         activeIdRef.current = null;
         setActiveId(null);
         setMediaUrl(null);
-        if (mediaUrlRef.current) URL.revokeObjectURL(mediaUrlRef.current);
-        mediaUrlRef.current = null;
+        releaseCurrentMediaUrl();
         setActiveLyrics([]);
         activeMidiRef.current = null;
         setMidiSong(null);
@@ -1310,7 +1532,7 @@ export default function KaraokeProView({ embedded = false, onBack }: KaraokeProV
           micNodesRef.current[index] = null;
         }
       });
-      if (mediaUrlRef.current) URL.revokeObjectURL(mediaUrlRef.current);
+      releaseCurrentMediaUrl();
       if (ctxRef.current) void ctxRef.current.close().catch(() => undefined);
       ctxRef.current = null;
     },
@@ -1334,6 +1556,15 @@ export default function KaraokeProView({ embedded = false, onBack }: KaraokeProV
   const currentLine = activeIndex >= 0 ? activeLyrics[activeIndex] : null;
   const prevLine = activeIndex > 0 ? activeLyrics[activeIndex - 1] : null;
   const nextLine = activeLyrics[activeIndex + 1] ?? (activeIndex < 0 ? activeLyrics[0] : null);
+  // Avanzamento della riga corrente per l'evidenziazione sillaba/parola in tempo reale
+  const activeLineText = currentLine?.text ?? nextLine?.text ?? '♪';
+  const activeLineTokens = useMemo(() => activeLineText.split(/\s+/).filter(Boolean), [activeLineText]);
+  const activeLineProgress = useMemo(() => {
+    if (!currentLine) return 0;
+    const start = currentLine.time;
+    const end = nextLine && nextLine.time > start ? nextLine.time : start + 4;
+    return clamp((position - start) / Math.max(0.4, end - start), 0, 1);
+  }, [currentLine, nextLine, position]);
   const lyricOffset = activeEntry?.parsedLyrics?.offsetSec ?? 0;
   void lyricOffset;
   void narrow;
@@ -1391,7 +1622,9 @@ export default function KaraokeProView({ embedded = false, onBack }: KaraokeProV
               <canvas ref={bgCanvasRef} className="kpro-canvas-bg" aria-hidden />
               <video
                 ref={videoRef}
+                src={mediaUrl ?? undefined}
                 className={`kpro-media ${mediaKind === 'video' ? '' : 'is-hidden'}`}
+                crossOrigin="anonymous"
                 playsInline
                 preload="auto"
                 onLoadedMetadata={(event) => {
@@ -1462,7 +1695,21 @@ export default function KaraokeProView({ embedded = false, onBack }: KaraokeProV
               {(currentLine || nextLine || prevLine) && (
                 <div className="kpro-lyrics" aria-live="polite">
                   {prevLine && <div className="kpro-lyrics__prev">{prevLine.text}</div>}
-                  <div className="kpro-lyrics__now">{currentLine?.text ?? nextLine?.text ?? '♪'}</div>
+                  <div className="kpro-lyrics__now">
+                    {activeLineTokens.map((token, index) => {
+                      const threshold = (index + 0.5) / Math.max(1, activeLineTokens.length);
+                      const sung = Boolean(currentLine) && activeLineProgress >= threshold;
+                      return (
+                        <span
+                          key={`${index}-${token}`}
+                          className={`kpro-lyrics__word ${sung ? 'is-sung' : ''}`}
+                        >
+                          {token}
+                          {index < activeLineTokens.length - 1 ? ' ' : ''}
+                        </span>
+                      );
+                    })}
+                  </div>
                   {currentLine && nextLine && <div className="kpro-lyrics__next">{nextLine.text}</div>}
                 </div>
               )}
