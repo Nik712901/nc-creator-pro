@@ -107,6 +107,35 @@ export default function MixerTab({ studio }: { studio: boolean }) {
         </button>
       </div>
 
+      {/* Compact (mobile/tablet): manopole FILTER sopra i due fader */}
+      <div className="mixer-compact-filters">
+        <div className="mcf-item deck-a">
+          <Knob
+            label="FILTER"
+            value={decks.A.filter}
+            min={0}
+            max={100}
+            onChange={(value) => setFilter('A', value)}
+            color="var(--deck-a)"
+            size={30}
+            format={(value) => `${Math.round(value)}`}
+          />
+        </div>
+        <span className="mcf-sep" aria-hidden />
+        <div className="mcf-item deck-b">
+          <Knob
+            label="FILTER"
+            value={decks.B.filter}
+            min={0}
+            max={100}
+            onChange={(value) => setFilter('B', value)}
+            color="var(--deck-b)"
+            size={30}
+            format={(value) => `${Math.round(value)}`}
+          />
+        </div>
+      </div>
+
       <div className="mixer-channels">
         <ChannelStrip side="A" eqMode={mixerEqMode} />
         <div className="mix-vu-wrap">

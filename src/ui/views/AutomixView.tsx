@@ -1,4 +1,4 @@
-import { useRef } from 'react';
+import { useRef, useState } from 'react';
 import {
   ChevronDown,
   ChevronUp,
@@ -13,6 +13,9 @@ import {
 } from 'lucide-react';
 import Deck from '@/ui/components/Deck';
 import DeckTime from '@/ui/components/DeckTime';
+import CrossfaderDock from '@/ui/components/center/CrossfaderDock';
+import AutomixPopover from '@/ui/components/center/AutomixPopover';
+import useMediaQuery, { MOBILE_POPOVER_QUERY } from '@/ui/hooks/useMediaQuery';
 import { useConsole } from '@/ui/store/ConsoleContext';
 import {
   AUTOMIX_BEATS_OPTIONS,
@@ -46,6 +49,8 @@ export default function AutomixView() {
     togglePlay,
   } = useConsole();
   const inputRef = useRef<HTMLInputElement>(null);
+  const isMobile = useMediaQuery(MOBILE_POPOVER_QUERY);
+  const [popoverOpen, setPopoverOpen] = useState(false);
 
   const activeSide = automix.activeDeck;
   const activeDeck = decks[activeSide];
@@ -53,6 +58,35 @@ export default function AutomixView() {
   const activeTitle = activeDeck.track?.title ?? 'Nessun brano in onda';
   const otherSide: DeckSide = activeSide === 'A' ? 'B' : 'A';
   const nextQueued = automix.queue.find((item) => item.status === 'queued');
+
+  // Smartphone/tablet: 2 piatti sempre visibili ai lati + popover compatto al centro.
+  if (isMobile) {
+    return (
+      <div className="console-view automix-view automix-view--compact">
+        <div className="automix-compact-stage">
+          <Deck side="A" variant="automix" showPitch={false} large />
+          <div className="automix-compact-rail">
+            <button
+              type="button"
+              className={`automix-compact-btn ${automix.transitioning ? 'is-transitioning' : ''}`}
+              onClick={() => setPopoverOpen(true)}
+              title="Apri AutoMix: transizioni, coda brani e Mix adesso"
+              aria-label="Apri popover AutoMix"
+            >
+              <ListMusic size={16} />
+              <span>AutoMix</span>
+              <small>⌄</small>
+            </button>
+            <div className="automix-compact-xfade">
+              <CrossfaderDock compact arrows />
+            </div>
+          </div>
+          <Deck side="B" variant="automix" showPitch={false} large />
+        </div>
+        {popoverOpen && <AutomixPopover onClose={() => setPopoverOpen(false)} />}
+      </div>
+    );
+  }
 
   return (
     <div className="console-view automix-view">

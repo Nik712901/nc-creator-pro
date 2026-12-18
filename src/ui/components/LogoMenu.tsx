@@ -120,20 +120,20 @@ export default function LogoMenu() {
             <button
               type="button"
               className="quick-btn"
-              onClick={launchTastiera}
-              title="Studio Tastiera: workstation synth in finestra dedicata"
-            >
-              <Keyboard size={15} />
-              <span>Studio Tastiera</span>
-            </button>
-            <button
-              type="button"
-              className="quick-btn"
               onClick={launchKaraoke}
               title="Suite Karaoke Pro: player universale e regia cantanti"
             >
               <Mic size={15} />
               <span>Karaoke Pro</span>
+            </button>
+            <button
+              type="button"
+              className="quick-btn"
+              onClick={launchTastiera}
+              title="Studio Tastiera: workstation synth in finestra dedicata"
+            >
+              <Keyboard size={15} />
+              <span>Studio Tastiera</span>
             </button>
             <button
               type="button"

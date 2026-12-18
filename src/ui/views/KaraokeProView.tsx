@@ -1571,18 +1571,24 @@ export default function KaraokeProView({ embedded = false, onBack }: KaraokeProV
   const canUseDeck = Boolean(activeEntry);
   const isMidiActive = Boolean(midiSong);
   const goBack = () => {
+    try {
+      stopMidiNodes();
+    } catch { /* noop */ }
+    if (typeof window !== 'undefined') {
+      playingRef.current = false;
+      try {
+        videoRef.current?.pause();
+      } catch { /* noop */ }
+      releaseCurrentMediaUrl();
+      window.history.replaceState({}, '', window.location.pathname);
+      window.dispatchEvent(new Event('nc-history-change'));
+    }
     if (onBack) {
       onBack();
       return;
     }
     if (typeof window !== 'undefined' && isDetachedModuleWindow()) {
       closeDetachedModuleWindow();
-      return;
-    }
-    if (typeof window !== 'undefined') {
-      const url = new URL(window.location.href);
-      url.searchParams.delete('module');
-      window.location.href = url.toString();
     }
   };
   const closeModule = goBack;

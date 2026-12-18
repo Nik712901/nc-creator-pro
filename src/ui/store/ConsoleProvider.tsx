@@ -888,8 +888,9 @@ export function ConsoleProvider({ children }: { children: ReactNode }) {
       engine.setEQ(sourceSide, { ...sourceEq, low: sourceEq.low * 0.25 });
       engine.setEQ(targetSide, { ...targetEq, low: 0 });
     }
-    if (transition === 'neural') {
-      engine.setVocalIsolation(sourceSide, true);
+    const isNeural = transition === 'neural' || transition === 'neural-echo' || transition === 'neural-cut-vocal' || transition === 'neural-cut-drum';
+    if (isNeural) {
+      engine.setVocalIsolation(sourceSide, transition === 'neural' || transition === 'neural-echo');
       engine.setVocalIsolation(targetSide, false);
     }
 
@@ -955,10 +956,39 @@ export function ConsoleProvider({ children }: { children: ReactNode }) {
         engine.setEQ(sourceSide, { ...sourceEq, low: Math.max(0, sourceEq.low * (1 - eased)) });
         engine.setEQ(targetSide, { ...targetEq, low: targetEq.low * eased });
         engine.setFilter(sourceSide, Math.round(sourceDeckState.filter + eased * 18));
+      } else if (transition === 'tremolo') {
+        // Tremolo: pulsazione ritmica che alterna filtro ed eco sul deck sorgente.
+        const pulse = 0.5 + 0.5 * Math.sin(elapsed / 55);
+        engine.setFilter(sourceSide, Math.round(sourceDeckState.filter + pulse * 75 * eased));
+        engine.setEchoStrength(sourceSide, Math.round(eased * 55));
+        engine.setFilter(targetSide, Math.round(decksRef.current[targetSide].filter + (1 - pulse) * 35 * (1 - eased)));
       } else if (transition === 'neural') {
-        // Neural Mix: la voce del deck sorgente si dissolve mentre entra il target.
+        // Neural Mix Fade: la voce del deck sorgente si dissolve mentre entra il target.
         engine.setVocalIsolation(targetSide, eased > 0.5);
         engine.setFilter(sourceSide, Math.round(sourceDeckState.filter + eased * 22));
+      } else if (transition === 'neural-echo') {
+        // Neural Mix Echo Out: eco prolungato con isolamento voce sul sorgente.
+        engine.setVocalIsolation(sourceSide, true);
+        engine.setEchoStrength(sourceSide, Math.round(eased * 90));
+        engine.setFilter(targetSide, Math.round((1 - eased) * 25));
+      } else if (transition === 'neural-cut-vocal') {
+        // Neural Mix Cut Vocal: taglia progressivamente le bande medio/alte (voce) del sorgente.
+        engine.setVocalIsolation(sourceSide, true);
+        engine.setEQ(sourceSide, {
+          low: sourceEq.low,
+          mid: Math.max(0, sourceEq.mid * (1 - eased)),
+          high: Math.max(0, sourceEq.high * (1 - eased)),
+        });
+        engine.setFilter(sourceSide, Math.round(sourceDeckState.filter + eased * 15));
+      } else if (transition === 'neural-cut-drum') {
+        // Neural Mix Cut Drum: taglia progressivamente la banda bassa (batteria) del sorgente.
+        engine.setEQ(sourceSide, {
+          low: Math.max(0, sourceEq.low * (1 - eased)),
+          mid: sourceEq.mid,
+          high: sourceEq.high,
+        });
+        engine.setFilter(sourceSide, Math.round(sourceDeckState.filter + eased * 20));
+        engine.setVocalIsolation(targetSide, eased > 0.65);
       }
 
       if (elapsed - lastProgressAt >= 90 || t >= 1) {

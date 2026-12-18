@@ -1,4 +1,5 @@
 import { useConsole } from '@/ui/store/ConsoleContext';
+import useMediaQuery, { PORTRAIT_PHONE_QUERY } from '@/ui/hooks/useMediaQuery';
 import TopBar from './TopBar';
 import LogoMenu from './LogoMenu';
 import ClassicStudioView from '@/ui/views/ClassicStudioView';
@@ -27,17 +28,24 @@ function ToastRow({ toast }: { toast: ToastMessage }) {
 
 export default function NcStudio() {
   const { mode, modal, closeModal, toasts } = useConsole();
+  const isPortraitPhone = useMediaQuery(PORTRAIT_PHONE_QUERY);
+
+  // Su smartphone in verticale i Deck Starter sono sempre la schermata di base
+  // (Classic/Studio restano selezionabili e riprendono ruotando il dispositivo).
+  const showStarter = mode === 'starter' || (isPortraitPhone && mode !== 'automix');
 
   const moduleOpen = modal === 'karaoke' || modal === 'tastiera';
 
   return (
-    <div className={`nc-app nc-mode-${mode} ${moduleOpen ? 'nc-app--module-open' : ''}`}>
+    <div className={`nc-app nc-mode-${mode} ${isPortraitPhone ? 'nc-app--portrait-phone' : ''} ${moduleOpen ? 'nc-app--module-open' : ''}`}>
       <TopBar />
 
       <main className="nc-main">
-        {mode === 'starter' && <StarterView />}
-        {mode === 'automix' && <AutomixView />}
-        {(mode === 'classic' || mode === 'studio') && <ClassicStudioView studio={mode === 'studio'} />}
+        {showStarter && <StarterView />}
+        {!showStarter && mode === 'automix' && <AutomixView />}
+        {!showStarter && (mode === 'classic' || mode === 'studio') && (
+          <ClassicStudioView studio={mode === 'studio'} />
+        )}
       </main>
 
       <LogoMenu />

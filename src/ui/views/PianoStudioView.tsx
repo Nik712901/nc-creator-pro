@@ -1,6 +1,8 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
-import { ArrowLeft, Maximize, Mic, MicOff, Minimize, Play, Square, X, Zap, Radio, Circle, GitBranch, ChevronLeft, ChevronRight } from 'lucide-react';
+import { useCallback, useContext, useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
+import { ArrowLeft, Disc3, Layers, Maximize, Mic, MicOff, Minimize, Play, Repeat, Square, X, Zap, Radio, Circle, GitBranch, ChevronLeft, ChevronRight } from 'lucide-react';
 import { SYNTH_PRESETS, PianoEngine, type PianoFxName } from '@/ui/audio/pianoEngine';
+import { renderLoopToWavFile, type LoopNoteEvent } from '@/ui/audio/loopExport';
+import { ConsoleContext } from '@/ui/store/ConsoleContext';
 import { closeDetachedModuleWindow, isDetachedModuleWindow } from '@/utils/detachedWindows';
 import { toggleAppFullscreen } from '@/utils/fullscreen';
 
@@ -58,6 +60,159 @@ const VOCAL_BANKS_PAGE_2: Array<{ id: string; label: string; group: string }> = 
   { id: 'trance-diva-vocal', label: 'Trance Diva Vocal', group: 'Vocals' },
   { id: 'house-organ', label: 'House Organ', group: 'Keys' },
   { id: 'tech-sub', label: 'Tech Sub', group: 'Bass' },
+];
+
+const ORCHESTRA_BASS_PAGE_3: Array<{ id: string; label: string; group: string }> = [
+  { id: 'orch-strings-ensemble', label: 'Strings Ensemble', group: 'Orchestral' },
+  { id: 'orch-brass-hit', label: 'Brass Hit', group: 'Orchestral' },
+  { id: 'orch-sub-808', label: 'Sub 808', group: 'Bass' },
+  { id: 'fm-electric-bass', label: 'FM Electric Bass', group: 'Bass' },
+  { id: 'slap-bass', label: 'Slap Bass', group: 'Bass' },
+  { id: 'acoustic-guitar', label: 'Acoustic Guitar', group: 'Guitar' },
+  { id: 'crystal-bell', label: 'Crystal Bell', group: 'Keys' },
+  { id: 'trance-gate-pad', label: 'Trance Gate Pad', group: 'Pad' },
+  { id: 'analog-brass', label: 'Analog Brass', group: 'Orchestral' },
+  { id: 'marimba', label: 'Marimba', group: 'Keys' },
+  { id: 'sax-lead', label: 'Sax Lead', group: 'Lead' },
+  { id: 'choir-pad', label: 'Choir Pad', group: 'Pad' },
+];
+
+const BANK_PAGE_TITLES: Record<number, string> = {
+  1: 'SINTETIZZATORI & STRUMENTI',
+  2: 'VOCALIST DONNE REALI',
+  3: 'ORCHESTRA & BASS',
+};
+
+const BANK_PAGE_LABELS: Record<number, string> = {
+  1: '1 · SYNTH',
+  2: '2 · VOCAL',
+  3: '3 · ORCH & BASS',
+};
+
+/** CHORD MODE 1-touch: accordi completi con un solo tasto. */
+const CHORD_MODES: Array<{ id: 'off' | 'minor' | 'major' | '7th' | 'anthem'; label: string; offsets: number[] }> = [
+  { id: 'off', label: 'OFF', offsets: [0] },
+  { id: 'minor', label: 'Minore', offsets: [0, 3, 7, 12] },
+  { id: 'major', label: 'Maggiore', offsets: [0, 4, 7, 12] },
+  { id: '7th', label: '7th', offsets: [0, 4, 7, 10] },
+  { id: 'anthem', label: 'Trance Anthem', offsets: [0, 7, 12, 16, 19, 24] },
+];
+
+/** Stili STYLE ARRANGER sincronizzati ai BPM. */
+type ArrangerSectionId = 'intro' | 'mainA' | 'mainB' | 'fill' | 'ending';
+
+interface ArrangerStyle {
+  id: string;
+  label: string;
+  bpm: number;
+  bassPreset: string;
+  chordPreset: string;
+  /** Progressione: root MIDI degli accordi, una per battuta (4 battute). */
+  chords: number[];
+  chordType: 'minor' | 'major' | '7th';
+  /** Pattern kick/snare/hat su 16 step (1 battuta). */
+  kick: number[];
+  snare: number[];
+  hat: number[];
+  bassPattern: Array<number | null>;
+  chordSteps: number[];
+}
+
+const A = 45; // A2
+
+const ARRANGER_STYLES: ArrangerStyle[] = [
+  {
+    id: 'trance',
+    label: 'Trance',
+    bpm: 138,
+    bassPreset: 'tech-house-bass',
+    chordPreset: 'trance-gate-pad',
+    chords: [A, A + 8, A + 3, A + 10],
+    chordType: 'minor',
+    kick: [1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0],
+    snare: [0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0],
+    hat: [0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1, 1],
+    bassPattern: [0, null, 0, null, 0, null, 0, null, 0, null, 0, null, 0, null, 0, null],
+    chordSteps: [2, 6, 10, 14],
+  },
+  {
+    id: 'eurodance',
+    label: 'Eurodance',
+    bpm: 132,
+    bassPreset: 'fm-electric-bass',
+    chordPreset: 'eurodance-lead',
+    chords: [A, A + 5, A + 3, A + 10],
+    chordType: 'major',
+    kick: [1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 1],
+    snare: [0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 1, 0, 1, 0],
+    hat: [1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0],
+    bassPattern: [0, 0, null, 0, 0, null, 0, 0, null, 0, 0, null, 0, 0, null, 0],
+    chordSteps: [0, 4, 8, 12],
+  },
+  {
+    id: 'deep',
+    label: 'Deep House',
+    bpm: 124,
+    bassPreset: 'deep-house-chord',
+    chordPreset: 'deep-house-chord',
+    chords: [A, A + 3, A + 8, A + 5],
+    chordType: 'minor',
+    kick: [1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0],
+    snare: [0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0],
+    hat: [0, 0, 1, 0, 0, 1, 1, 0, 0, 0, 1, 0, 0, 1, 1, 0],
+    bassPattern: [0, null, null, 0, null, 0, null, null, 0, null, null, 0, null, 0, null, null],
+    chordSteps: [3, 7, 11, 15],
+  },
+  {
+    id: 'tech',
+    label: 'Tech House',
+    bpm: 128,
+    bassPreset: 'tech-house-bass',
+    chordPreset: 'analog-brass',
+    chords: [A, A, A + 5, A + 3],
+    chordType: 'minor',
+    kick: [1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0],
+    snare: [0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0],
+    hat: [0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1],
+    bassPattern: [0, null, 0, 0, null, 0, null, 0, 0, null, 0, null, 0, 0, null, 0],
+    chordSteps: [2, 10],
+  },
+  {
+    id: 'rock',
+    label: 'Rock Beat',
+    bpm: 118,
+    bassPreset: 'rock-overdrive-guitar',
+    chordPreset: 'rock-overdrive-guitar',
+    chords: [A, A + 10, A + 5, A + 7],
+    chordType: 'major',
+    kick: [1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 0, 0],
+    snare: [0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 1],
+    hat: [1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0],
+    bassPattern: [0, null, null, 0, null, null, 0, null, 0, null, null, 0, null, null, 0, null],
+    chordSteps: [0, 6, 8, 14],
+  },
+  {
+    id: 'ambient',
+    label: 'Ambient',
+    bpm: 84,
+    bassPreset: 'orch-strings-ensemble',
+    chordPreset: 'choir-pad',
+    chords: [A, A + 3, A + 10, A + 8],
+    chordType: 'minor',
+    kick: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+    snare: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+    hat: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+    bassPattern: [0, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null],
+    chordSteps: [0, 8],
+  },
+];
+
+const ARRANGER_SECTIONS: Array<{ id: ArrangerSectionId; label: string }> = [
+  { id: 'intro', label: 'INTRO' },
+  { id: 'mainA', label: 'MAIN A' },
+  { id: 'mainB', label: 'MAIN B' },
+  { id: 'fill', label: 'FILL' },
+  { id: 'ending', label: 'ENDING' },
 ];
 
 const HARDWARE_PADS = [
@@ -204,6 +359,8 @@ interface PianoStudioViewProps {
 
 export default function PianoStudioView({ embedded = false, onBack }: PianoStudioViewProps) {
   const engine = useMemo(() => new PianoEngine(), []);
+  // Presente solo nella finestra integrata: nelle finestre detached è null.
+  const consoleApi = useContext(ConsoleContext);
   const [presetId, setPresetId] = useState(SYNTH_BANKS_PAGE_1[0].id);
   const [octave, setOctave] = useState(3);
   const [cutoff, setCutoff] = useState(55);
@@ -251,6 +408,17 @@ export default function PianoStudioView({ embedded = false, onBack }: PianoStudi
   const [stereoDelay, setStereoDelay] = useState(0.2);
   const [chorusAmount, setChorusAmount] = useState(0);
   const [phaserAmount, setPhaserAmount] = useState(0);
+  const [chordMode, setChordMode] = useState<(typeof CHORD_MODES)[number]['id']>('off');
+  const [arrangerStyleId, setArrangerStyleId] = useState(ARRANGER_STYLES[0].id);
+  const [arrangerSection, setArrangerSection] = useState<ArrangerSectionId>('mainA');
+  const [arrangerAutoBassChords, setArrangerAutoBassChords] = useState(true);
+  const [arrangerPlaying, setArrangerPlaying] = useState(false);
+  const [arrangerStep, setArrangerStep] = useState(-1);
+  const [loopRecording, setLoopRecording] = useState(false);
+  const [overdub, setOverdub] = useState(false);
+  const [loopPlaying, setLoopPlaying] = useState(false);
+  const [loopStats, setLoopStats] = useState({ notes: 0, ms: 0, bars: 0 });
+  const [loopSending, setLoopSending] = useState<'A' | 'B' | null>(null);
 
   const heldRef = useRef<Set<number>>(new Set());
   const arpIndexRef = useRef(0);
@@ -263,12 +431,31 @@ export default function PianoStudioView({ embedded = false, onBack }: PianoStudi
   const isPointerDownRef = useRef(false);
   const lastHoveredKeyRef = useRef<number | null>(null);
   const samplerVoicesRef = useRef<Map<number, { osc: OscillatorNode; gain: GainNode }>>(new Map());
+  const presetIdRef = useRef(presetId);
+  const chordOffsetsRef = useRef<Map<number, number[]>>(new Map());
+  const arrangerStepRef = useRef(0);
+  const loopEventsRef = useRef<LoopNoteEvent[]>([]);
+  const loopOpenNotesRef = useRef<Map<number, LoopNoteEvent>>(new Map());
+  const loopLenRef = useRef(0);
+  const loopTimeoutsRef = useRef<number[]>([]);
+  const loopStartRef = useRef(0);
+  const loopBpmRef = useRef(120);
 
-  const currentBanks = bankPage === 1 ? SYNTH_BANKS_PAGE_1 : VOCAL_BANKS_PAGE_2;
+  const currentBanks =
+    bankPage === 1 ? SYNTH_BANKS_PAGE_1 : bankPage === 2 ? VOCAL_BANKS_PAGE_2 : ORCHESTRA_BASS_PAGE_3;
   const preset = SYNTH_PRESETS.find((p) => p.id === presetId) ?? SYNTH_PRESETS[0];
   const baseMidi = (octave + 1) * 12;
   const rangeEnd = baseMidi + 24;
   const octaveDisplay = `OCT: ${octave >= 0 ? '+' : ''}${octave}`;
+  const arrangerStyle = ARRANGER_STYLES.find((style) => style.id === arrangerStyleId) ?? ARRANGER_STYLES[0];
+
+  useEffect(() => {
+    presetIdRef.current = presetId;
+  }, [presetId]);
+
+  useEffect(() => {
+    loopBpmRef.current = arrangerStyle.bpm;
+  }, [arrangerStyle.bpm]);
 
   useEffect(() => () => engine.dispose(), [engine]);
 
@@ -295,16 +482,61 @@ export default function PianoStudioView({ embedded = false, onBack }: PianoStudi
     engine.setEq('high', eq.high);
   }, [engine, eq]);
 
+  /** Cambia preset per un colpo solo (basso/accordi/drum dell'arranger) e ripristina. */
+  const withPreset = useCallback(
+    (id: string, fn: () => void) => {
+      const prev = presetIdRef.current;
+      if (id !== prev) engine.setPreset(id);
+      fn();
+      if (id !== prev) engine.setPreset(prev);
+    },
+    [engine],
+  );
+
   const pressNote = useCallback((midi: number, vel = 0.85) => {
-    heldRef.current.add(midi);
+    const mode = CHORD_MODES.find((item) => item.id === chordMode) ?? CHORD_MODES[0];
+    const offsets = chordMode === 'off' ? [0] : mode.offsets;
+    const notes = offsets.map((offset) => midi + offset);
+    notes.forEach((note) => {
+      heldRef.current.add(note);
+      engine.noteOn(note, vel);
+    });
+    chordOffsetsRef.current.set(midi, notes);
     lastNoteRef.current = midi;
-    engine.noteOn(midi, vel);
+
+    // Registrazione nel LIVE LOOP RECORDER
+    if (loopRecording) {
+      const now = performance.now();
+      let start = now - loopStartRef.current;
+      if (overdub && loopLenRef.current > 0) start = start % loopLenRef.current;
+      const event: LoopNoteEvent = { midi, velocity: vel, start, duration: 240 };
+      loopEventsRef.current.push(event);
+      loopOpenNotesRef.current.set(midi, event);
+      setLoopStats((prev) => ({ ...prev, notes: loopEventsRef.current.length }));
+    }
+
     setDownKeys(new Set(heldRef.current));
-  }, [engine]);
+  }, [engine, chordMode, loopRecording, overdub]);
 
   const releaseNote = useCallback((midi: number) => {
-    heldRef.current.delete(midi);
-    engine.noteOff(midi);
+    const chord = chordOffsetsRef.current.get(midi);
+    if (chord) {
+      chord.forEach((note) => {
+        heldRef.current.delete(note);
+        engine.noteOff(note);
+      });
+      chordOffsetsRef.current.delete(midi);
+    } else {
+      heldRef.current.delete(midi);
+      engine.noteOff(midi);
+    }
+    const open = loopOpenNotesRef.current.get(midi);
+    if (open) {
+      const elapsed = performance.now() - loopStartRef.current - open.start;
+      open.duration = Math.max(60, Math.min(6000, elapsed));
+      if (loopLenRef.current > 0) open.duration = Math.min(open.duration, loopLenRef.current);
+      loopOpenNotesRef.current.delete(midi);
+    }
     setDownKeys(new Set(heldRef.current));
   }, [engine]);
 
@@ -653,6 +885,196 @@ export default function PianoStudioView({ embedded = false, onBack }: PianoStudi
     if (!seqOn) { setCurrentStep(-1); seqIndexRef.current = 0; }
   }, [seqOn]);
 
+  /* ---------- STYLE ARRANGER: basso + accordi + batteria sincronizzati ---------- */
+  useEffect(() => {
+    if (!arrangerPlaying) {
+      setArrangerStep(-1);
+      arrangerStepRef.current = 0;
+      return;
+    }
+    const stepMs = 60000 / arrangerStyle.bpm / 4;
+    const stepChordOffsets = arrangerStyle.chordType === 'minor' ? [0, 3, 7, 12] : arrangerStyle.chordType === '7th' ? [0, 4, 7, 10] : [0, 4, 7, 12];
+    const timer = window.setInterval(() => {
+      const step = arrangerStepRef.current;
+      const inBar = step % 16;
+      const bar = Math.floor(step / 16) % arrangerStyle.chords.length;
+      const section: ArrangerSectionId = arrangerSection;
+      arrangerStepRef.current = step + 1;
+      setArrangerStep(inBar);
+
+      const playDrum = (midi: number, vel: number) =>
+        withPreset('drum-kit', () => engine.noteOn(midi, vel));
+
+      if (section === 'intro') {
+        // Solo hat + accordo lungo
+        if (arrangerStyle.hat[inBar]) playDrum(42, 0.5);
+        if (inBar === 0 && arrangerAutoBassChords) {
+          const root = arrangerStyle.chords[bar];
+          withPreset(arrangerStyle.chordPreset, () => {
+            stepChordOffsets.forEach((offset) => engine.noteOn(root + offset, 0.4));
+            stepChordOffsets.forEach((offset) => window.setTimeout(() => engine.noteOff(root + offset), stepMs * 14));
+          });
+        }
+      } else if (section === 'fill') {
+        // Rullante di rullante + tom nella seconda metà della battuta
+        if (inBar >= 8) playDrum(38, 0.55 + (inBar - 8) * 0.05);
+        else if (arrangerStyle.kick[inBar]) playDrum(36, 0.8);
+        if (arrangerStyle.hat[inBar]) playDrum(42, 0.5);
+      } else if (section === 'ending') {
+        if (inBar === 0) {
+          const root = arrangerStyle.chords[bar];
+          withPreset(arrangerStyle.chordPreset, () => {
+            stepChordOffsets.forEach((offset) => engine.noteOn(root + offset, 0.6));
+            stepChordOffsets.forEach((offset) => window.setTimeout(() => engine.noteOff(root + offset), 1800));
+          });
+          playDrum(49, 0.9);
+        }
+        if (inBar === 12) {
+          window.setTimeout(() => setArrangerPlaying(false), 400);
+        }
+      } else {
+        // MAIN A / MAIN B
+        if (arrangerStyle.kick[inBar]) playDrum(36, 0.9);
+        if (arrangerStyle.snare[inBar]) playDrum(38, 0.72);
+        if (arrangerStyle.hat[inBar]) playDrum(42, 0.5);
+
+        if (arrangerAutoBassChords) {
+          const bassOffset = arrangerStyle.bassPattern[inBar];
+          if (bassOffset !== null && bassOffset !== undefined) {
+            const root = arrangerStyle.chords[bar];
+            withPreset(arrangerStyle.bassPreset, () => {
+              engine.noteOn(root - 12 + bassOffset + (section === 'mainB' ? 12 : 0), 0.85);
+              window.setTimeout(() => engine.noteOff(root - 12 + bassOffset + (section === 'mainB' ? 12 : 0)), stepMs * 1.6);
+            });
+          }
+          if (arrangerStyle.chordSteps.includes(inBar)) {
+            const root = arrangerStyle.chords[bar];
+            withPreset(arrangerStyle.chordPreset, () => {
+              stepChordOffsets.forEach((offset) => engine.noteOn(root + 12 + offset, 0.42));
+              stepChordOffsets.forEach((offset) => window.setTimeout(() => engine.noteOff(root + 12 + offset), stepMs * 2));
+            });
+          }
+        }
+      }
+
+      // Il fill dura una battuta, poi si torna al main precedente
+      if (section === 'fill' && inBar === 15) setArrangerSection('mainA');
+    }, stepMs);
+    return () => window.clearInterval(timer);
+  }, [arrangerPlaying, arrangerStyle, arrangerSection, arrangerAutoBassChords, engine, withPreset]);
+
+  useEffect(() => () => {
+    loopTimeoutsRef.current.forEach((id) => window.clearTimeout(id));
+    loopTimeoutsRef.current = [];
+  }, []);
+
+  /* ---------- LIVE LOOP RECORDER ---------- */
+  const stopLoopPlayback = useCallback(() => {
+    loopTimeoutsRef.current.forEach((id) => window.clearTimeout(id));
+    loopTimeoutsRef.current = [];
+  }, []);
+
+  const scheduleLoopCycle = useCallback(() => {
+    const events = loopEventsRef.current;
+    const loopLen = Math.max(400, loopLenRef.current || 4000);
+    loopLenRef.current = loopLen;
+    loopStartRef.current = performance.now();
+    events.forEach((event) => {
+      const fire = () => {
+        engine.noteOn(event.midi, event.velocity);
+        const id = window.setTimeout(() => engine.noteOff(event.midi), Math.max(60, event.duration));
+        loopTimeoutsRef.current.push(id);
+      };
+      const id = window.setTimeout(fire, event.start);
+      loopTimeoutsRef.current.push(id);
+    });
+    const cycleId = window.setTimeout(() => {
+      if (loopPlaying || loopRecording) scheduleLoopCycle();
+    }, loopLen);
+    loopTimeoutsRef.current.push(cycleId);
+  }, [engine, loopPlaying, loopRecording]);
+
+  const toggleLoopPlay = useCallback(() => {
+    if (loopPlaying) {
+      stopLoopPlayback();
+      setLoopPlaying(false);
+      return;
+    }
+    if (loopEventsRef.current.length === 0) return;
+    setLoopPlaying(true);
+    stopLoopPlayback();
+    scheduleLoopCycle();
+  }, [loopPlaying, scheduleLoopCycle, stopLoopPlayback]);
+
+  const toggleLoopRecording = useCallback(() => {
+    if (loopRecording) {
+      // Chiude la registrazione: la lunghezza del loop è il tempo trascorso
+      const elapsed = performance.now() - loopStartRef.current;
+      if (elapsed > 400) loopLenRef.current = elapsed;
+      setLoopRecording(false);
+      setOverdub(false);
+      const bars = Math.max(1, Math.round((elapsed / 1000) * (loopBpmRef.current / 60) / 4));
+      setLoopStats((prev) => ({ ...prev, ms: Math.round(elapsed), bars }));
+      if (!loopPlaying && loopEventsRef.current.length > 0) {
+        setLoopPlaying(true);
+        stopLoopPlayback();
+        scheduleLoopCycle();
+      }
+      return;
+    }
+    stopLoopPlayback();
+    loopStartRef.current = performance.now();
+    loopLenRef.current = 0;
+    setLoopRecording(true);
+    setLoopStats((prev) => ({ ...prev, notes: loopEventsRef.current.length }));
+  }, [loopRecording, loopPlaying, scheduleLoopCycle, stopLoopPlayback]);
+
+  const clearLoop = useCallback(() => {
+    stopLoopPlayback();
+    loopEventsRef.current = [];
+    loopOpenNotesRef.current.clear();
+    loopLenRef.current = 0;
+    setLoopPlaying(false);
+    setLoopRecording(false);
+    setOverdub(false);
+    setLoopStats({ notes: 0, ms: 0, bars: 0 });
+  }, [stopLoopPlayback]);
+
+  const toggleOverdub = useCallback(() => {
+    const next = !overdub;
+    setOverdub(next);
+    if (next && !loopPlaying && loopEventsRef.current.length > 0) {
+      setLoopPlaying(true);
+      stopLoopPlayback();
+      scheduleLoopCycle();
+    }
+  }, [overdub, loopPlaying, scheduleLoopCycle, stopLoopPlayback]);
+
+  const sendLoopToDeck = useCallback(
+    async (side: 'A' | 'B') => {
+      const events = loopEventsRef.current;
+      if (events.length === 0) return;
+      setLoopSending(side);
+      try {
+        const loopLen = loopLenRef.current || loopStats.ms || 4000;
+        const file = await renderLoopToWavFile(
+          events,
+          loopLen,
+          `NC-Studio-Loop-${side}-${new Date().toISOString().slice(11, 19).replace(/:/g, '')}.wav`,
+        );
+        if (consoleApi) {
+          await consoleApi.loadTrack(side, file);
+          consoleApi.pushToast(`Loop Studio inviato al Deck ${side}`, 'success');
+        }
+      } catch {
+        if (consoleApi) consoleApi.pushToast('Invio loop non riuscito in questa finestra', 'warn');
+      } finally {
+        setLoopSending(null);
+      }
+    },
+    [consoleApi, loopStats.ms],
+  );
+
   /* ---------- Loop mini-jog ---------- */
   useEffect(() => {
     if (!jogLoop) return;
@@ -706,14 +1128,16 @@ export default function PianoStudioView({ embedded = false, onBack }: PianoStudi
   }, []);
 
   const goBack = useCallback(() => {
-    if (onBack) { onBack(); return; }
-    if (typeof window !== 'undefined' && isDetachedModuleWindow()) { closeDetachedModuleWindow(); return; }
+    heldRef.current.forEach((midi) => engine.noteOff(midi));
+    heldRef.current.clear();
+    setDownKeys(new Set());
     if (typeof window !== 'undefined') {
-      const url = new URL(window.location.href);
-      url.searchParams.delete('module');
-      window.location.href = url.toString();
+      window.history.replaceState({}, '', window.location.pathname);
+      window.dispatchEvent(new Event('nc-history-change'));
     }
-  }, [onBack]);
+    if (onBack) { onBack(); return; }
+    if (typeof window !== 'undefined' && isDetachedModuleWindow()) { closeDetachedModuleWindow(); }
+  }, [engine, onBack]);
 
   const handlePadPress = (padNote: number, padIndex: number) => {
     setActivePad(padIndex);
@@ -901,9 +1325,7 @@ export default function PianoStudioView({ embedded = false, onBack }: PianoStudi
             {/* Synth & Vocal Banks - 2 Pages */}
             <div className="pws-banks-section">
               <div className="pws-banks-header">
-                <h3 className="pws-section-title">
-                  {bankPage === 1 ? 'SINTETIZZATORI & STRUMENTI' : 'VOCALIST DONNE REALI'}
-                </h3>
+                <h3 className="pws-section-title">{BANK_PAGE_TITLES[bankPage]}</h3>
                 <div className="pws-page-nav">
                   <button
                     type="button"
@@ -925,9 +1347,23 @@ export default function PianoStudioView({ embedded = false, onBack }: PianoStudi
                     <span className="pws-page-num">2</span>
                     <span className="pws-page-label">VOCAL</span>
                   </button>
+                  <button
+                    type="button"
+                    className={`pws-page-btn ${bankPage === 3 ? 'is-active' : ''}`}
+                    onClick={() => setBankPage(3)}
+                    aria-label="Pagina 3: Orchestra e Bass"
+                    title="Orchestra & Bass"
+                  >
+                    <span className="pws-page-num">3</span>
+                    <span className="pws-page-label">ORCH & BASS</span>
+                  </button>
                 </div>
               </div>
-              <div className="pws-banks-grid" role="group" aria-label={bankPage === 1 ? 'Synthesizer Banks' : 'Vocal Banks'}>
+              <div
+                className="pws-banks-grid"
+                role="group"
+                aria-label={bankPage === 1 ? 'Synthesizer Banks' : bankPage === 2 ? 'Vocal Banks' : 'Orchestra & Bass Banks'}
+              >
                 {currentBanks.map((bank, index) => (
                   <button
                     key={bank.id}
@@ -1036,16 +1472,23 @@ export default function PianoStudioView({ embedded = false, onBack }: PianoStudi
                   ))
                 )}
               </div>
-              <button
-                type="button"
-                className={`pws-seq-run ${seqOn ? 'is-on' : ''}`}
-                onClick={() => setSeqOn((v) => !v)}
-                title={seqOn ? 'Ferma sequencer' : 'Avvia sequencer'}
-                aria-label={seqOn ? 'Ferma sequencer' : 'Avvia sequencer'}
-              >
-                {seqOn ? <Square size={10} /> : <Play size={10} />}
-                <span>16 STEP SEQUENCER</span>
-              </button>
+              <div className="pws-chord-bar" role="group" aria-label="CHORD MODE 1-touch">
+                <span className="pws-chord-bar__label">CHORD 1-TOUCH</span>
+                <div className="pws-chord-bar__modes">
+                  {CHORD_MODES.map((mode) => (
+                    <button
+                      key={mode.id}
+                      type="button"
+                      className={`pws-chord-btn ${chordMode === mode.id ? 'is-active' : ''}`}
+                      onClick={() => setChordMode(mode.id)}
+                      aria-pressed={chordMode === mode.id}
+                      title={mode.id === 'off' ? 'Disattiva accordi' : `Ogni tasto suona l'accordo ${mode.label}`}
+                    >
+                      {mode.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
             </div>
           </div>
 
@@ -1355,12 +1798,128 @@ export default function PianoStudioView({ embedded = false, onBack }: PianoStudi
                 </div>
                 <div className="pws-info-row">
                   <span>BANCA</span>
-                  <strong>{bankPage === 1 ? '1 · SYNTH' : '2 · VOCAL'}</strong>
+                  <strong>{BANK_PAGE_LABELS[bankPage]}</strong>
                 </div>
                 <div className="pws-info-row">
                   <span>OTTAVA</span>
                   <strong>{octaveDisplay}</strong>
                 </div>
+              </div>
+            </div>
+
+            {/* STYLE ARRANGER: accompagnamento ritmico sincronizzato ai BPM */}
+            <div className="pws-arranger">
+              <h3 className="pws-section-title">
+                <Repeat size={11} /> STYLE ARRANGER
+              </h3>
+              <div className="pws-arranger__styles">
+                {ARRANGER_STYLES.map((style) => (
+                  <button
+                    key={style.id}
+                    type="button"
+                    className={`pws-arranger__style ${arrangerStyleId === style.id ? 'is-active' : ''}`}
+                    onClick={() => setArrangerStyleId(style.id)}
+                    title={`Stile ${style.label} a ${style.bpm} BPM`}
+                  >
+                    <span>{style.label}</span>
+                    <small>{style.bpm} BPM</small>
+                  </button>
+                ))}
+              </div>
+              <div className="pws-arranger__sections" role="group" aria-label="Sezioni arranger">
+                {ARRANGER_SECTIONS.map((section) => (
+                  <button
+                    key={section.id}
+                    type="button"
+                    className={`pws-arranger__section ${arrangerSection === section.id ? 'is-active' : ''}`}
+                    onClick={() => setArrangerSection(section.id)}
+                  >
+                    {section.label}
+                  </button>
+                ))}
+              </div>
+              <div className="pws-arranger__foot">
+                <button
+                  type="button"
+                  className={`pws-mini-btn ${arrangerAutoBassChords ? 'is-active' : ''}`}
+                  onClick={() => setArrangerAutoBassChords((v) => !v)}
+                  aria-pressed={arrangerAutoBassChords}
+                  title="Basso e accordi automatici sincronizzati allo stile"
+                >
+                  <Layers size={10} /> AUTO-BASS & CHORDS
+                </button>
+                <button
+                  type="button"
+                  className={`pws-mini-btn ${arrangerPlaying ? 'is-active' : ''}`}
+                  onClick={() => setArrangerPlaying((v) => !v)}
+                  title={arrangerPlaying ? 'Ferma arranger' : 'Avvia arranger'}
+                >
+                  {arrangerPlaying ? <Square size={10} /> : <Play size={10} />}
+                  {arrangerPlaying ? 'STOP' : 'START'}
+                </button>
+              </div>
+            </div>
+
+            {/* LIVE LOOP RECORDER: registra e invia alla consolle DJ */}
+            <div className="pws-looper">
+              <h3 className="pws-section-title">
+                <Circle size={11} /> LIVE LOOP RECORDER
+              </h3>
+              <div className="pws-looper__row">
+                <button
+                  type="button"
+                  className={`pws-mini-btn pws-mini-btn--rec ${loopRecording ? 'is-active' : ''}`}
+                  onClick={toggleLoopRecording}
+                  title={loopRecording ? 'Ferma registrazione loop' : 'Registra le note suonate'}
+                >
+                  <Circle size={10} /> REC
+                </button>
+                <button
+                  type="button"
+                  className={`pws-mini-btn ${overdub ? 'is-active' : ''}`}
+                  onClick={toggleOverdub}
+                  aria-pressed={overdub}
+                  title="Sovraincisione sul loop in riproduzione"
+                >
+                  <Layers size={10} /> OVERDUB
+                </button>
+                <button
+                  type="button"
+                  className={`pws-mini-btn ${loopPlaying ? 'is-active' : ''}`}
+                  onClick={toggleLoopPlay}
+                  title={loopPlaying ? 'Ferma loop' : 'Riproduci loop'}
+                >
+                  {loopPlaying ? <Square size={10} /> : <Play size={10} />} LOOP
+                </button>
+                <button type="button" className="pws-mini-btn" onClick={clearLoop} title="Cancella il loop registrato">
+                  <X size={10} /> CLEAR
+                </button>
+              </div>
+              <div className="pws-looper__info" role="status">
+                <span>
+                  {loopStats.notes} note · {loopStats.bars > 0 ? `${loopStats.bars} battute` : `${(loopStats.ms / 1000).toFixed(1)}s`}
+                </span>
+                <span>{loopRecording ? '● REGISTRAZIONE…' : loopPlaying ? '▶ LOOP ON' : '—in attesa—'}</span>
+              </div>
+              <div className="pws-looper__row pws-looper__row--send">
+                <button
+                  type="button"
+                  className="pws-mini-btn pws-mini-btn--send"
+                  onClick={() => void sendLoopToDeck('A')}
+                  disabled={loopStats.notes === 0 || loopSending !== null}
+                  title="Trasferisci il loop registrato sul Deck A della consolle"
+                >
+                  <Disc3 size={10} /> {loopSending === 'A' ? 'INVIO…' : 'INVIA A DECK A'}
+                </button>
+                <button
+                  type="button"
+                  className="pws-mini-btn pws-mini-btn--send"
+                  onClick={() => void sendLoopToDeck('B')}
+                  disabled={loopStats.notes === 0 || loopSending !== null}
+                  title="Trasferisci il loop registrato sul Deck B della consolle"
+                >
+                  <Disc3 size={10} /> {loopSending === 'B' ? 'INVIO…' : 'INVIA A DECK B'}
+                </button>
               </div>
             </div>
 
@@ -1426,7 +1985,7 @@ export default function PianoStudioView({ embedded = false, onBack }: PianoStudi
           <div className="pws-keys-layout">
             <div className="pws-side-wheels" aria-label="Ruote pitch bend e modulazione">
               <div
-                className="pws-wheel"
+                className="pws-wheel pws-wheel--bend"
                 role="slider"
                 aria-label="Pitch Bend"
                 aria-valuemin={-2}
@@ -1452,7 +2011,7 @@ export default function PianoStudioView({ embedded = false, onBack }: PianoStudi
                 <div className="pws-wheel__value">{bend >= 0 ? '+' : ''}{bend.toFixed(1)}</div>
               </div>
               <div
-                className="pws-wheel"
+                className="pws-wheel pws-wheel--mod"
                 role="slider"
                 aria-label="Modulation"
                 aria-valuemin={0}

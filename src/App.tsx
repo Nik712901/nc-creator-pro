@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { DJEngineProvider } from '@/context/DJEngineContext';
 import { ConsoleProvider } from '@/ui/store/ConsoleProvider';
 import NcStudio from '@/ui/components/NcStudio';
@@ -12,7 +12,18 @@ function standaloneModule(): string | null {
 }
 
 export default function App() {
-  const moduleId = standaloneModule();
+  const [moduleId, setModuleId] = useState<string | null>(() => standaloneModule());
+
+  useEffect(() => {
+    const sync = () => setModuleId(standaloneModule());
+    window.addEventListener('popstate', sync);
+    window.addEventListener('nc-history-change', sync as EventListener);
+    return () => {
+      window.removeEventListener('popstate', sync);
+      window.removeEventListener('nc-history-change', sync as EventListener);
+    };
+  }, []);
+
   const isPiano = moduleId === 'piano' || moduleId === 'tastiera';
   const isKaraoke = moduleId === 'video' || moduleId === 'karaoke';
 

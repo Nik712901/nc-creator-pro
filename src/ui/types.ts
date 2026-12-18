@@ -31,7 +31,7 @@ export type ThemeId = 'light' | 'dark' | 'club-neon' | 'studio-gold' | 'midnight
 
 export type CenterTab = 'mixer' | 'waveform' | 'sampler';
 
-export type DeckToolTab = 'turntable' | 'cues' | 'xy' | 'eq' | 'stems' | 'vocal';
+export type DeckToolTab = 'turntable' | 'cues' | 'xy' | 'eq' | 'stems' | 'vocal' | 'loop';
 
 export type CrossfaderFxId = 'off' | 'filter' | 'echo' | 'riser' | 'brake';
 
@@ -50,9 +50,19 @@ export type XyEffectId =
   | 'modulate'
   | 'warp';
 
-export type MixTransition = 'smooth' | 'filter' | 'eq' | 'echo' | 'dissolve' | 'neural';
+export type MixTransition =
+  | 'smooth'
+  | 'filter'
+  | 'eq'
+  | 'echo'
+  | 'dissolve'
+  | 'tremolo'
+  | 'neural'
+  | 'neural-echo'
+  | 'neural-cut-vocal'
+  | 'neural-cut-drum';
 
-export type StarterFxTab = 'xy' | 'pads' | 'sampler' | 'vocal';
+export type StarterFxTab = 'xy' | 'pads' | 'sampler';
 
 export interface ConsoleTrack {
   title: string;
@@ -295,7 +305,11 @@ export const MIX_TRANSITIONS: Array<{ id: MixTransition; label: string; hint: st
   { id: 'eq', label: 'EQ', hint: 'Scambio bande EQ' },
   { id: 'echo', label: 'Echo', hint: 'Coda con eco' },
   { id: 'dissolve', label: 'Dissolve', hint: 'Dissolvenza con coda' },
-  { id: 'neural', label: 'Neural Mix', hint: 'Isolamento voce/stems' },
+  { id: 'tremolo', label: 'Tremolo', hint: 'Pulsazione ritmica' },
+  { id: 'neural', label: 'Neural Mix Fade', hint: 'Dissolvenza stems neurale' },
+  { id: 'neural-echo', label: 'Neural Mix Echo Out', hint: 'Eco con isolamento voce' },
+  { id: 'neural-cut-vocal', label: 'Neural Mix Cut Vocal', hint: 'Taglio voce progressivo' },
+  { id: 'neural-cut-drum', label: 'Neural Mix Cut Drum', hint: 'Taglio batteria progressivo' },
 ];
 
 export const AUTOMIX_BEATS_OPTIONS = [2, 4, 8, 16];

@@ -143,7 +143,7 @@ export default function Deck({ side, variant, showPitch = true, large = false }:
               <button
                 type="button"
                 className="deck-functions-btn"
-                onClick={() => setDeckTool(side, 'cues')}
+                onClick={() => setDeckTool(side, 'stems')}
                 title="Apri gli strumenti del piatto"
               >
                 <SlidersHorizontal size={13} />
