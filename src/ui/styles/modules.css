@@ -5826,7 +5826,7 @@
   color: #ff8080;
 }
 
-/* ===== MAIN LAYOUT: 70% TOP / 30% BOTTOM ===== */
+/* ===== MAIN LAYOUT: 78% TOP / 22% BOTTOM (keyboard ridotta) ===== */
 .pws-layout {
   display: flex;
   flex-direction: column;
@@ -5836,7 +5836,7 @@
 }
 
 .pws-top-panel {
-  flex: 0 0 70%;
+  flex: 0 0 78%;
   min-height: 0;
   display: grid;
   grid-template-columns: minmax(320px, 1.2fr) minmax(400px, 1.5fr) minmax(280px, 1fr);
@@ -7019,11 +7019,11 @@
   border-radius: 4px;
 }
 
-/* ===== BOTTOM 30% - COMPACT KEYBOARD ===== */
+/* ===== BOTTOM 22% - COMPACT KEYBOARD (ridotta da 30%) ===== */
 .pws-keyboard-section {
-  flex: 0 0 30%;
+  flex: 0 0 22%;
   min-height: 0;
-  max-height: 30vh;
+  max-height: 22vh;
   display: flex;
   flex-direction: column;
   background: var(--bg);
@@ -7036,18 +7036,19 @@
   flex: 1;
   min-height: 0;
   display: flex;
-  align-items: stretch;
+  align-items: center; /* Centra verticalmente PITCH/MOD con i tasti */
   gap: 10px;
-  padding: 10px 12px 12px;
+  padding: 8px 12px 10px;
   overflow: hidden;
 }
 
-/* Ruote PITCH/MOD + SUSTAIN/ARP a sinistra dei tasti, fino al bordo inferiore */
+/* Ruote PITCH/MOD + SUSTAIN/ARP a sinistra dei tasti, CENTRATE verticalmente */
 .pws-side-wheels {
   flex: 0 0 96px;
   min-height: 0;
   display: flex;
   flex-direction: column;
+  justify-content: center; /* Centrato verticalmente */
   gap: 8px;
 }
 

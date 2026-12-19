@@ -1,0 +1,837 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Capacitor } from '@capacitor/core';
+import { ChevronLeft, Disc3, Loader2, Mic, MicOff, Pause, Play, Repeat, Settings, Upload, Users, X, Zap, RotateCcw, SkipBack, SkipForward } from 'lucide-react';
+import { useDJEngine } from '@/context/DJEngineContext';
+import { useInterfaceMode } from '@/context/InterfaceModeContext';
+import { useMasterVolume } from '@/context/MasterVolumeContext';
+import { useProject } from '@/context/ProjectContext';
+import { useGlobalDeck } from '@/context/GlobalDeckContext';
+import { useLanguage } from '@/context/LanguageContext';
+import { usePerformanceMode } from '@/context/PerformanceModeContext';
+import { cn } from '@/utils/cn';
+import type { DeckKey, DeckTrack, LibraryTrack, ProDeckState, TransitionMode, AIDjVibe, VideoTransition } from '@/types';
+import { NEUTRAL_EQ10 } from '@/utils/eq';
+import { createLibraryTrack, suggestCompatibleTrack } from '@/utils/library';
+import { setDeckTitles } from '@/utils/deckTitleStore';
+import { registerQuickLoad } from '@/utils/quickLoadBus';
+import { WavRecorder, downloadBlob } from '@/engine/WavRecorder';
+
+const NEUTRAL_EQ = { low: 12, mid: 12, high: 12 };
+const FALLBACK_BPM = 128;
+import { openKaraokeWindow, openDetachedModule, detachedModuleTitle, isElectronDesktop } from '@/utils/detachedWindows';
+import { postKaraoke, subscribeKaraoke, type KaraokeDeckSnapshot } from '@/utils/karaokeBus';
+import { getLiveVocalFx } from '@/engine/LiveVocalFx';
+import { replaceVocalSettings, getVocalSettings } from '@/engine/vocalSettingsStore';
+import type { NCProjectFile } from '@/utils/projectFile';
+import { toggleAppFullscreen } from '@/utils/fullscreen';
+import PianoSynthBar from '@/components/pro/PianoSynthBar';
+import VocalDirectPanel from '@/components/pro/VocalDirectPanel';
+import TouchCrossfader from '@/components/touch/TouchCrossfader';
+import TouchDeck from '@/components/touch/TouchDeck';
+import AIDJPanel from '@/components/pro/AIDJPanel';
+import ConsoleDock, { type DockTab } from '@/components/pro/ConsoleDock';
+import TrackBrowser from '@/components/pro/TrackBrowser';
+import SamplerPanel from '@/components/pro/SamplerPanel';
+import QuickLoadSheet from '@/components/pro/QuickLoadSheet';
+import { FullBrowser } from '@/components/pro/BrowserContent';
+import Modal from '@/components/common/Modal';
+import EQ10Panel from '@/components/pro/EQ10Panel';
+import VocalPanel from '@/components/pro/VocalPanel';
+import ClubTranceFxPanel from '@/components/pro/ClubTranceFxPanel';
+import StudioSequencerPanel from '@/components/pro/StudioSequencerPanel';
+import MechanicalFader from '@/components/common/MechanicalFader';
+
+/** ---------------------------------------------------------------------------
+ *  MobileConsoleView — Vista dedicata Smartphone/Tablet (zero scroll, zero tagli)
+ *  Attivata automaticamente quando:
+ *    - Capacitor.isNativePlatform() === true
+ *    - window.innerWidth < 1024
+ *    - Dispositivo touch mobile (pointer: coarse, hover: none)
+ *  --------------------------------------------------------------------------- */
+
+const INITIAL_DECK_STATES: Record<DeckKey, ProDeckState> = {
+  A: { isPlaying: false, isCue: false, pitch: 0, volume: 85, gain: 50, eq: { ...NEUTRAL_EQ }, eq10: [...NEUTRAL_EQ10], filter: 0, fx: [0, 0, 0], cueOffset: 0, loopIn: null, loopOut: null, isLooping: false, loopBeats: 4, hotCues: Array.from({ length: 8 }, () => null), padMode: 'cue', jogMode: 'vinyl', monitor: false, stems: { vocal: true, instr: true, bass: true, kick: true, hihat: true }, preTrig: false },
+  B: { isPlaying: false, isCue: false, pitch: 0, volume: 85, gain: 50, eq: { ...NEUTRAL_EQ }, eq10: [...NEUTRAL_EQ10], filter: 0, fx: [0, 0, 0], cueOffset: 0, loopIn: null, loopOut: null, isLooping: false, loopBeats: 4, hotCues: Array.from({ length: 8 }, () => null), padMode: 'cue', jogMode: 'vinyl', monitor: false, stems: { vocal: true, instr: true, bass: true, kick: true, hihat: true }, preTrig: false },
+  C: { isPlaying: false, isCue: false, pitch: 0, volume: 85, gain: 50, eq: { ...NEUTRAL_EQ }, eq10: [...NEUTRAL_EQ10], filter: 0, fx: [0, 0, 0], cueOffset: 0, loopIn: null, loopOut: null, isLooping: false, loopBeats: 4, hotCues: Array.from({ length: 8 }, () => null), padMode: 'cue', jogMode: 'vinyl', monitor: false, stems: { vocal: true, instr: true, bass: true, kick: true, hihat: true }, preTrig: false },
+  D: { isPlaying: false, isCue: false, pitch: 0, volume: 85, gain: 50, eq: { ...NEUTRAL_EQ }, eq10: [...NEUTRAL_EQ10], filter: 0, fx: [0, 0, 0], cueOffset: 0, loopIn: null, loopOut: null, isLooping: false, loopBeats: 4, hotCues: Array.from({ length: 8 }, () => null), padMode: 'cue', jogMode: 'vinyl', monitor: false, stems: { vocal: true, instr: true, bass: true, kick: true, hihat: true }, preTrig: false },
+};
+
+const INITIAL_TRACKS: Record<DeckKey, DeckTrack | null> = { A: null, B: null, C: null, D: null };
+const INITIAL_LOADING: Record<DeckKey, boolean> = { A: false, B: false, C: false, D: false };
+
+type MobileView = 'decks' | 'mixer' | 'automix' | 'keyboard' | 'karaoke';
+
+interface MobileConsoleViewProps {
+  video?: boolean;
+  automix?: boolean;
+}
+
+export default function MobileConsoleView({ video = false, automix = false }: MobileConsoleViewProps) {
+  const { t } = useLanguage();
+  const engine = useDJEngine();
+  const project = useProject();
+  const { resolved, deviceClass, isTouch } = useInterfaceMode();
+  const { mode: performanceMode } = usePerformanceMode();
+  const { volume: masterVolume, setVolume: setMasterVolume } = useMasterVolume();
+  const { activeDecks: activeKeys, is3dView } = useGlobalDeck();
+
+  const [deckStates, setDeckStates] = useState<Record<DeckKey, ProDeckState>>(INITIAL_DECK_STATES);
+  const [tracks, setTracks] = useState<Record<DeckKey, DeckTrack | null>>(INITIAL_TRACKS);
+  const [loadingDecks, setLoadingDecks] = useState<Record<DeckKey, boolean>>(INITIAL_LOADING);
+  const [library, setLibrary] = useState<LibraryTrack[]>([]);
+  const [targetDeck, setTargetDeck] = useState<DeckKey>('A');
+  const [crossfader, setCrossfader] = useState(0);
+  const [bpmOverrides, setBpmOverrides] = useState<Partial<Record<DeckKey, number>>>({});
+  const [favorites, setFavorites] = useState<string[]>([]);
+  const [dockTab, setDockTab] = useState<DockTab>(automix ? 'ai' : 'library');
+  const [recording, setRecording] = useState(false);
+  const [recordSeconds, setRecordSeconds] = useState(0);
+  const [aiDjEnabled, setAiDjEnabled] = useState(false);
+  const [vibe, setVibe] = useState<AIDjVibe>('party');
+  const [transitionMode, setTransitionMode] = useState<TransitionMode>('bass-swap');
+  const [transitionBeats, setTransitionBeats] = useState<8 | 16>(8);
+  const [transitionProgress, setTransitionProgress] = useState(0);
+  const [videoTransition, setVideoTransition] = useState<VideoTransition>('dissolve');
+
+  // Mobile-specific state
+  const [currentView, setCurrentView] = useState<MobileView>('decks');
+  const [quickLoadDeck, setQuickLoadDeck] = useState<DeckKey | null>(null);
+  const [browserPreset, setBrowserPreset] = useState<{ tab?: 'recenti' | 'brani' | 'artisti' | 'album' | 'cartelle' | 'playlist'; playlist?: string } | null>(null);
+  const [browserOpen, setBrowserOpen] = useState(false);
+  const [eqOpen, setEqOpen] = useState(false);
+  const [vocalOpen, setVocalOpen] = useState(false);
+  const [eqDeck, setEqDeck] = useState<DeckKey>('A');
+  const [micLevel, setMicLevel] = useState(60);
+  const [vocalDelay, setVocalDelay] = useState(25);
+  const [vocalReverb, setVocalReverb] = useState(30);
+  const [harmonizer, setHarmonizer] = useState(false);
+  const [voiceAutoTune, setVoiceAutoTune] = useState(true);
+  const [voiceChanger, setVoiceChanger] = useState<'natural' | 'female' | 'male' | 'robot' | 'chipmunk' | 'demon' | 'arena' | 'megaphone'>('natural');
+  const [voiceFx, setVoiceFx] = useState({ compressor: true, oneTouch: true, level: 72 });
+  const [micLive, setMicLive] = useState(false);
+  const [micBusy, setMicBusy] = useState(false);
+  const [micError, setMicError] = useState<string | null>(null);
+  const [micMeter, setMicMeter] = useState(0);
+  const [micNote, setMicNote] = useState<{ detected: string | null; target: string | null; cents: number }>({
+    detected: null, target: null, cents: 0,
+  });
+  const [crossfaderFx, setCrossfaderFx] = useState<'off' | 'filter' | 'echo' | 'riser' | 'brake'>('off');
+  const [karaokeFiles, setKaraokeFiles] = useState<Record<DeckKey, File | null>>({ A: null, B: null, C: null, D: null });
+
+  // bpmFor function - defined early for karaokeLiveRef
+  const bpmFor = (deckKey: DeckKey) => bpmOverrides[deckKey] ?? (tracks[deckKey]?.bpm ?? FALLBACK_BPM) * (1 + deckStates[deckKey].pitch / 100);
+
+  const deckStatesRef = useRef(deckStates);
+  const tracksRef = useRef(tracks);
+  const crossfaderRef = useRef(crossfader);
+  const autoMixTimerRef = useRef<number | null>(null);
+  const handleAutoMixRef = useRef<() => void>(() => {});
+  const transitionIdRef = useRef(0);
+  const recorderRef = useRef<WavRecorder | null>(null);
+  const folderInputRef = useRef<HTMLInputElement | null>(null);
+  const liveVocalRef = useRef<ReturnType<typeof getLiveVocalFx> | null>(null);
+
+  deckStatesRef.current = deckStates;
+  tracksRef.current = tracks;
+  crossfaderRef.current = crossfader;
+
+  // ------------------------------------------------------------
+  // Rilevamento piattaforma mobile/nativa per attivazione automatica
+  // ------------------------------------------------------------
+  const isNativePlatform = useMemo(() => {
+    try {
+      return Capacitor.isNativePlatform();
+    } catch {
+      return false;
+    }
+  }, []);
+
+  const isMobileDevice = useMemo(() => {
+    if (typeof window === 'undefined') return false;
+    const width = window.innerWidth;
+    const ua = navigator.userAgent || '';
+    const touchPoints = (navigator.maxTouchPoints ?? 0) > 1;
+    const coarse = window.matchMedia('(pointer: coarse)').matches;
+    const noHover = window.matchMedia('(hover: none)').matches;
+    const isMobileUA = /android|iphone|ipod|mobile/i.test(ua);
+    const isTabletUA = /ipad|tablet/i.test(ua);
+    return isNativePlatform || width < 1024 || (coarse && noHover) || isMobileUA || isTabletUA || touchPoints;
+  }, [isNativePlatform]);
+
+  // Sync deck titles for TopBar
+  useEffect(() => {
+    setDeckTitles({
+      A: tracks.A?.title ?? null,
+      B: tracks.B?.title ?? null,
+      C: tracks.C?.title ?? null,
+      D: tracks.D?.title ?? null,
+    });
+  }, [tracks]);
+
+  // Register quick load
+  useEffect(() => registerQuickLoad({ openLibrary: (deck) => setQuickLoadDeck(deck) }), []);
+
+  // AutoMix dock tab
+  useEffect(() => { if (automix) setDockTab('ai'); }, [automix]);
+
+  // Pause C/D in 2-deck mode
+  useEffect(() => {
+    if (activeKeys.length === 2) {
+      (['C', 'D'] as DeckKey[]).forEach((deckKey) => engine.pause(deckKey));
+    }
+  }, [engine, activeKeys.length]);
+
+  // Cleanup on unmount
+  useEffect(() => () => {
+    activeKeys.forEach((deckKey) => engine.pause(deckKey));
+    recorderRef.current?.cancel();
+    window.clearTimeout(autoMixTimerRef.current ?? undefined);
+  }, [engine, activeKeys]);
+
+  // Engine initialization
+  useEffect(() => {
+    activeKeys.forEach((deckKey) => {
+      engine.setVolume(deckKey, 85);
+      engine.setChannelGain(deckKey, 50);
+      engine.setEQ(deckKey, NEUTRAL_EQ);
+      engine.setEQ10(deckKey, NEUTRAL_EQ10);
+      engine.setFilter(deckKey, 0);
+    });
+  }, [engine, activeKeys]);
+
+  // Live vocal DSP
+  useEffect(() => {
+    const live = getLiveVocalFx(engine);
+    liveVocalRef.current = live;
+    live.setPreset(voiceChanger);
+  }, [engine, voiceChanger]);
+
+  useEffect(() => liveVocalRef.current?.setAutoTune(voiceAutoTune), [voiceAutoTune]);
+  useEffect(() => {
+    const perfDeck = activeKeys.find((d) => deckStates[d].isPlaying && tracks[d]) ??
+      activeKeys.find((d) => tracks[d]) ?? activeKeys[0] ?? 'A';
+    const perfKey = tracks[perfDeck]?.key ?? '08A';
+    liveVocalRef.current?.setScale(perfKey);
+  }, [activeKeys, deckStates, tracks]);
+  useEffect(() => liveVocalRef.current?.setInputLevel(voiceFx.level), [voiceFx.level]);
+  useEffect(() => liveVocalRef.current?.setDelay(vocalDelay), [vocalDelay]);
+  useEffect(() => liveVocalRef.current?.setReverb(vocalReverb), [vocalReverb]);
+
+  // Mic meter
+  useEffect(() => {
+    if (!micLive) { setMicMeter(0); setMicNote({ detected: null, target: null, cents: 0 }); return; }
+    const timer = window.setInterval(() => {
+      const live = liveVocalRef.current;
+      if (!live) return;
+      const snap = live.getSnapshot();
+      setMicMeter(snap.level);
+      setMicNote({ detected: snap.detectedNote, target: snap.targetNote, cents: snap.cents });
+    }, 90);
+    return () => window.clearInterval(timer);
+  }, [micLive]);
+
+  // Recording timer
+  useEffect(() => {
+    if (!recording) return;
+    const interval = window.setInterval(() => setRecordSeconds((v) => v + 0.1), 100);
+    return () => window.clearInterval(interval);
+  }, [recording]);
+
+  // Karaoke broadcast
+  const karaokeLiveRef = useRef({ engine, bpmFor: bpmFor, harmonizer, micLevel, vocalDelay, vocalReverb, videoCommandDeck: 'A' as 'A' | 'B' });
+  karaokeLiveRef.current = { engine, bpmFor, harmonizer, micLevel, vocalDelay, vocalReverb, videoCommandDeck: crossfader < 0 ? 'A' : 'B' };
+
+  useEffect(() => {
+    const publish = () => {
+      const live = karaokeLiveRef.current;
+      const decks: KaraokeDeckSnapshot[] = (['A', 'B'] as const).map((deck) => {
+        const state = deckStatesRef.current[deck];
+        const track = tracksRef.current[deck];
+        return {
+          deck, title: track?.title ?? null, bpm: live.bpmFor(deck), isPlaying: state.isPlaying,
+          isCue: state.isCue, position: live.engine.getPosition(deck),
+          duration: live.engine.getDuration(deck) || track?.duration || 0,
+          vocalMuted: Boolean(state.stems.vocal), harmonizer: live.harmonizer,
+          micLevel: live.micLevel, vocalDelay: live.vocalDelay, vocalReverb: live.vocalReverb,
+        };
+      });
+      postKaraoke({ type: 'state', decks, activeDeck: live.videoCommandDeck, masterTitle: tracksRef.current.A?.title ?? tracksRef.current.B?.title ?? null });
+    };
+    publish();
+    const id = window.setInterval(publish, 300);
+    return () => window.clearInterval(id);
+  }, []);
+
+  // Karaoke media sync
+  useEffect(() => {
+    (['A', 'B'] as const).forEach((deck) => {
+      const file = karaokeFiles[deck];
+      // Karaoke media publishing handled by ProConsoleView
+    });
+  }, [karaokeFiles]);
+
+  // Karaoke commands subscription
+  useEffect(() => subscribeKaraoke((message) => {
+    if (message.type === 'command') { void handleVideoCommand(message.deck, message.action as any); return; }
+    if (message.type !== 'control') return;
+    const payload = message.payload;
+    if (payload.control === 'key') handleKeyShift(message.deck, payload.semitones);
+    else if (payload.control === 'speed') handleSpeedAdjust(message.deck, payload.direction);
+    else if (payload.control === 'vocalMute') handleVocalMute(message.deck);
+    else if (payload.control === 'harmonizer') handleHarmonizerChange(message.deck, payload.value);
+    else if (payload.control === 'cuePad') handleVideoCuePad(message.deck, payload.index);
+    else if (payload.control === 'mic') handleMicChange(message.deck, payload.value);
+    else if (payload.control === 'delay') handleVocalDelayChange(message.deck, payload.value);
+    else if (payload.control === 'reverb') handleVocalReverbChange(message.deck, payload.value);
+  }), []);
+
+  // ------------------------------------------------------------
+  // Handler functions
+  // ------------------------------------------------------------
+  const handleDeckChange = useCallback((deckKey: DeckKey, patch: Partial<ProDeckState>) => {
+    setDeckStates((prev) => ({ ...prev, [deckKey]: { ...prev[deckKey], ...patch } }));
+    if (patch.volume !== undefined) engine.setVolume(deckKey, patch.volume);
+    if (patch.gain !== undefined) engine.setChannelGain(deckKey, patch.gain);
+    if (patch.eq) engine.setEQ(deckKey, patch.eq);
+    if (patch.eq10) engine.setEQ10(deckKey, patch.eq10);
+    if (patch.monitor !== undefined) engine.setMonitor(deckKey, patch.monitor);
+    if (patch.filter !== undefined) engine.setFilter(deckKey, patch.filter);
+    if (patch.fx) { engine.setFX(deckKey, 0, patch.fx[0]); engine.setFX(deckKey, 1, patch.fx[1]); engine.setFX(deckKey, 2, patch.fx[2]); }
+    if (patch.pitch !== undefined) engine.setRate(deckKey, 1 + patch.pitch / 100);
+  }, [engine]);
+
+  const handleSync = useCallback((deckKey: DeckKey) => {
+    const current = deckStatesRef.current;
+    const currentTracks = tracksRef.current;
+    const reference = activeKeys.find((key) => key !== deckKey && current[key].isPlaying) ??
+      activeKeys.find((key) => key !== deckKey && currentTracks[key] !== null);
+    if (!reference) return;
+    const referenceBpm = (currentTracks[reference]?.bpm ?? FALLBACK_BPM) * (1 + current[reference].pitch / 100);
+    const ownBpm = currentTracks[deckKey]?.bpm ?? FALLBACK_BPM;
+    const pitch = Math.max(-16, Math.min(16, (referenceBpm / ownBpm - 1) * 100));
+    handleDeckChange(deckKey, { pitch: Math.round(pitch * 10) / 10 });
+  }, [activeKeys, handleDeckChange]);
+
+  const handlePhraseSync = useCallback((deckKey: DeckKey) => {
+    handleSync(deckKey);
+    const current = deckStatesRef.current;
+    const currentTracks = tracksRef.current;
+    const reference = activeKeys.find((key) => key !== deckKey && current[key].isPlaying) ??
+      activeKeys.find((key) => key !== deckKey && currentTracks[key] !== null);
+    if (!reference) return;
+    const refTrack = currentTracks[reference];
+    const refBaseBpm = refTrack?.bpm ?? FALLBACK_BPM;
+    const refBpm = refBaseBpm * (1 + current[reference].pitch / 100);
+    const ownBpm = refBpm;
+    const refPos = engine.getPosition(reference);
+    const ownPos = engine.getPosition(deckKey);
+    const refBeatSec = 60 / Math.max(1, refBpm);
+    const ownBeatSec = 60 / Math.max(1, ownBpm);
+    const phraseBeats = 32;
+    const refPhase = ((refPos / refBeatSec) % phraseBeats + phraseBeats) % phraseBeats;
+    const ownPhase = ((ownPos / ownBeatSec) % phraseBeats + phraseBeats) % phraseBeats;
+    let deltaBeats = refPhase - ownPhase;
+    if (deltaBeats > phraseBeats / 2) deltaBeats -= phraseBeats;
+    if (deltaBeats < -phraseBeats / 2) deltaBeats += phraseBeats;
+    const target = ownPos + deltaBeats * ownBeatSec;
+    if (Number.isFinite(target)) engine.seek(deckKey, Math.max(0, target));
+  }, [activeKeys, engine, handleSync]);
+
+  const handleKeyShift = useCallback((deckKey: DeckKey, semitones: number) => {
+    handleDeckChange(deckKey, { pitch: Math.max(-48, Math.min(48, (deckStatesRef.current[deckKey]?.pitch ?? 0) + semitones * 100)) });
+  }, [handleDeckChange]);
+
+  const handleSpeedAdjust = useCallback((deckKey: DeckKey, direction: 'up' | 'down') => {
+    const rate = direction === 'up'
+      ? Math.min(4, (1 + (deckStatesRef.current[deckKey]?.pitch ?? 0) / 100) * 1.05)
+      : Math.max(0.25, (1 + (deckStatesRef.current[deckKey]?.pitch ?? 0) / 100) / 1.05);
+    handleDeckChange(deckKey, { pitch: Math.round((rate * 100 - 100) * 10) / 10 });
+  }, [handleDeckChange]);
+
+  const handleMicChange = useCallback((_deckKey: DeckKey, value: number) => setMicLevel(value), []);
+
+  const handleVocalDelayChange = useCallback((deckKey: DeckKey, value: number) => { setVocalDelay(value); engine.setEchoStrength(deckKey, value); }, [engine]);
+  const handleVocalReverbChange = useCallback((deckKey: DeckKey, value: number) => { setVocalReverb(value); engine.setReverb(deckKey, value, 50, false); }, [engine]);
+  const handleHarmonizerChange = useCallback((_deckKey: DeckKey, value: boolean) => setHarmonizer(value), []);
+  const handleVocalMute = useCallback((deckKey: DeckKey) => {
+    const current = deckStatesRef.current[deckKey];
+    handleDeckChange(deckKey, { stems: { ...current.stems, vocal: !current.stems.vocal } });
+  }, [handleDeckChange]);
+
+  const handleCueControl = useCallback(async (deckKey: DeckKey) => {
+    const current = deckStatesRef.current[deckKey];
+    if (!current.isCue) {
+      const cuePoint = engine.getPosition(deckKey);
+      engine.setCuePoint(deckKey, cuePoint);
+      handleDeckChange(deckKey, { isCue: true, cueOffset: cuePoint });
+      if (!current.isPlaying && engine.getDuration(deckKey) > 0) {
+        engine.seek(deckKey, cuePoint);
+        const started = await engine.play(deckKey);
+        if (started) handleDeckChange(deckKey, { isPlaying: true });
+      }
+    } else {
+      const cuePoint = engine.getCuePoint(deckKey);
+      handleDeckChange(deckKey, { isCue: false });
+      if (current.isPlaying) { engine.seek(deckKey, cuePoint); await engine.unlock(); }
+    }
+  }, [engine, handleDeckChange]);
+
+  const handleVideoCommand = useCallback(async (deckKey: DeckKey, action: any) => {
+    if (action === 'autoMix') { handleAutoMixRef.current(); return; }
+    const current = deckStatesRef.current[deckKey];
+    if (action === 'play') {
+      if (current.isPlaying) { engine.pause(deckKey); handleDeckChange(deckKey, { isPlaying: false }); }
+      else if (engine.getDuration(deckKey) > 0) { const started = await engine.play(deckKey); if (started) handleDeckChange(deckKey, { isPlaying: true }); }
+    } else if (action === 'pause') { engine.pause(deckKey); handleDeckChange(deckKey, { isPlaying: false }); }
+    else if (action === 'stop') { engine.stop(deckKey); handleDeckChange(deckKey, { isPlaying: false, isCue: false }); }
+    else if (action === 'cue') { await handleCueControl(deckKey); }
+    else if (action === 'sync') { handleSync(deckKey); }
+    else if (action.startsWith('back')) {
+      const beats = Number(action.replace('back', ''));
+      const beatSeconds = 60 / Math.max(1, engine.getBpm(deckKey) || 128);
+      const target = Math.max(0, engine.getPosition(deckKey) - beats * beatSeconds);
+      engine.seek(deckKey, target);
+      if (!deckStatesRef.current[deckKey].isPlaying && engine.getDuration(deckKey) > 0) {
+        const started = await engine.play(deckKey); if (started) handleDeckChange(deckKey, { isPlaying: true, isCue: false });
+      }
+    } else if (action.startsWith('fwd')) {
+      const beats = Number(action.replace('fwd', ''));
+      const beatSeconds = 60 / Math.max(1, engine.getBpm(deckKey) || 128);
+      const duration = engine.getDuration(deckKey);
+      const target = Math.min(Math.max(0, duration || engine.getPosition(deckKey)), engine.getPosition(deckKey) + beats * beatSeconds);
+      engine.seek(deckKey, target);
+      if (!deckStatesRef.current[deckKey].isPlaying && engine.getDuration(deckKey) > 0) {
+        const started = await engine.play(deckKey); if (started) handleDeckChange(deckKey, { isPlaying: true, isCue: false });
+      }
+    }
+  }, [engine, handleCueControl, handleDeckChange, handleSync]);
+
+  const handleVideoCuePad = useCallback((deckKey: DeckKey, index: number) => {
+    const track = tracksRef.current[deckKey];
+    const bpm = bpmOverrides[deckKey] ?? (track?.bpm ?? FALLBACK_BPM) * (1 + deckStatesRef.current[deckKey].pitch / 100);
+    const beatSeconds = 60 / Math.max(1, bpm);
+    const cuePoint = Math.max(0, engine.getPosition(deckKey) + index * beatSeconds);
+    engine.setCuePoint(deckKey, cuePoint);
+    handleDeckChange(deckKey, { isCue: true, cueOffset: cuePoint });
+    if (!deckStatesRef.current[deckKey].isPlaying && engine.getDuration(deckKey) > 0) {
+      void engine.play(deckKey).then((started) => { if (started) handleDeckChange(deckKey, { isPlaying: true }); });
+    }
+  }, [engine, handleDeckChange, bpmOverrides]);
+
+  const handleCrossfaderChange = useCallback((value: number) => {
+    setCrossfader(value);
+    engine.setCrossfader(value);
+  }, [engine]);
+
+  const handleMasterVolumeChange = useCallback((value: number) => setMasterVolume(value), [setMasterVolume]);
+
+  const handleBpmPoiSave = useCallback((deckKey: DeckKey, bpm: number, pois: any[]) => {
+    const next = { ...bpmOverrides }; next[deckKey] = bpm; setBpmOverrides(next);
+    const baseBpm = tracks[deckKey]?.bpm ?? FALLBACK_BPM;
+    const pitch = Math.round(((bpm / baseBpm) - 1) * 1000) / 10;
+    handleDeckChange(deckKey, { pitch });
+  }, [handleDeckChange, tracks, bpmOverrides]);
+
+  const handleEQChange = useCallback((deckKey: DeckKey, gains: number[]) => handleDeckChange(deckKey, { eq10: [...gains] }), [handleDeckChange]);
+  const handleToggleFavorite = useCallback((id: string) => setFavorites((prev) => prev.includes(id) ? prev.filter((v) => v !== id) : [...prev, id]), []);
+
+  const handleAutoMix = useCallback(() => {
+    const leftDeck: DeckKey = 'A'; const rightDeck: DeckKey = 'B';
+    const leftState = deckStatesRef.current[leftDeck]; const rightState = deckStatesRef.current[rightDeck];
+    const leftBase = tracksRef.current[leftDeck]?.bpm ?? FALLBACK_BPM;
+    const rightBase = tracksRef.current[rightDeck]?.bpm ?? FALLBACK_BPM;
+    const leftBpm = leftBase * (1 + leftState.pitch / 100); const rightBpm = rightBase * (1 + rightState.pitch / 100);
+    const targetBpm = Math.max(40, Math.min(240, (leftBpm + rightBpm) / 2));
+    handleDeckChange(leftDeck, { pitch: Math.round(((targetBpm / leftBase) - 1) * 1000) / 10 });
+    handleDeckChange(rightDeck, { pitch: Math.round(((targetBpm / rightBase) - 1) * 1000) / 10 });
+    const outgoing: DeckKey = crossfaderRef.current >= 0 ? rightDeck : leftDeck;
+    const incoming: DeckKey = outgoing === leftDeck ? rightDeck : leftDeck;
+    if (transitionMode === 'filter') { engine.setFilter(outgoing, 62); engine.setFilter(incoming, 0); }
+    else if (transitionMode === 'echo') { engine.setEchoStrength(outgoing, 60); engine.setReverb(outgoing, 38, 55, false); }
+    else { engine.setEQ(outgoing, { ...deckStatesRef.current[outgoing].eq, low: 0 }); engine.setEQ(incoming, { ...deckStatesRef.current[incoming].eq, low: 16 }); }
+    const startValue = crossfaderRef.current; const endValue = startValue < 0 ? 1 : -1;
+    const seconds = Math.max(1, (transitionBeats * 60) / Math.max(targetBpm, 1));
+    const durationMs = seconds * 1000; const startAt = performance.now(); const transitionId = ++transitionIdRef.current;
+    setTransitionProgress(0);
+    const finish = () => {
+      if (transitionIdRef.current !== transitionId) return;
+      engine.setFilter(leftDeck, 0); engine.setFilter(rightDeck, 0);
+      engine.setEchoStrength(leftDeck, 0); engine.setEchoStrength(rightDeck, 0);
+      engine.setEQ(leftDeck, deckStatesRef.current[leftDeck].eq); engine.setEQ(rightDeck, deckStatesRef.current[rightDeck].eq);
+      window.setTimeout(() => { if (transitionIdRef.current === transitionId) setTransitionProgress(0); }, 700);
+    };
+    const step = () => {
+      if (transitionIdRef.current !== transitionId) return;
+      const t = (performance.now() - startAt) / durationMs;
+      const eased = t >= 1 ? 1 : t <= 0 ? 0 : t * t * (3 - 2 * t);
+      const value = startValue + (endValue - startValue) * eased;
+      handleCrossfaderChange(Math.round(value * 100) / 100);
+      setTransitionProgress(Math.min(1, Math.max(0, eased)));
+      if (t < 1) autoMixTimerRef.current = window.setTimeout(step, 60); else finish();
+    };
+    window.clearTimeout(autoMixTimerRef.current ?? undefined);
+    autoMixTimerRef.current = window.setTimeout(step, 60);
+  }, [engine, handleCrossfaderChange, handleDeckChange, transitionMode, transitionBeats]);
+  handleAutoMixRef.current = handleAutoMix;
+
+  const loadTrack = useCallback(async (deckKey: DeckKey, track: LibraryTrack) => {
+    setLoadingDecks((prev) => ({ ...prev, [deckKey]: true }));
+    try {
+      const isVideo = track.file.type.startsWith('video/') || /\.(mp4|mov|m4v|webm|mkv|avi)$/i.test(track.file.name);
+      setKaraokeFiles((prev) => ({ ...prev, [deckKey]: isVideo ? track.file : null }));
+      await engine.loadFile(deckKey, track.file);
+      const state = deckStatesRef.current[deckKey];
+      engine.setVolume(deckKey, state.volume); engine.setChannelGain(deckKey, state.gain);
+      engine.setEQ(deckKey, state.eq); engine.setFilter(deckKey, state.filter);
+      engine.setFX(deckKey, 0, state.fx[0]); engine.setFX(deckKey, 1, state.fx[1]); engine.setFX(deckKey, 2, state.fx[2]);
+      engine.setRate(deckKey, 1); engine.setLoop(deckKey, null, null, false);
+      setTracks((prev) => ({ ...prev, [deckKey]: { title: track.title, duration: engine.getDuration(deckKey), bpm: track.bpm, key: track.key } }));
+      setDeckStates((prev) => ({ ...prev, [deckKey]: { ...prev[deckKey], isPlaying: false, isCue: false, pitch: 0, cueOffset: 0, loopIn: null, loopOut: null, isLooping: false, loopBeats: 4, hotCues: Array.from({ length: 8 }, () => null), eq10: [...NEUTRAL_EQ10], monitor: false } }));
+      setTargetDeck(deckKey);
+    } catch (error) { console.error(`Impossibile decodificare "${track.title}"`, error); }
+    finally { setLoadingDecks((prev) => ({ ...prev, [deckKey]: false })); }
+  }, [engine]);
+
+  const handleAddFiles = useCallback(async (files: File[]) => {
+    const parsed = await Promise.all(files.map((file) => createLibraryTrack(file)));
+    setLibrary((prev) => { const existing = new Set(prev.map((t) => t.id)); return [...prev, ...parsed.filter((t) => !existing.has(t.id))]; });
+  }, []);
+
+  const handleOpenLibrary = useCallback(() => { setBrowserPreset({ tab: 'brani' }); setBrowserOpen(true); }, []);
+
+  const handleOpenAiDock = useCallback(() => { setDockBottomOpen(true); setDockTab('ai'); }, []);
+  const [dockBottomOpen, setDockBottomOpen] = useState(false);
+  const [dockLeftOpen, setDockLeftOpen] = useState(false);
+  const [dockRightOpen, setDockRightOpen] = useState(false);
+
+  const handleOpenFavorites = useCallback(() => { setBrowserPreset({ tab: 'playlist', playlist: 'Preferiti' }); setBrowserOpen(true); }, []);
+
+  const handleSuggestTrack = useCallback(() => {
+    const sourceDeck = activeKeys.find((k) => deckStatesRef.current[k].isPlaying && tracksRef.current[k]) ??
+      activeKeys.find((k) => tracksRef.current[k]) ?? activeKeys[0] ?? 'A';
+    const sourceTrack = tracksRef.current[sourceDeck];
+    const sourceBpm = sourceTrack ? sourceTrack.bpm * (1 + deckStatesRef.current[sourceDeck].pitch / 100) : FALLBACK_BPM;
+    const sourceKey = sourceTrack?.key ?? '08A';
+    const loadedTitles = new Set(activeKeys.map((k) => tracksRef.current[k]?.title).filter((t): t is string => Boolean(t)));
+    const suggestion = suggestCompatibleTrack({ bpm: sourceBpm, key: sourceKey }, library, new Set(library.filter((t) => loadedTitles.has(t.title)).map((t) => t.id)));
+    if (!suggestion) return;
+    const freeDeck = activeKeys.find((k) => !tracksRef.current[k]) ?? activeKeys.find((k) => !deckStatesRef.current[k].isPlaying && k !== sourceDeck) ?? activeKeys.find((k) => k !== sourceDeck) ?? sourceDeck;
+    void loadTrack(freeDeck, suggestion.track);
+  }, [activeKeys, library, loadTrack]);
+
+  const handleLoadFromFile = useCallback(async (deckKey: DeckKey, file: File) => {
+    const track = await createLibraryTrack(file);
+    setLibrary((prev) => prev.some((item) => item.id === track.id) ? prev : [...prev, track]);
+    await loadTrack(deckKey, track);
+  }, [loadTrack]);
+
+  const handleToggleRecord = useCallback(() => {
+    if (!recording) { if (!recorderRef.current) recorderRef.current = new WavRecorder(engine); recorderRef.current.start(); setRecordSeconds(0); setRecording(true); return; }
+    const blob = recorderRef.current?.stop() ?? null; setRecording(false);
+    if (blob) downloadBlob(blob, `NC-CREATOR-PRO-MIX-${new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-')}.wav`);
+  }, [engine, recording]);
+
+  const handleTakeOver = useCallback(() => { transitionIdRef.current += 1; window.clearTimeout(autoMixTimerRef.current ?? undefined); setAiDjEnabled(false); setTransitionProgress(0); }, []);
+  const handleAiDjToggle = useCallback(() => setAiDjEnabled((current) => { if (current) { transitionIdRef.current += 1; window.clearTimeout(autoMixTimerRef.current ?? undefined); setTransitionProgress(0); } return !current; }), []);
+
+  const applyDeckStateToEngine = useCallback((deckKey: DeckKey, state: ProDeckState) => {
+    engine.setVolume(deckKey, state.volume); engine.setChannelGain(deckKey, state.gain);
+    engine.setEQ(deckKey, state.eq); engine.setEQ10(deckKey, state.eq10);
+    engine.setFilter(deckKey, state.filter); engine.setMonitor(deckKey, state.monitor);
+    engine.setFX(deckKey, 0, state.fx[0]); engine.setFX(deckKey, 1, state.fx[1]); engine.setFX(deckKey, 2, state.fx[2]);
+    engine.setRate(deckKey, 1 + state.pitch / 100);
+  }, [engine]);
+
+  const buildProject = useCallback((): NCProjectFile => ({
+    format: 'ncpro', version: 1, savedAt: new Date().toISOString(), layout: '2', tracks, deckStates, bpmOverrides, crossfader, masterVolume, favorites, videoTransition: 'dissolve', vocal: getVocalSettings(),
+  }), [tracks, deckStates, bpmOverrides, crossfader, masterVolume, favorites]);
+
+  const applyProject = useCallback((incoming: NCProjectFile) => {
+    if (incoming.deckStates) { const next = { ...deckStatesRef.current }; (Object.keys(incoming.deckStates) as DeckKey[]).forEach((deckKey) => { const saved = incoming.deckStates?.[deckKey]; if (!saved) return; next[deckKey] = { ...deckStatesRef.current[deckKey], ...saved }; applyDeckStateToEngine(deckKey, next[deckKey]); }); deckStatesRef.current = next; setDeckStates(next); }
+    if (incoming.tracks) { const nextTracks = { ...tracksRef.current }; (Object.keys(incoming.tracks) as DeckKey[]).forEach((deckKey) => { const saved = incoming.tracks?.[deckKey]; if (saved !== undefined) nextTracks[deckKey] = saved; }); tracksRef.current = nextTracks; setTracks(nextTracks); }
+    if (incoming.bpmOverrides) setBpmOverrides({ ...incoming.bpmOverrides });
+    if (typeof incoming.crossfader === 'number') { setCrossfader(incoming.crossfader); engine.setCrossfader(incoming.crossfader); }
+    if (typeof incoming.masterVolume === 'number') { setMasterVolume(incoming.masterVolume); engine.setMasterVolume(incoming.masterVolume); }
+    if (incoming.favorites) setFavorites([...incoming.favorites]);
+    if (incoming.videoTransition) setVideoTransition(incoming.videoTransition);
+    replaceVocalSettings(incoming.vocal);
+  }, [applyDeckStateToEngine, engine]);
+
+  useEffect(() => project.register({ getProject: buildProject, applyProject }), [project, buildProject, applyProject]);
+
+  const performanceDeck = activeKeys.find((deckKey) => deckStates[deckKey].isPlaying && tracks[deckKey] !== null) ?? activeKeys.find((deckKey) => tracks[deckKey] !== null) ?? activeKeys[0] ?? 'A';
+  const performanceKey = tracks[performanceDeck]?.key ?? '08A';
+  const performanceBpm = bpmFor(performanceDeck);
+
+  const loadedTitles = new Set(activeKeys.map((k) => tracks[k]?.title).filter((t): t is string => Boolean(t)));
+  const aiSuggestion = suggestCompatibleTrack({ bpm: performanceBpm, key: performanceKey }, library, new Set(library.filter((t) => loadedTitles.has(t.title)).map((t) => t.id)));
+  const aiAdvice = aiSuggestion ? `Consiglio AI: ${aiSuggestion.track.title} (${aiSuggestion.track.bpm.toFixed(0)} BPM · ${aiSuggestion.track.key}) · match ${Math.round(aiSuggestion.score * 100)}%` : `AI Live: analisi armonica su ${performanceKey} · ${performanceBpm.toFixed(1)} BPM`;
+
+  // ------------------------------------------------------------
+  // View rendering
+  // ------------------------------------------------------------
+  const deckProps = (deckKey: DeckKey) => ({
+    deckKey, accent: deckKey === 'A' ? '#00f3ff' : deckKey === 'B' ? '#bc13fe' : deckKey === 'C' ? '#10b981' : '#f59e0b',
+    engine, state: deckStates[deckKey], track: tracks[deckKey], bpm: bpmFor(deckKey),
+    onStateChange: handleDeckChange, onSync: handleSync, onPhraseSync: handlePhraseSync,
+    onLoadFile: (file: File) => void handleLoadFromFile(deckKey, file), recording, recordSeconds, onToggleRecord: handleToggleRecord,
+  });
+
+  // DECKS View (Default)
+  const renderDecksView = () => (
+    <div className="grid grid-cols-2 h-full gap-2 p-2 min-h-0" data-view="decks">
+      {activeKeys.slice(0, 2).map((deckKey) => (
+        <div key={deckKey} className="flex flex-col min-h-0">
+          <div className="shrink-0 px-2 py-1.5 text-center">
+            <p className="text-sm font-bold text-white/90 truncate">{tracks[deckKey]?.title ?? t('deck.noTrackFull')}</p>
+            <p className="text-[10px] text-white/40 truncate">{loadingDecks[deckKey] ? t('deck.loading') : deckStates[deckKey].isPlaying ? t('deck.playing') : t('deck.ready')}</p>
+          </div>
+          <div className="flex-1 min-h-0 flex flex-col items-center justify-center gap-2">
+            <TouchDeck {...deckProps(deckKey)} compact={false} className="w-full max-w-[88%] mx-auto" />
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+
+  // MIXER View
+  const renderMixerView = () => (
+    <div className="flex flex-col h-full gap-2 p-2 min-h-0" data-view="mixer">
+      <div className="shrink-0 flex items-center justify-between px-2">
+        <span className="text-xs font-black uppercase tracking-widest text-white/70">🎚️ MIXER</span>
+        <span className="text-[9px] font-mono text-white/35">2 CH</span>
+      </div>
+      <div className="shrink-0 flex flex-col gap-1.5 rounded-xl border border-white/10 bg-black/45 px-2 py-2">
+        <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
+          {(['off', 'filter', 'echo', 'riser', 'brake'] as const).map((mode) => {
+            const active = crossfaderFx === mode;
+            const label = mode === 'off' ? 'OFF' : mode.toUpperCase();
+            return (
+              <button key={mode} type="button" onClick={() => setCrossfaderFx(mode)}
+                className={cn('shrink-0 min-h-[44px] px-2 rounded-lg border text-[9px] font-extrabold uppercase tracking-wide transition-all active:scale-95',
+                  active ? 'text-black border-amber-300 bg-amber-300 shadow-[0_0_10px_rgba(252,211,77,0.55)]' : 'text-white/55 border-white/10 bg-white/5 hover:text-white/85')}
+                aria-pressed={active} aria-label={`Crossfader FX ${label}`}>{label}</button>
+            );
+          })}
+        </div>
+        <div className="w-full">
+          <TouchCrossfader value={crossfader} onChange={handleCrossfaderChange} />
+        </div>
+      </div>
+      <div className="flex-1 min-h-0 flex flex-col gap-2">
+        {activeKeys.slice(0, 2).map((deckKey) => (
+          <div key={deckKey} className="shrink-0 flex items-center gap-2 rounded-xl border border-white/10 bg-black/45 px-2 py-1.5">
+            <span className="w-6 h-6 shrink-0 rounded flex items-center justify-center text-[10px] font-black text-black"
+              style={{ background: deckKey === 'A' ? '#00f3ff' : '#bc13fe', boxShadow: `0 0 8px ${deckKey === 'A' ? '#00f3ff' : '#bc13fe'}66` }}>
+              {deckKey}</span>
+            <MechanicalFader value={deckStates[deckKey].volume} min={0} max={100} onChange={(v) => handleDeckChange(deckKey, { volume: v })} className="flex-1 h-12" />
+            <span className="w-8 shrink-0 text-right text-xs font-mono font-extrabold text-spatial-cyan">{Math.round(deckStates[deckKey].volume)}</span>
+          </div>
+        ))}
+        <div className="shrink-0 flex items-center gap-2 rounded-xl border border-white/10 bg-black/45 px-2 py-1.5">
+          <span className="w-10 shrink-0 text-[9px] font-black uppercase tracking-widest text-white/45">{t('header.master')}</span>
+          <MechanicalFader value={masterVolume} min={0} max={100} onChange={handleMasterVolumeChange} className="flex-1 h-12" />
+          <span className="w-8 shrink-0 text-right text-xs font-mono font-extrabold text-spatial-cyan">{Math.round(masterVolume)}</span>
+        </div>
+      </div>
+    </div>
+  );
+
+  // AUTOMIX View
+  const renderAutomixView = () => (
+    <div className="flex flex-col h-full gap-2 p-2 min-h-0" data-view="automix">
+      <div className="shrink-0 flex items-center justify-between px-2">
+        <span className="text-xs font-black uppercase tracking-widest text-white/70">🤖 AUTOMIX</span>
+        <span className="text-[9px] font-mono text-white/35">{t('automix.ai')}</span>
+      </div>
+      <div className="flex-1 min-h-0 flex flex-col gap-2">
+        <AIDJPanel
+          enabled={aiDjEnabled} onToggle={handleAiDjToggle} vibe={vibe} onVibeChange={setVibe}
+          fromDeck="A" toDeck="B"
+          transitionMode={transitionMode} onTransitionModeChange={setTransitionMode}
+          transitionBeats={transitionBeats} onTransitionBeatsChange={setTransitionBeats}
+          progress={transitionProgress} onMixNow={handleAutoMix} onTakeOver={handleTakeOver} touch
+        />
+        <div className="shrink-0 flex flex-col gap-2 rounded-xl border border-white/10 bg-black/45 p-2">
+          <div className="flex items-center gap-2">
+            <button type="button" onClick={handleAutoMix} className="flex-1 min-h-[48px] rounded-xl border-2 border-spatial-cyan/50 bg-spatial-cyan/15 text-spatial-cyan text-sm font-black uppercase tracking-wider active:scale-95 transition-all shadow-[0_0_16px_rgba(0,243,255,0.2)]">
+              <Zap size={16} className="mx-auto" /> MIX ADESSO
+            </button>
+          </div>
+          <ConsoleDock activeTab={dockTab} onTabChange={setDockTab} engine={engine} deckKeys={activeKeys} activeDeck={targetDeck} onActiveDeckChange={setTargetDeck} states={deckStates} onEQChange={handleEQChange} onDeckChange={handleDeckChange} library={library} targetDeck={targetDeck} onTargetDeckChange={setTargetDeck} onAddFiles={handleAddFiles} onLoadTrack={loadTrack} favorites={favorites} onToggleFavorite={handleToggleFavorite} musicalKey={performanceKey} bpm={performanceBpm} ai={{ enabled: aiDjEnabled, onToggle: handleAiDjToggle, vibe, onVibeChange: setVibe, transitionMode, onTransitionModeChange: setTransitionMode, transitionBeats, onTransitionBeatsChange: setTransitionBeats, progress: transitionProgress, onMixNow: handleAutoMix, onTakeOver: handleTakeOver, advice: aiAdvice }} className="flex-1 min-h-0" />
+        </div>
+      </div>
+    </div>
+  );
+
+  // KEYBOARD View
+  const renderKeyboardView = () => (
+    <div className="flex flex-col h-full min-h-0" data-view="keyboard">
+      <PianoSynthBar className="w-full shrink-0" />
+      <VocalDirectPanel musicalKey={performanceKey} bpm={performanceBpm} className="flex-1 min-h-0" />
+    </div>
+  );
+
+  // KARAOKE View
+  const renderKaraokeView = () => (
+    <div className="flex flex-col h-full min-h-0" data-view="karaoke">
+      <div className="shrink-0 flex items-center justify-between px-2 py-2">
+        <span className="text-xs font-black uppercase tracking-widest text-white/70">🎤 KARAOKE</span>
+      </div>
+      <div className="flex-1 min-h-0 flex items-center justify-center">
+        <div className="text-center p-4">
+          <Users size={48} className="mx-auto text-white/30 mb-2" />
+          <p className="text-white/60 text-sm">{t('karaoke.openExternal')}</p>
+          <button type="button" onClick={openKaraokeWindow} className="mt-4 inline-flex items-center gap-2 min-h-12 px-4 rounded-xl border border-spatial-cyan/50 bg-spatial-cyan/10 text-spatial-cyan text-sm font-black uppercase tracking-wider active:scale-95 transition-all">
+            <Users size={14} /> {t('karaoke.openWindow')}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+
+  // ------------------------------------------------------------
+  // Main Render
+  // ------------------------------------------------------------
+  const centralContent = (() => {
+    switch (currentView) {
+      case 'decks': return renderDecksView();
+      case 'mixer': return renderMixerView();
+      case 'automix': return renderAutomixView();
+      case 'keyboard': return renderKeyboardView();
+      case 'karaoke': return renderKaraokeView();
+    }
+  })();
+
+  const viewTabs: Array<{ id: MobileView; label: string; icon: React.ReactNode }> = [
+    { id: 'decks', label: 'DECKS', icon: <Disc3 size={14} /> },
+    { id: 'mixer', label: 'MIXER', icon: <Zap size={14} /> },
+    { id: 'automix', label: 'AUTOMIX', icon: <Repeat size={14} /> },
+    { id: 'keyboard', label: 'TASTIERA', icon: <Mic size={14} /> },
+    { id: 'karaoke', label: 'KARAOKE', icon: <Users size={14} /> },
+  ];
+
+  return (
+    <div className="fixed inset-0 w-screen h-[100dvh] overflow-hidden flex flex-col select-none touch-manipulation"
+      style={{
+        paddingTop: 'env(safe-area-inset-top)',
+        paddingBottom: 'env(safe-area-inset-bottom)',
+        paddingLeft: 'env(safe-area-inset-left)',
+        paddingRight: 'env(safe-area-inset-right)',
+      }}
+      data-mobile-console-view
+    >
+      {/* FIXED HEADER - h-11 flex-none */}
+      <header className="flex shrink-0 items-center justify-between gap-2 h-11 px-2 border-b border-white/10 bg-black/50 backdrop-blur-sm" style={{ minHeight: '44px' }}>
+        {/* Left: CARICA A */}
+        <div className="flex items-center gap-2 shrink-0">
+          <button type="button" onClick={() => { setTargetDeck('A'); setQuickLoadDeck('A'); }}
+            className="inline-flex items-center gap-1.5 min-h-[44px] px-3 rounded-xl border border-white/15 bg-white/5 text-white/80 text-[10px] font-black uppercase tracking-wider active:scale-95 transition-all"
+            aria-label={t('deck.loadTrackAria') + ' A'}>
+            <Upload size={13} /> A
+          </button>
+        </div>
+
+        {/* Center: Logo NC PRO + VINILE/CDJ + View Selector */}
+        <div className="flex flex-1 items-center justify-center gap-2 min-w-0">
+          <span className="shrink-0 text-xl font-black text-white tracking-widest select-none" style={{ fontFamily: 'Orbitron, Inter, sans-serif' }}>NC PRO</span>
+          <div className="inline-flex rounded-lg border border-white/12 bg-black/45 p-0.5 shrink-0">
+            {(['vinyl', 'cdj'] as const).map((mode) => (
+              <button key={mode} type="button" onClick={() => activeKeys.forEach((dk) => handleDeckChange(dk, { jogMode: mode }))}
+                className={cn('min-h-9 px-3 rounded-md text-[9px] font-black uppercase tracking-widest transition-all',
+                  deckStates[activeKeys[0]]?.jogMode === mode ? mode === 'vinyl' ? 'bg-amber-400/25 text-amber-200' : 'bg-spatial-cyan/20 text-spatial-cyan' : 'text-white/40')}
+                aria-pressed={deckStates[activeKeys[0]]?.jogMode === mode}>
+                {mode === 'vinyl' ? 'VINILE' : 'CDJ'}
+              </button>
+            ))}
+          </div>
+          <div className="flex items-center gap-1 overflow-x-auto no-scrollbar" role="tablist" aria-label={t('hardware.view')}>
+            {viewTabs.map((tab) => (
+              <button key={tab.id} type="button" role="tab" aria-selected={currentView === tab.id}
+                onClick={() => setCurrentView(tab.id)}
+                className={cn('shrink-0 inline-flex items-center gap-1 min-h-[40px] px-2 rounded-lg border text-[8px] font-black uppercase tracking-wider transition-all active:scale-95 whitespace-nowrap',
+                  currentView === tab.id ? 'bg-spatial-cyan/15 border-spatial-cyan/50 text-spatial-cyan' : 'bg-white/[0.04] border-white/10 text-white/55 hover:text-white/85')}>
+                {tab.icon} <span className="hidden sm:inline">{tab.label}</span>
+              </button>
+            ))}
+          </div>
+        </div>
+
+        {/* Right: CARICA B */}
+        <div className="flex items-center gap-2 shrink-0 justify-end">
+          <button type="button" onClick={() => { setTargetDeck('B'); setQuickLoadDeck('B'); }}
+            className="inline-flex items-center gap-1.5 min-h-[44px] px-3 rounded-xl border border-white/15 bg-white/5 text-white/80 text-[10px] font-black uppercase tracking-wider active:scale-95 transition-all"
+            aria-label={t('deck.loadTrackAria') + ' B'}>
+            B <Upload size={13} />
+          </button>
+        </div>
+      </header>
+
+      {/* CENTRAL AREA - flex-1 min-h-0 overflow-hidden */}
+      <main className="flex-1 min-h-0 overflow-hidden relative">
+        {centralContent}
+
+        {/* Back button for Keyboard/Karaoke views */}
+        {(currentView === 'keyboard' || currentView === 'karaoke') && (
+          <button type="button" onClick={() => setCurrentView('decks')}
+            className="absolute top-2 left-2 z-20 inline-flex items-center gap-1 min-h-[44px] px-3 rounded-xl border border-white/15 bg-white/5 text-white/80 text-[10px] font-black uppercase tracking-wider active:scale-95 transition-all shadow-lg"
+            aria-label={t('touch.backToDecks')}>
+            <ChevronLeft size={13} /> DECKS
+          </button>
+        )}
+
+        {/* Side panels for vocals/controls */}
+        {vocalOpen && (
+          <>
+            <div className="fixed inset-0 z-40 bg-black/65 backdrop-blur-sm" onClick={() => setVocalOpen(false)} aria-hidden />
+            <aside className="fixed inset-y-0 left-0 z-50 w-full max-w-[320px] overflow-y-auto overflow-x-hidden border-r border-white/15 bg-[#0a0f1d] shadow-2xl">
+              <div className="flex flex-col gap-2 h-full min-h-0 p-2">
+                <div className="flex items-center justify-between gap-2 shrink-0">
+                  <span className="min-w-0 truncate text-[11px] font-black uppercase tracking-widest text-white/70">🎤 VOCALI</span>
+                  <button type="button" onClick={() => setVocalOpen(false)} className="shrink-0 inline-flex items-center gap-1 min-h-[44px] px-2 rounded-lg border border-white/15 bg-white/5 text-[9px] font-black uppercase tracking-wider text-white/60 active:scale-95"><ChevronLeft size={12} /> NASCONDI</button>
+                </div>
+                <div className="flex-1 min-h-0"><VocalDirectPanel musicalKey={performanceKey} bpm={performanceBpm} /></div>
+              </div>
+            </aside>
+          </>
+        )}
+
+        {/* Quick Load Sheet */}
+        <QuickLoadSheet open={quickLoadDeck !== null} deckKey={quickLoadDeck ?? 'A'} tracks={library} loading={loadingDecks[quickLoadDeck ?? 'A']} onClose={() => setQuickLoadDeck(null)} onDeckChange={setTargetDeck} onLoad={(deck, track) => { void loadTrack(deck, track); setQuickLoadDeck(null); }} onAddFiles={handleAddFiles} onLoadFile={(deck, file) => { setQuickLoadDeck(null); void handleLoadFromFile(deck, file); }} />
+      </main>
+
+      {/* FIXED FOOTER - h-12 flex-none */}
+      <footer className="flex shrink-0 items-center justify-center gap-3 h-12 px-2 border-t border-white/10 bg-black/50 backdrop-blur-sm" style={{ minHeight: '48px' }}>
+        <div className="flex-1 flex items-center justify-center min-w-0 max-w-[calc(100vw-120px)]">
+          <TouchCrossfader value={crossfader} onChange={handleCrossfaderChange} />
+        </div>
+        <div className="flex items-center gap-2 shrink-0">
+          <button type="button" onClick={() => setCurrentView(currentView === 'automix' ? 'decks' : 'automix')} className="inline-flex items-center justify-center min-h-[44px] w-[44px] rounded-xl border border-amber-300/50 bg-amber-500/10 text-amber-200 active:scale-95 transition-all" aria-label={currentView === 'automix' ? t('touch.backToDecks') : t('automix.ai')}>
+            <Zap size={16} />
+          </button>
+        </div>
+      </footer>
+
+      {/* Bottom Dock (Library/AI) */}
+      {dockBottomOpen && (
+        <>
+          <div className="fixed inset-0 z-40 bg-black/65 backdrop-blur-sm" onClick={() => setDockBottomOpen(false)} aria-hidden />
+          <aside className="fixed bottom-0 left-0 right-0 z-50 h-[60vh] max-h-[60vh] border-t border-white/15 bg-[#0a0f1d] shadow-2xl flex flex-col">
+            <ConsoleDock activeTab={dockTab} onTabChange={setDockTab} engine={engine} deckKeys={activeKeys} activeDeck={targetDeck} onActiveDeckChange={setTargetDeck} states={deckStates} onEQChange={handleEQChange} onDeckChange={handleDeckChange} library={library} targetDeck={targetDeck} onTargetDeckChange={setTargetDeck} onAddFiles={handleAddFiles} onLoadTrack={loadTrack} favorites={favorites} onToggleFavorite={handleToggleFavorite} musicalKey={performanceKey} bpm={performanceBpm} ai={{ enabled: aiDjEnabled, onToggle: handleAiDjToggle, vibe, onVibeChange: setVibe, transitionMode, onTransitionModeChange: setTransitionMode, transitionBeats, onTransitionBeatsChange: setTransitionBeats, progress: transitionProgress, onMixNow: handleAutoMix, onTakeOver: handleTakeOver, advice: aiAdvice }} className="flex-1 min-h-0" />
+          </aside>
+        </>
+      )}
+
+      {/* Modals */}
+      <Modal open={eqOpen} onClose={() => setEqOpen(false)} title="🎸 EQ 10-BAND">
+        <EQ10Panel deckKeys={activeKeys} activeDeck={eqDeck} onActiveDeckChange={setEqDeck} states={deckStates} onEQChange={handleEQChange} />
+      </Modal>
+      <Modal open={vocalOpen} onClose={() => setVocalOpen(false)} title="🌌 VOCAL & EPIC SOUND DESIGN" className="max-w-2xl">
+        <VocalPanel musicalKey={performanceKey} bpm={performanceBpm} />
+      </Modal>
+      <Modal open={browserOpen} onClose={() => { setBrowserOpen(false); setBrowserPreset(null); }} title="📁 LIBRERIA BRANI" className="max-w-4xl max-h-[90vh]">
+        <FullBrowser open onClose={() => { setBrowserOpen(false); setBrowserPreset(null); }} initialTab={browserPreset?.tab} initialPlaylist={browserPreset?.playlist} tracks={library} deckKeys={activeKeys} targetDeck={targetDeck} onTargetDeckChange={setTargetDeck} onLoadTrack={loadTrack} favorites={favorites} onToggleFavorite={handleToggleFavorite} onAddFiles={handleAddFiles} />
+      </Modal>
+    </div>
+  );
+}

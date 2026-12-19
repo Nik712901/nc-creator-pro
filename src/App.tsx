@@ -1,7 +1,10 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
+import { Capacitor } from '@capacitor/core';
 import { DJEngineProvider } from '@/context/DJEngineContext';
 import { ConsoleProvider } from '@/ui/store/ConsoleProvider';
+import { InterfaceModeProvider, useInterfaceMode } from '@/context/InterfaceModeContext';
 import NcStudio from '@/ui/components/NcStudio';
+import MobileConsoleView from '@/ui/views/MobileConsoleView';
 import PianoStudioView from '@/ui/views/PianoStudioView';
 import KaraokeProView from '@/ui/views/KaraokeProView';
 
@@ -9,6 +12,38 @@ function standaloneModule(): string | null {
   if (typeof window === 'undefined') return null;
   const params = new URLSearchParams(window.location.search);
   return params.get('module');
+}
+
+function isMobileOrTablet(): boolean {
+  if (typeof window === 'undefined') return false;
+  try {
+    if (Capacitor.isNativePlatform()) return true;
+  } catch {}
+  const width = window.innerWidth;
+  const ua = navigator.userAgent || '';
+  const touchPoints = (navigator.maxTouchPoints ?? 0) > 1;
+  const coarse = window.matchMedia('(pointer: coarse)').matches;
+  const noHover = window.matchMedia('(hover: none)').matches;
+  const isMobileUA = /android|iphone|ipod|mobile/i.test(ua);
+  const isTabletUA = /ipad|tablet/i.test(ua);
+  return width < 1024 || (coarse && noHover) || isMobileUA || isTabletUA || touchPoints;
+}
+
+function AppContent() {
+  const { resolved, deviceClass } = useInterfaceMode();
+  const isMobileLayout = deviceClass === 'smartphone' || deviceClass === 'tablet' || resolved === 'touch';
+
+  if (isMobileLayout) {
+    return <MobileConsoleView />;
+  }
+
+  return (
+    <DJEngineProvider>
+      <ConsoleProvider>
+        <NcStudio />
+      </ConsoleProvider>
+    </DJEngineProvider>
+  );
 }
 
 export default function App() {
@@ -45,10 +80,8 @@ export default function App() {
   }
 
   return (
-    <DJEngineProvider>
-      <ConsoleProvider>
-        <NcStudio />
-      </ConsoleProvider>
-    </DJEngineProvider>
+    <InterfaceModeProvider>
+      <AppContent />
+    </InterfaceModeProvider>
   );
 }
