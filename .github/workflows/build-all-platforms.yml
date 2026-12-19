@@ -59,7 +59,8 @@ jobs:
           path: ${{ matrix.path }}
           if-no-files-found: error
 
-  android:
+  build-android:
+    name: Build Android APK
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -68,7 +69,7 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Setup Node.js
+      - name: Setup Node.js 20
         uses: actions/setup-node@v4
         with:
           node-version: 20
@@ -95,23 +96,15 @@ jobs:
       - name: Remove temporary Freesound files
         run: find android/app/src/main/assets/public -name "freesound_community*" -delete
 
-      - name: Make gradlew executable
-        run: chmod +x android/gradlew
-
       - name: Build Android APK (debug)
         run: |
           cd android
+          chmod +x gradlew
           ./gradlew assembleDebug --no-daemon
-
-      - name: Rename and upload Android APK
-        run: |
-          cd android
-          mv app/build/outputs/apk/debug/app-debug.apk NC-CREATOR-PRO.apk
-        shell: bash
 
       - name: Upload Android APK artifact
         uses: actions/upload-artifact@v4
         with:
           name: NC-CREATOR-PRO-Android-APK
-          path: android/NC-CREATOR-PRO.apk
+          path: android/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
