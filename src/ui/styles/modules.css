@@ -5826,7 +5826,7 @@
   color: #ff8080;
 }
 
-/* ===== MAIN LAYOUT: 78% TOP / 22% BOTTOM (keyboard ridotta) ===== */
+/* ===== MAIN LAYOUT: 68dvh TOP / 32dvh BOTTOM (proporzione rigida 64% plancia / 32% tastiera) ===== */
 .pws-layout {
   display: flex;
   flex-direction: column;
@@ -5836,7 +5836,7 @@
 }
 
 .pws-top-panel {
-  flex: 0 0 78%;
+  flex: 0 0 68dvh;
   min-height: 0;
   display: grid;
   grid-template-columns: minmax(320px, 1.2fr) minmax(400px, 1.5fr) minmax(280px, 1fr);
@@ -7019,11 +7019,11 @@
   border-radius: 4px;
 }
 
-/* ===== BOTTOM 22% - COMPACT KEYBOARD (ridotta da 30%) ===== */
+/* ===== BOTTOM 32dvh - COMPACT KEYBOARD (proporzione rigida 64% plancia / 32% tastiera) ===== */
 .pws-keyboard-section {
-  flex: 0 0 22%;
+  flex: 0 0 32dvh;
   min-height: 0;
-  max-height: 22vh;
+  max-height: 32dvh;
   display: flex;
   flex-direction: column;
   background: var(--bg);
@@ -7042,33 +7042,34 @@
   overflow: hidden;
 }
 
-/* Ruote PITCH/MOD + SUSTAIN/ARP a sinistra dei tasti, CENTRATE verticalmente */
+/* Ruote PITCH/MOD + SUSTAIN/ARP a sinistra dei tasti, in GRIGLIA 2 COLONNE */
 .pws-side-wheels {
-  flex: 0 0 96px;
+  flex: 0 0 140px;
   min-height: 0;
-  display: flex;
-  flex-direction: column;
-  justify-content: center; /* Centrato verticalmente */
-  gap: 8px;
+  display: grid;
+  grid-template-rows: 1fr 1fr auto;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px 6px;
+  justify-content: center;
+  align-content: center;
 }
+
+/* Pitch wheel spans row 1, Mod wheel spans row 2, buttons in row 3 */
+.pws-wheel--bend { grid-row: 1; grid-column: 1 / -1; }
+.pws-wheel--mod { grid-row: 2; grid-column: 1 / -1; }
+.pws-wheels-buttons { grid-row: 3; grid-column: 1 / -1; display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
 
 .pws-side-wheels .pws-wheel {
-  flex: 1;
+  width: 100%;
   min-height: 0;
-}
-
-.pws-wheels-buttons {
-  flex: none;
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
 }
 
 .pws-wheels-buttons .pws-btn {
   width: 100%;
   min-width: 0;
-  height: 34px;
-  padding: 0 6px;
+  height: 36px;
+  padding: 0 8px;
+  font-size: 9px;
 }
 
 .pws-oct-btn {
@@ -7422,8 +7423,8 @@
   }
 
   .pws-keyboard-section {
-    flex: 0 0 34%;
-    max-height: none;
+    flex: 0 0 32dvh;
+    max-height: 32dvh;
     min-height: 190px;
   }
 
@@ -7502,8 +7503,8 @@
   }
   
   .pws-keyboard-section {
-    flex: 0 0 36%;
-    max-height: none;
+    flex: 0 0 32dvh;
+    max-height: 32dvh;
     min-height: 185px;
   }
   
@@ -7667,12 +7668,12 @@
 /* Landscape mobile */
 @media (orientation: landscape) and (max-height: 500px) {
   .pws-top-panel {
-    flex: 0 0 55%;
+    flex: 0 0 calc(100dvh - 32dvh);
   }
   
   .pws-keyboard-section {
-    flex: 0 0 45%;
-    max-height: none;
+    flex: 0 0 32dvh;
+    max-height: 32dvh;
   }
   
   .pws-actions {

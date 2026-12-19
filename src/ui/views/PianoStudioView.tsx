@@ -2001,7 +2001,7 @@ export default function PianoStudioView({ embedded = false, onBack }: PianoStudi
           </div>
         </section>
 
-        {/* BOTTOM 30% - TASTIERA CON RUOTE PITCH/MOD A SINISTRA DEI TASTI */}
+        {/* BOTTOM 32dvh - TASTIERA CON RUOTE PITCH/MOD A SINISTRA DEI TASTI (proporzione rigida 64% plancia / 32% tastiera) */}
         <section className="pws-keyboard-section" role="region" aria-label="Musical Keyboard">
           <div className="pws-keys-layout">
             <div className="pws-side-wheels" aria-label="Ruote pitch bend e modulazione">

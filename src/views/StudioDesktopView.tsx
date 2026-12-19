@@ -66,6 +66,7 @@ function createDeckState(): ProDeckState {
     monitor: false,
     stems: { vocal: true, instr: true, bass: true, kick: true, hihat: true },
     preTrig: false,
+    jogAngle: 0,
   };
 }
 

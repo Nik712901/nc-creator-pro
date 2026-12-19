@@ -3,9 +3,10 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 interface TouchCrossfaderProps {
   value: number;
   onChange: (value: number) => void;
+  className?: string;
 }
 
-function TouchCrossfaderInner({ value, onChange }: TouchCrossfaderProps) {
+function TouchCrossfaderInner({ value, onChange, className }: TouchCrossfaderProps) {
   const ref = useRef<HTMLDivElement>(null);
   const pointerRef = useRef<number | null>(null);
   const valueRef = useRef(value);
@@ -51,7 +52,7 @@ function TouchCrossfaderInner({ value, onChange }: TouchCrossfaderProps) {
   }, [onChange, showBadge]);
 
   return (
-    <div className="flex flex-col gap-1">
+    <div className={`flex flex-col gap-1 ${className ?? ''}`}>
       <div className="flex items-center justify-between text-[10px] font-black uppercase tracking-widest text-white/45">
         <span>A</span>
         <span className="text-white/60">CROSSFADER</span>

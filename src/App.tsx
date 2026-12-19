@@ -8,6 +8,7 @@ import { ProjectProvider } from '@/context/ProjectContext';
 import { GlobalDeckProvider } from '@/context/GlobalDeckContext';
 import { LanguageProvider } from '@/context/LanguageContext';
 import { PerformanceModeProvider } from '@/context/PerformanceModeContext';
+import { LicenseProvider } from '@/licensing/LicenseContext';
 import { ErrorBoundary } from '@/components/common/ErrorBoundary';
 import NcStudio from '@/ui/components/NcStudio';
 import MobileConsoleView from '@/ui/views/MobileConsoleView';
@@ -35,24 +36,26 @@ function isMobileOrTablet(): boolean {
   return width < 1024 || (coarse && noHover) || isMobileUA || isTabletUA || touchPoints;
 }
 
-/** Providers stack richiesti da MobileConsoleView */
+/** Providers stack richiesti da MobileConsoleView — include LicenseProvider per evitare crash useLicense */
 function MobileProviders({ children }: { children: React.ReactNode }) {
   return (
-    <InterfaceModeProvider>
-      <DJEngineProvider>
-        <MasterVolumeProvider>
-          <ProjectProvider>
-            <GlobalDeckProvider>
-              <LanguageProvider>
-                <PerformanceModeProvider>
-                  <ConsoleProvider>{children}</ConsoleProvider>
-                </PerformanceModeProvider>
-              </LanguageProvider>
-            </GlobalDeckProvider>
-          </ProjectProvider>
-        </MasterVolumeProvider>
-      </DJEngineProvider>
-    </InterfaceModeProvider>
+    <LicenseProvider>
+      <InterfaceModeProvider>
+        <DJEngineProvider>
+          <MasterVolumeProvider>
+            <ProjectProvider>
+              <GlobalDeckProvider>
+                <LanguageProvider>
+                  <PerformanceModeProvider>
+                    <ConsoleProvider>{children}</ConsoleProvider>
+                  </PerformanceModeProvider>
+                </LanguageProvider>
+              </GlobalDeckProvider>
+            </ProjectProvider>
+          </MasterVolumeProvider>
+        </DJEngineProvider>
+      </InterfaceModeProvider>
+    </LicenseProvider>
   );
 }
 

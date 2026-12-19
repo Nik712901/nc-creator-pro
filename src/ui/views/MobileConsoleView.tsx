@@ -16,6 +16,12 @@ import { setDeckTitles } from '@/utils/deckTitleStore';
 import { registerQuickLoad } from '@/utils/quickLoadBus';
 import { WavRecorder, downloadBlob } from '@/engine/WavRecorder';
 
+// Import stili console completi per MobileConsoleView
+import '@/ui/styles/console.css';
+import '@/ui/styles/deck.css';
+import '@/ui/styles/responsive-engine.css';
+import '@/ui/styles/mobile-console.css';
+
 const NEUTRAL_EQ = { low: 12, mid: 12, high: 12 };
 const FALLBACK_BPM = 128;
 import { openKaraokeWindow, openDetachedModule, detachedModuleTitle, isElectronDesktop } from '@/utils/detachedWindows';
@@ -50,13 +56,13 @@ import MechanicalFader from '@/components/common/MechanicalFader';
  *  --------------------------------------------------------------------------- */
 
 const INITIAL_DECK_STATES: Record<DeckKey, ProDeckState> = {
-  A: { isPlaying: false, isCue: false, pitch: 0, volume: 85, gain: 50, eq: { ...NEUTRAL_EQ }, eq10: [...NEUTRAL_EQ10], filter: 0, fx: [0, 0, 0], cueOffset: 0, loopIn: null, loopOut: null, isLooping: false, loopBeats: 4, hotCues: Array.from({ length: 8 }, () => null), padMode: 'cue', jogMode: 'vinyl', monitor: false, stems: { vocal: true, instr: true, bass: true, kick: true, hihat: true }, preTrig: false },
-  B: { isPlaying: false, isCue: false, pitch: 0, volume: 85, gain: 50, eq: { ...NEUTRAL_EQ }, eq10: [...NEUTRAL_EQ10], filter: 0, fx: [0, 0, 0], cueOffset: 0, loopIn: null, loopOut: null, isLooping: false, loopBeats: 4, hotCues: Array.from({ length: 8 }, () => null), padMode: 'cue', jogMode: 'vinyl', monitor: false, stems: { vocal: true, instr: true, bass: true, kick: true, hihat: true }, preTrig: false },
-  C: { isPlaying: false, isCue: false, pitch: 0, volume: 85, gain: 50, eq: { ...NEUTRAL_EQ }, eq10: [...NEUTRAL_EQ10], filter: 0, fx: [0, 0, 0], cueOffset: 0, loopIn: null, loopOut: null, isLooping: false, loopBeats: 4, hotCues: Array.from({ length: 8 }, () => null), padMode: 'cue', jogMode: 'vinyl', monitor: false, stems: { vocal: true, instr: true, bass: true, kick: true, hihat: true }, preTrig: false },
-  D: { isPlaying: false, isCue: false, pitch: 0, volume: 85, gain: 50, eq: { ...NEUTRAL_EQ }, eq10: [...NEUTRAL_EQ10], filter: 0, fx: [0, 0, 0], cueOffset: 0, loopIn: null, loopOut: null, isLooping: false, loopBeats: 4, hotCues: Array.from({ length: 8 }, () => null), padMode: 'cue', jogMode: 'vinyl', monitor: false, stems: { vocal: true, instr: true, bass: true, kick: true, hihat: true }, preTrig: false },
+  A: { isPlaying: false, isCue: false, pitch: 0, volume: 85, gain: 50, eq: { ...NEUTRAL_EQ }, eq10: [...NEUTRAL_EQ10], filter: 0, fx: [0, 0, 0], cueOffset: 0, loopIn: null, loopOut: null, isLooping: false, loopBeats: 4, hotCues: Array.from({ length: 8 }, () => null), padMode: 'cue', jogMode: 'vinyl', monitor: false, stems: { vocal: true, instr: true, bass: true, kick: true, hihat: true }, preTrig: false, jogAngle: 0 },
+  B: { isPlaying: false, isCue: false, pitch: 0, volume: 85, gain: 50, eq: { ...NEUTRAL_EQ }, eq10: [...NEUTRAL_EQ10], filter: 0, fx: [0, 0, 0], cueOffset: 0, loopIn: null, loopOut: null, isLooping: false, loopBeats: 4, hotCues: Array.from({ length: 8 }, () => null), padMode: 'cue', jogMode: 'vinyl', monitor: false, stems: { vocal: true, instr: true, bass: true, kick: true, hihat: true }, preTrig: false, jogAngle: 0 },
+  C: { isPlaying: false, isCue: false, pitch: 0, volume: 85, gain: 50, eq: { ...NEUTRAL_EQ }, eq10: [...NEUTRAL_EQ10], filter: 0, fx: [0, 0, 0], cueOffset: 0, loopIn: null, loopOut: null, isLooping: false, loopBeats: 4, hotCues: Array.from({ length: 8 }, () => null), padMode: 'cue', jogMode: 'vinyl', monitor: false, stems: { vocal: true, instr: true, bass: true, kick: true, hihat: true }, preTrig: false, jogAngle: 0 },
+  D: { isPlaying: false, isCue: false, pitch: 0, volume: 85, gain: 50, eq: { ...NEUTRAL_EQ }, eq10: [...NEUTRAL_EQ10], filter: 0, fx: [0, 0, 0], cueOffset: 0, loopIn: null, loopOut: null, isLooping: false, loopBeats: 4, hotCues: Array.from({ length: 8 }, () => null), padMode: 'cue', jogMode: 'vinyl', monitor: false, stems: { vocal: true, instr: true, bass: true, kick: true, hihat: true }, preTrig: false, jogAngle: 0 },
 };
 
-const INITIAL_TRACKS: Record<DeckKey, DeckTrack | null> = { A: null, B: null, C: null, D: null };
+const INITIAL_TRACKS: Record<DeckKey, LibraryTrack | null> = { A: null, B: null, C: null, D: null };
 const INITIAL_LOADING: Record<DeckKey, boolean> = { A: false, B: false, C: false, D: false };
 
 type MobileView = 'decks' | 'mixer' | 'automix' | 'keyboard' | 'karaoke';
@@ -76,7 +82,7 @@ export default function MobileConsoleView({ video = false, automix = false }: Mo
   const { activeDecks: activeKeys, is3dView } = useGlobalDeck();
 
   const [deckStates, setDeckStates] = useState<Record<DeckKey, ProDeckState>>(INITIAL_DECK_STATES);
-  const [tracks, setTracks] = useState<Record<DeckKey, DeckTrack | null>>(INITIAL_TRACKS);
+  const [tracks, setTracks] = useState<Record<DeckKey, LibraryTrack | null>>(INITIAL_TRACKS as Record<DeckKey, LibraryTrack | null>);
   const [loadingDecks, setLoadingDecks] = useState<Record<DeckKey, boolean>>(INITIAL_LOADING);
   const [library, setLibrary] = useState<LibraryTrack[]>([]);
   const [targetDeck, setTargetDeck] = useState<DeckKey>('A');
@@ -485,7 +491,7 @@ export default function MobileConsoleView({ video = false, automix = false }: Mo
       engine.setEQ(deckKey, state.eq); engine.setFilter(deckKey, state.filter);
       engine.setFX(deckKey, 0, state.fx[0]); engine.setFX(deckKey, 1, state.fx[1]); engine.setFX(deckKey, 2, state.fx[2]);
       engine.setRate(deckKey, 1); engine.setLoop(deckKey, null, null, false);
-      setTracks((prev) => ({ ...prev, [deckKey]: { title: track.title, duration: engine.getDuration(deckKey), bpm: track.bpm, key: track.key } }));
+      setTracks((prev) => ({ ...prev, [deckKey]: track }));
       setDeckStates((prev) => ({ ...prev, [deckKey]: { ...prev[deckKey], isPlaying: false, isCue: false, pitch: 0, cueOffset: 0, loopIn: null, loopOut: null, isLooping: false, loopBeats: 4, hotCues: Array.from({ length: 8 }, () => null), eq10: [...NEUTRAL_EQ10], monitor: false } }));
       setTargetDeck(deckKey);
     } catch (error) { console.error(`Impossibile decodificare "${track.title}"`, error); }
@@ -548,14 +554,18 @@ export default function MobileConsoleView({ video = false, automix = false }: Mo
 
   const applyProject = useCallback((incoming: NCProjectFile) => {
     if (incoming.deckStates) { const next = { ...deckStatesRef.current }; (Object.keys(incoming.deckStates) as DeckKey[]).forEach((deckKey) => { const saved = incoming.deckStates?.[deckKey]; if (!saved) return; next[deckKey] = { ...deckStatesRef.current[deckKey], ...saved }; applyDeckStateToEngine(deckKey, next[deckKey]); }); deckStatesRef.current = next; setDeckStates(next); }
-    if (incoming.tracks) { const nextTracks = { ...tracksRef.current }; (Object.keys(incoming.tracks) as DeckKey[]).forEach((deckKey) => { const saved = incoming.tracks?.[deckKey]; if (saved !== undefined) nextTracks[deckKey] = saved; }); tracksRef.current = nextTracks; setTracks(nextTracks); }
+    if (incoming.tracks) { const nextTracks = { ...tracksRef.current }; (Object.keys(incoming.tracks) as DeckKey[]).forEach((deckKey) => { const saved = incoming.tracks?.[deckKey]; if (saved) { 
+      // Convert DeckTrack to LibraryTrack by finding in library or creating minimal
+      const libTrack = library.find(t => t.title === saved.title);
+      nextTracks[deckKey] = libTrack ?? { ...saved, id: `restored-${deckKey}-${Date.now()}`, file: new File([''], saved.title), artist: '', album: '', genre: '', year: 0, artwork: null } as LibraryTrack;
+    }}); tracksRef.current = nextTracks; setTracks(nextTracks); }
     if (incoming.bpmOverrides) setBpmOverrides({ ...incoming.bpmOverrides });
     if (typeof incoming.crossfader === 'number') { setCrossfader(incoming.crossfader); engine.setCrossfader(incoming.crossfader); }
     if (typeof incoming.masterVolume === 'number') { setMasterVolume(incoming.masterVolume); engine.setMasterVolume(incoming.masterVolume); }
     if (incoming.favorites) setFavorites([...incoming.favorites]);
     if (incoming.videoTransition) setVideoTransition(incoming.videoTransition);
     replaceVocalSettings(incoming.vocal);
-  }, [applyDeckStateToEngine, engine]);
+  }, [applyDeckStateToEngine, engine, library]);
 
   useEffect(() => project.register({ getProject: buildProject, applyProject }), [project, buildProject, applyProject]);
 
@@ -577,61 +587,153 @@ export default function MobileConsoleView({ video = false, automix = false }: Mo
     onLoadFile: (file: File) => void handleLoadFromFile(deckKey, file), recording, recordSeconds, onToggleRecord: handleToggleRecord,
   });
 
-  // DECKS View (Default)
+  // DECKS View (Default) — Griglia 2 colonne rigida, giradischi 3D, tasti circolari luminosi
   const renderDecksView = () => (
-    <div className="grid grid-cols-2 h-full gap-2 p-2 min-h-0" data-view="decks">
-      {activeKeys.slice(0, 2).map((deckKey) => (
-        <div key={deckKey} className="flex flex-col min-h-0">
-          <div className="shrink-0 px-2 py-1.5 text-center">
-            <p className="text-sm font-bold text-white/90 truncate">{tracks[deckKey]?.title ?? t('deck.noTrackFull')}</p>
-            <p className="text-[10px] text-white/40 truncate">{loadingDecks[deckKey] ? t('deck.loading') : deckStates[deckKey].isPlaying ? t('deck.playing') : t('deck.ready')}</p>
+    <div className="mcv-view mcv-decks-view" data-view="decks">
+      <div className="mcv-decks-grid">
+        {activeKeys.slice(0, 2).map((deckKey) => (
+          <div key={deckKey} className={`mcv-deck-column mcv-deck-${deckKey.toLowerCase()}`}>
+            <div className="mcv-deck-head">
+              <p className="mcv-deck-title">{tracks[deckKey]?.title ?? t('deck.noTrackFull')}</p>
+              <p className="mcv-deck-status">
+                {loadingDecks[deckKey] ? t('deck.loading') : deckStates[deckKey].isPlaying ? t('deck.playing') : t('deck.ready')}
+              </p>
+            </div>
+            <div className="mcv-platter-wrap">
+              {deckStates[deckKey].jogMode === 'vinyl' ? (
+                <div className="mcv-turntable" data-deck={deckKey}>
+                  <div className="tt-housing" />
+                  <div className="tt-plinth" />
+                  <div className="tt-platter">
+                    <div className="tt-rim" />
+                    <div className="tt-strobe" />
+                    <div className="tt-rotor" style={{ transform: `rotate(${deckStates[deckKey].jogAngle || 0}deg)` }}>
+                      <div className="tt-vinyl">
+                        <div className="tt-grooves" />
+                        <div className="tt-light-band" />
+                      </div>
+                    </div>
+                    <div className="tt-sheen" />
+                    <div className="tt-notch" />
+                    <div className="tt-label">
+                      <div className="mcv-deck-signature">DJ-NCAY PRO</div>
+                      <div className="tt-bpm">
+                        <span className="tt-bpm__value">{Math.round(bpmFor(deckKey))}</span>
+                        <span className="tt-bpm__unit">BPM</span>
+                      </div>
+                    </div>
+                    <div className="tt-center-hit" />
+                    {deckStates[deckKey].isLooping && (
+                      <div className="tt-loop-badge">{deckStates[deckKey].loopBeats} BEATS</div>
+                    )}
+                    {!tracks[deckKey] && <div className="tt-idle">NO TRACK</div>}
+                  </div>
+                  <svg className="tt-arm" viewBox="0 0 200 200" preserveAspectRatio="none">
+                    <g className={`tt-arm-group ${deckStates[deckKey].isPlaying ? 'is-lit' : ''}`} style={{ transform: `rotate(${deckStates[deckKey].jogAngle || 0}deg)` }}>
+                      <path d="M100 100 L40 40" stroke="#1a1d24" stroke-width="12" stroke-linecap="round" fill="none" filter="drop-shadow(0 4px 5px rgba(0,0,0,0.55))" />
+                      <circle cx="40" cy="40" r="18" fill="#0d0f13" stroke="#2a2f38" stroke-width="1.5" />
+                      <circle cx="40" cy="40" r="6" className="tt-stylus-led" />
+                      <circle cx="40" cy="40" r="9" className="tt-stylus-glow" />
+                    </g>
+                  </svg>
+                </div>
+              ) : (
+                <div className="mcv-cdj cdj-jog" data-deck={deckKey}>
+                  <div className="cdj-housing" />
+                  <div className="cdj-chassis" />
+                  <div className="cdj-led-ring">
+                    <div className="cdj-led-ring__rotor" style={{ transform: `rotate(${deckStates[deckKey].jogAngle || 0}deg)` }} />
+                  </div>
+                  <div className="cdj-platter" style={{ transform: `rotate(${deckStates[deckKey].jogAngle || 0}deg)` }}>
+                    <div className="cdj-brushed">
+                      <div className="cdj-brushed__grain" />
+                    </div>
+                    <div className="cdj-notch" />
+                    <div className="cdj-touch-ring" />
+                  </div>
+                  <div className="cdj-display">
+                    <svg className="cdj-wave" viewBox="0 0 100 100" preserveAspectRatio="none">
+                      <circle cx="50" cy="50" r="42" fill="none" stroke="currentColor" stroke-width="1.5" stroke-dasharray="4 6" opacity="0.3" />
+                    </svg>
+                    <div className="cdj-screen">
+                      {tracks[deckKey] ? (
+                        <img className="cdj-cover cover-art" src={URL.createObjectURL(tracks[deckKey].file as unknown as Blob)} alt={tracks[deckKey].title} />
+                      ) : (
+                        <div className="cdj-cover" style={{ background: 'var(--input-bg)', display: 'flex', alignItems: 'center', justifyContent: 'center', width: '38%', aspectRatio: '1', borderRadius: '14%' }}>
+                          <span style={{ fontFamily: 'Orbitron', fontSize: '10px', fontWeight: 800, color: 'var(--muted)' }}>NO TRACK</span>
+                        </div>
+                      )}
+                      <div className="cdj-screen__bpm">
+                        <strong>{Math.round(bpmFor(deckKey))}</strong>
+                        <span>BPM</span>
+                      </div>
+                      <div className="cdj-screen__time">
+                        <span className="cdj-screen__elapsed">{formatTime(engine.getPosition(deckKey))}</span>
+                        <span className="cdj-screen__remain">/ {formatTime(engine.getDuration(deckKey) || 0)}</span>
+                      </div>
+                    </div>
+                  </div>
+                  <div className="cdj-center-hit" />
+                  {deckStates[deckKey].isLooping && (
+                    <div className="cdj-loop-badge">{deckStates[deckKey].loopBeats} BEATS</div>
+                  )}
+                  {!tracks[deckKey] && <div className="cdj-idle">NO TRACK</div>}
+                </div>
+              )}
+            </div>
+            <div className="mcv-transport-row">
+              <button type="button" className={`mcv-transport-btn mcv-transport-btn--play ${deckStates[deckKey].isPlaying ? 'is-playing' : ''}`} onClick={() => handleVideoCommand(deckKey, deckStates[deckKey].isPlaying ? 'pause' : 'play')} aria-label={deckStates[deckKey].isPlaying ? t('deck.pause') : t('deck.play')}>
+                {deckStates[deckKey].isPlaying ? <Pause size={16} /> : <Play size={16} />}
+              </button>
+              <button type="button" className="mcv-transport-btn mcv-transport-btn--sync" onClick={() => handleSync(deckKey)} aria-label={t('deck.sync')}>
+                <Repeat size={14} />
+              </button>
+              <button type="button" className="mcv-transport-btn mcv-transport-btn--cue" onClick={() => handleCueControl(deckKey)} aria-label={deckStates[deckKey].isCue ? t('deck.cueClear') : t('deck.cueSet')}>
+                <RotateCcw size={14} />
+              </button>
+            </div>
           </div>
-          <div className="flex-1 min-h-0 flex flex-col items-center justify-center gap-2">
-            <TouchDeck {...deckProps(deckKey)} compact={false} className="w-full max-w-[88%] mx-auto" />
-          </div>
-        </div>
-      ))}
+        ))}
+      </div>
     </div>
   );
 
-  // MIXER View
+  // MIXER View — Canali verticali + Crossfader orizzontale + CFX pills
   const renderMixerView = () => (
-    <div className="flex flex-col h-full gap-2 p-2 min-h-0" data-view="mixer">
-      <div className="shrink-0 flex items-center justify-between px-2">
-        <span className="text-xs font-black uppercase tracking-widest text-white/70">🎚️ MIXER</span>
-        <span className="text-[9px] font-mono text-white/35">2 CH</span>
+    <div className="mcv-view mcv-mixer-view" data-view="mixer">
+      <div className="mcv-mixer-header">
+        <span className="mcv-mixer-title">🎚️ MIXER</span>
+        <span className="mcv-mixer-ch-count">2 CH</span>
       </div>
-      <div className="shrink-0 flex flex-col gap-1.5 rounded-xl border border-white/10 bg-black/45 px-2 py-2">
-        <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
-          {(['off', 'filter', 'echo', 'riser', 'brake'] as const).map((mode) => {
-            const active = crossfaderFx === mode;
-            const label = mode === 'off' ? 'OFF' : mode.toUpperCase();
-            return (
-              <button key={mode} type="button" onClick={() => setCrossfaderFx(mode)}
-                className={cn('shrink-0 min-h-[44px] px-2 rounded-lg border text-[9px] font-extrabold uppercase tracking-wide transition-all active:scale-95',
-                  active ? 'text-black border-amber-300 bg-amber-300 shadow-[0_0_10px_rgba(252,211,77,0.55)]' : 'text-white/55 border-white/10 bg-white/5 hover:text-white/85')}
-                aria-pressed={active} aria-label={`Crossfader FX ${label}`}>{label}</button>
-            );
-          })}
-        </div>
-        <div className="w-full">
-          <TouchCrossfader value={crossfader} onChange={handleCrossfaderChange} />
-        </div>
+      <div className="mcv-cfx-pills" role="radiogroup" aria-label={t('mixer.crossfaderFx')}>
+        {(['off', 'filter', 'echo', 'riser', 'brake'] as const).map((mode) => {
+          const active = crossfaderFx === mode;
+          const label = mode === 'off' ? 'OFF' : mode.toUpperCase();
+          return (
+            <button key={mode} type="button" role="radio" aria-checked={active} onClick={() => setCrossfaderFx(mode)}
+              className={`mcv-cfx-pill ${active ? 'is-active' : ''}`} aria-label={`Crossfader FX ${label}`}>{label}</button>
+          );
+        })}
       </div>
-      <div className="flex-1 min-h-0 flex flex-col gap-2">
+      <div className="mcv-crossfader-wrap">
+        <TouchCrossfader value={crossfader} onChange={handleCrossfaderChange} className="mcv-crossfader" />
+      </div>
+      <div className="mcv-channels">
         {activeKeys.slice(0, 2).map((deckKey) => (
-          <div key={deckKey} className="shrink-0 flex items-center gap-2 rounded-xl border border-white/10 bg-black/45 px-2 py-1.5">
-            <span className="w-6 h-6 shrink-0 rounded flex items-center justify-center text-[10px] font-black text-black"
-              style={{ background: deckKey === 'A' ? '#00f3ff' : '#bc13fe', boxShadow: `0 0 8px ${deckKey === 'A' ? '#00f3ff' : '#bc13fe'}66` }}>
-              {deckKey}</span>
-            <MechanicalFader value={deckStates[deckKey].volume} min={0} max={100} onChange={(v) => handleDeckChange(deckKey, { volume: v })} className="flex-1 h-12" />
-            <span className="w-8 shrink-0 text-right text-xs font-mono font-extrabold text-spatial-cyan">{Math.round(deckStates[deckKey].volume)}</span>
+          <div key={deckKey} className={`mcv-channel-strip mcv-deck-${deckKey.toLowerCase()}`}>
+            <span className="mcv-channel-badge">{deckKey}</span>
+            <div className="mcv-channel-fader">
+              <MechanicalFader value={deckStates[deckKey].volume} min={0} max={100} onChange={(v) => handleDeckChange(deckKey, { volume: v })} className="h-16" />
+            </div>
+            <span className="mcv-channel-value">{Math.round(deckStates[deckKey].volume)}</span>
           </div>
         ))}
-        <div className="shrink-0 flex items-center gap-2 rounded-xl border border-white/10 bg-black/45 px-2 py-1.5">
-          <span className="w-10 shrink-0 text-[9px] font-black uppercase tracking-widest text-white/45">{t('header.master')}</span>
-          <MechanicalFader value={masterVolume} min={0} max={100} onChange={handleMasterVolumeChange} className="flex-1 h-12" />
-          <span className="w-8 shrink-0 text-right text-xs font-mono font-extrabold text-spatial-cyan">{Math.round(masterVolume)}</span>
+        <div className="mcv-master-strip">
+          <span className="mcv-master-label">{t('header.master')}</span>
+          <div className="mcv-master-fader">
+            <MechanicalFader value={masterVolume} min={0} max={100} onChange={handleMasterVolumeChange} className="h-16" />
+          </div>
+          <span className="mcv-master-value">{Math.round(masterVolume)}</span>
         </div>
       </div>
     </div>
@@ -639,7 +741,7 @@ export default function MobileConsoleView({ video = false, automix = false }: Mo
 
   // AUTOMIX View
   const renderAutomixView = () => (
-    <div className="flex flex-col h-full gap-2 p-2 min-h-0" data-view="automix">
+    <div className="mcv-view mcv-automix-view" data-view="automix">
       <div className="shrink-0 flex items-center justify-between px-2">
         <span className="text-xs font-black uppercase tracking-widest text-white/70">🤖 AUTOMIX</span>
         <span className="text-[9px] font-mono text-white/35">{t('automix.ai')}</span>
@@ -666,7 +768,7 @@ export default function MobileConsoleView({ video = false, automix = false }: Mo
 
   // KEYBOARD View
   const renderKeyboardView = () => (
-    <div className="flex flex-col h-full min-h-0" data-view="keyboard">
+    <div className="mcv-view mcv-keyboard-view" data-view="keyboard">
       <PianoSynthBar className="w-full shrink-0" />
       <VocalDirectPanel musicalKey={performanceKey} bpm={performanceBpm} className="flex-1 min-h-0" />
     </div>
@@ -674,7 +776,7 @@ export default function MobileConsoleView({ video = false, automix = false }: Mo
 
   // KARAOKE View
   const renderKaraokeView = () => (
-    <div className="flex flex-col h-full min-h-0" data-view="karaoke">
+    <div className="mcv-view mcv-karaoke-view" data-view="karaoke">
       <div className="shrink-0 flex items-center justify-between px-2 py-2">
         <span className="text-xs font-black uppercase tracking-widest text-white/70">🎤 KARAOKE</span>
       </div>
@@ -689,6 +791,13 @@ export default function MobileConsoleView({ video = false, automix = false }: Mo
       </div>
     </div>
   );
+
+  // Helper for time formatting
+  const formatTime = (seconds: number): string => {
+    const mins = Math.floor(seconds / 60);
+    const secs = Math.floor(seconds % 60);
+    return `${mins}:${secs.toString().padStart(2, '0')}`;
+  };
 
   // ------------------------------------------------------------
   // Main Render
@@ -711,71 +820,55 @@ export default function MobileConsoleView({ video = false, automix = false }: Mo
     { id: 'karaoke', label: 'KARAOKE', icon: <Users size={14} /> },
   ];
 
+  const jogMode = deckStates[activeKeys[0]]?.jogMode ?? 'vinyl';
+
   return (
-    <div className="fixed inset-0 w-screen h-[100dvh] overflow-hidden flex flex-col select-none touch-manipulation"
-      style={{
-        paddingTop: 'env(safe-area-inset-top)',
-        paddingBottom: 'env(safe-area-inset-bottom)',
-        paddingLeft: 'env(safe-area-inset-left)',
-        paddingRight: 'env(safe-area-inset-right)',
-      }}
-      data-mobile-console-view
-    >
-      {/* FIXED HEADER - h-11 flex-none */}
-      <header className="flex shrink-0 items-center justify-between gap-2 h-11 px-2 border-b border-white/10 bg-black/50 backdrop-blur-sm" style={{ minHeight: '44px' }}>
+    <div className="mobile-console-view" data-mobile-console-view>
+      {/* FIXED TOPBAR - h-11 (44px) flex items-center justify-between */}
+      <header className="mcv-topbar">
         {/* Left: CARICA A */}
-        <div className="flex items-center gap-2 shrink-0">
-          <button type="button" onClick={() => { setTargetDeck('A'); setQuickLoadDeck('A'); }}
-            className="inline-flex items-center gap-1.5 min-h-[44px] px-3 rounded-xl border border-white/15 bg-white/5 text-white/80 text-[10px] font-black uppercase tracking-wider active:scale-95 transition-all"
-            aria-label={t('deck.loadTrackAria') + ' A'}>
+        <div className="mcv-topbar__left">
+          <button type="button" className="mcv-load-btn" onClick={() => { setTargetDeck('A'); setQuickLoadDeck('A'); }} aria-label={t('deck.loadTrackAria') + ' A'}>
             <Upload size={13} /> A
           </button>
         </div>
 
         {/* Center: Logo NC PRO + VINILE/CDJ + View Selector */}
-        <div className="flex flex-1 items-center justify-center gap-2 min-w-0">
-          <span className="shrink-0 text-xl font-black text-white tracking-widest select-none" style={{ fontFamily: 'Orbitron, Inter, sans-serif' }}>NC PRO</span>
-          <div className="inline-flex rounded-lg border border-white/12 bg-black/45 p-0.5 shrink-0">
+        <div className="mcv-topbar__center">
+          <span className="mcv-logo">NC PRO</span>
+          <div className="mcv-jog-toggle" role="group" aria-label={t('hardware.jogMode')}>
             {(['vinyl', 'cdj'] as const).map((mode) => (
-              <button key={mode} type="button" onClick={() => activeKeys.forEach((dk) => handleDeckChange(dk, { jogMode: mode }))}
-                className={cn('min-h-9 px-3 rounded-md text-[9px] font-black uppercase tracking-widest transition-all',
-                  deckStates[activeKeys[0]]?.jogMode === mode ? mode === 'vinyl' ? 'bg-amber-400/25 text-amber-200' : 'bg-spatial-cyan/20 text-spatial-cyan' : 'text-white/40')}
-                aria-pressed={deckStates[activeKeys[0]]?.jogMode === mode}>
+              <button key={mode} type="button" className={`mcv-jog-toggle__btn ${jogMode === mode ? 'is-active' : ''}`} onClick={() => activeKeys.forEach((dk) => handleDeckChange(dk, { jogMode: mode }))} aria-pressed={jogMode === mode}>
                 {mode === 'vinyl' ? 'VINILE' : 'CDJ'}
               </button>
             ))}
           </div>
-          <div className="flex items-center gap-1 overflow-x-auto no-scrollbar" role="tablist" aria-label={t('hardware.view')}>
+          <div className="mcv-view-tabs" role="tablist" aria-label={t('hardware.view')}>
             {viewTabs.map((tab) => (
               <button key={tab.id} type="button" role="tab" aria-selected={currentView === tab.id}
                 onClick={() => setCurrentView(tab.id)}
-                className={cn('shrink-0 inline-flex items-center gap-1 min-h-[40px] px-2 rounded-lg border text-[8px] font-black uppercase tracking-wider transition-all active:scale-95 whitespace-nowrap',
-                  currentView === tab.id ? 'bg-spatial-cyan/15 border-spatial-cyan/50 text-spatial-cyan' : 'bg-white/[0.04] border-white/10 text-white/55 hover:text-white/85')}>
-                {tab.icon} <span className="hidden sm:inline">{tab.label}</span>
+                className={`mcv-view-tab ${currentView === tab.id ? 'is-active' : ''}`}>
+                {tab.icon} <span>{tab.label}</span>
               </button>
             ))}
           </div>
         </div>
 
         {/* Right: CARICA B */}
-        <div className="flex items-center gap-2 shrink-0 justify-end">
-          <button type="button" onClick={() => { setTargetDeck('B'); setQuickLoadDeck('B'); }}
-            className="inline-flex items-center gap-1.5 min-h-[44px] px-3 rounded-xl border border-white/15 bg-white/5 text-white/80 text-[10px] font-black uppercase tracking-wider active:scale-95 transition-all"
-            aria-label={t('deck.loadTrackAria') + ' B'}>
+        <div className="mcv-topbar__right">
+          <button type="button" className="mcv-load-btn" onClick={() => { setTargetDeck('B'); setQuickLoadDeck('B'); }} aria-label={t('deck.loadTrackAria') + ' B'}>
             B <Upload size={13} />
           </button>
         </div>
       </header>
 
       {/* CENTRAL AREA - flex-1 min-h-0 overflow-hidden */}
-      <main className="flex-1 min-h-0 overflow-hidden relative">
+      <main className="mcv-main">
         {centralContent}
 
         {/* Back button for Keyboard/Karaoke views */}
         {(currentView === 'keyboard' || currentView === 'karaoke') && (
-          <button type="button" onClick={() => setCurrentView('decks')}
-            className="absolute top-2 left-2 z-20 inline-flex items-center gap-1 min-h-[44px] px-3 rounded-xl border border-white/15 bg-white/5 text-white/80 text-[10px] font-black uppercase tracking-wider active:scale-95 transition-all shadow-lg"
-            aria-label={t('touch.backToDecks')}>
+          <button type="button" className="mcv-back-btn" onClick={() => setCurrentView('decks')} aria-label={t('touch.backToDecks')}>
             <ChevronLeft size={13} /> DECKS
           </button>
         )}
@@ -783,15 +876,15 @@ export default function MobileConsoleView({ video = false, automix = false }: Mo
         {/* Side panels for vocals/controls */}
         {vocalOpen && (
           <>
-            <div className="fixed inset-0 z-40 bg-black/65 backdrop-blur-sm" onClick={() => setVocalOpen(false)} aria-hidden />
-            <aside className="fixed inset-y-0 left-0 z-50 w-full max-w-[320px] overflow-y-auto overflow-x-hidden border-r border-white/15 bg-[#0a0f1d] shadow-2xl">
-              <div className="flex flex-col gap-2 h-full min-h-0 p-2">
-                <div className="flex items-center justify-between gap-2 shrink-0">
-                  <span className="min-w-0 truncate text-[11px] font-black uppercase tracking-widest text-white/70">🎤 VOCALI</span>
-                  <button type="button" onClick={() => setVocalOpen(false)} className="shrink-0 inline-flex items-center gap-1 min-h-[44px] px-2 rounded-lg border border-white/15 bg-white/5 text-[9px] font-black uppercase tracking-wider text-white/60 active:scale-95"><ChevronLeft size={12} /> NASCONDI</button>
-                </div>
-                <div className="flex-1 min-h-0"><VocalDirectPanel musicalKey={performanceKey} bpm={performanceBpm} /></div>
+            <div className="mcv-vocal-overlay" onClick={() => setVocalOpen(false)} aria-hidden />
+            <aside className="mcv-vocal-panel">
+              <div className="mcv-vocal-panel__header">
+                <span className="mcv-vocal-panel__title">🎤 VOCALI</span>
+                <button type="button" className="mcv-vocal-panel__close" onClick={() => setVocalOpen(false)}>
+                  <ChevronLeft size={12} /> NASCONDI
+                </button>
               </div>
+              <div className="flex-1 min-h-0"><VocalDirectPanel musicalKey={performanceKey} bpm={performanceBpm} /></div>
             </aside>
           </>
         )}
@@ -800,15 +893,13 @@ export default function MobileConsoleView({ video = false, automix = false }: Mo
         <QuickLoadSheet open={quickLoadDeck !== null} deckKey={quickLoadDeck ?? 'A'} tracks={library} loading={loadingDecks[quickLoadDeck ?? 'A']} onClose={() => setQuickLoadDeck(null)} onDeckChange={setTargetDeck} onLoad={(deck, track) => { void loadTrack(deck, track); setQuickLoadDeck(null); }} onAddFiles={handleAddFiles} onLoadFile={(deck, file) => { setQuickLoadDeck(null); void handleLoadFromFile(deck, file); }} />
       </main>
 
-      {/* FIXED FOOTER - h-12 flex-none */}
-      <footer className="flex shrink-0 items-center justify-center gap-3 h-12 px-2 border-t border-white/10 bg-black/50 backdrop-blur-sm" style={{ minHeight: '48px' }}>
-        <div className="flex-1 flex items-center justify-center min-w-0 max-w-[calc(100vw-120px)]">
+      {/* FIXED FOOTER - h-12 (52px) flex items-center justify-center */}
+      <footer className="mcv-footer">
+        <div className="mcv-footer__xfader">
           <TouchCrossfader value={crossfader} onChange={handleCrossfaderChange} />
         </div>
-        <div className="flex items-center gap-2 shrink-0">
-          <button type="button" onClick={() => setCurrentView(currentView === 'automix' ? 'decks' : 'automix')} className="inline-flex items-center justify-center min-h-[44px] w-[44px] rounded-xl border border-amber-300/50 bg-amber-500/10 text-amber-200 active:scale-95 transition-all" aria-label={currentView === 'automix' ? t('touch.backToDecks') : t('automix.ai')}>
-            <Zap size={16} />
-          </button>
+        <div className="mcv-footer__automix" onClick={() => setCurrentView(currentView === 'automix' ? 'decks' : 'automix')} aria-label={currentView === 'automix' ? t('touch.backToDecks') : t('automix.ai')}>
+          <Zap size={18} />
         </div>
       </footer>
 

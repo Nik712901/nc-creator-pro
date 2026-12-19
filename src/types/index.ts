@@ -65,6 +65,8 @@ export interface ProDeckState {
   stems: Record<string, boolean>;
   /** PRE-TRIG: quantizza avvio PLAY/STEMS al prossimo beat 1. */
   preTrig: boolean;
+  /** Angolo di rotazione del jog wheel (gradi) per animazione visiva. */
+  jogAngle: number;
 }
 
 /** Modalità di transizione video per il MASTER VIDEO OUT. */
