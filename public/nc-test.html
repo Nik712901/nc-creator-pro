@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="it">
+  <head>
+    <meta charset="UTF-8" />
+    <title>NC Test Harness</title>
+    <style>
+      html, body { margin: 0; padding: 0; background: #222; }
+      #frame {
+        display: block;
+        margin: 0;
+        border: 0;
+        background: #000;
+      }
+    </style>
+  </head>
+  <body>
+    <iframe id="frame" src="/"></iframe>
+    <script>
+      const params = new URLSearchParams(window.location.search);
+      const w = parseInt(params.get('w') || '1440', 10);
+      const h = parseInt(params.get('h') || '900', 10);
+      const src = params.get('src') || '/';
+      const frame = document.getElementById('frame');
+      frame.style.width = w + 'px';
+      frame.style.height = h + 'px';
+      frame.src = src;
+    </script>
+  </body>
+</html>

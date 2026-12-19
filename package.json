@@ -36,10 +36,10 @@
     "tailwind-merge": "^2.5.5"
   },
   "devDependencies": {
-    "@capacitor/android": "^6.0.0",
-    "@capacitor/cli": "^6.0.0",
-    "@capacitor/core": "^6.0.0",
-    "@capacitor/ios": "^6.0.0",
+    "@capacitor/android": "^4.0.0",
+    "@capacitor/cli": "^4.0.0",
+    "@capacitor/core": "^4.0.0",
+    "@capacitor/ios": "^4.0.0",
     "@eslint/js": "^9.15.0",
     "@types/node": "^26.6.11",
     "@types/qrcode": "^1.5.6",

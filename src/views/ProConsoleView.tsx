@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import ProDeck from '@/components/pro/ProDeck';
 import ProMixer, { DECK_ACCENTS } from '@/components/pro/ProMixer';
 import WaveformRow from '@/components/pro/WaveformRow';
@@ -63,6 +63,20 @@ import type {
 
 const FALLBACK_BPM = 128;
 const NEUTRAL_EQ = { low: 12, mid: 12, high: 12 };
+/** Rappresenta il rapporto di scala per schermi piccoli < 1024×600.
+ *  scale = Math.min(window.innerWidth / 1080, window.innerHeight / 640)
+ *  Applica transform + dimensioni logiche al contenitore radice in modo che la consolle
+ *  appaia sempre proporzionata al 100% dello schermo senza tagli né sovrapposizioni.
+ */
+function useSmallScreenScale(): number {
+  if (typeof window === 'undefined') return 1;
+  const width = window.innerWidth;
+  const height = window.innerHeight;
+  if (width < 1024 || height < 600) {
+    return Math.min(width / 1080, height / 640);
+  }
+  return 1;
+}
 
 function createDeckState(): ProDeckState {
   return {
@@ -1439,9 +1453,19 @@ export default function ProConsoleView({ video = false, automix = false }: ProCo
   );
 
   if (resolved === 'touch' && video) {
+    const scale = useSmallScreenScale();
+    const logicalWidth = 1080 / scale;
+    const logicalHeight = 640 / scale;
     return (
       <>
-        <div className="touch-console h-full w-full overflow-y-auto overflow-x-hidden touch-manipulation">
+        <div className="touch-console h-full w-full overflow-y-auto overflow-x-hidden touch-manipulation"
+          style={{
+            transformOrigin: 'top left',
+            transform: `scale(${scale})`,
+            width: `${logicalWidth}px`,
+            height: `${logicalHeight}px`,
+          }}
+        >
           <div className="min-h-full flex flex-col gap-3 p-2 pb-8">
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               {(['A', 'B'] as DeckKey[]).map((deckKey) => (

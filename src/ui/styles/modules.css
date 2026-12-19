@@ -5826,7 +5826,7 @@
   color: #ff8080;
 }
 
-/* ===== MAIN LAYOUT: 68dvh TOP / 32dvh BOTTOM (proporzione rigida 64% plancia / 32% tastiera) ===== */
+/* ===== MAIN LAYOUT: plancia elastica TOP / tastiera fissa 20dvh (max 170px) BOTTOM ===== */
 .pws-layout {
   display: flex;
   flex-direction: column;
@@ -5836,7 +5836,7 @@
 }
 
 .pws-top-panel {
-  flex: 0 0 68dvh;
+  flex: 1 1 auto;
   min-height: 0;
   display: grid;
   grid-template-columns: minmax(320px, 1.2fr) minmax(400px, 1.5fr) minmax(280px, 1fr);
@@ -5971,8 +5971,8 @@
   flex: 1;
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 6px;
-  padding: 10px;
+  gap: 5px;
+  padding: 8px;
   overflow-y: auto;
   overflow-x: hidden;
 }
@@ -5988,12 +5988,18 @@
   border-radius: 3px;
 }
 
+/* Cella strumento compatta (py-1 px-2, testo small): numero + etichetta sulla
+   stessa riga, famiglia sotto. Le 6 righe della griglia 2x6 restano 100%
+   visibili senza tagli (slot 01–12). */
 .pws-bank-btn {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 3px;
-  padding: 8px 10px;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  grid-template-rows: auto auto;
+  column-gap: 6px;
+  row-gap: 1px;
+  align-items: center;
+  align-content: center;
+  padding: 4px 8px;
   border-radius: 8px;
   font-family: Inter, sans-serif;
   font-size: 11px;
@@ -6023,22 +6029,28 @@
 }
 
 .pws-bank__num {
+  grid-column: 1;
+  grid-row: 1;
   font-family: Orbitron, Inter, sans-serif;
-  font-size: 9px;
+  font-size: 8px;
   font-weight: 800;
   color: var(--muted);
 }
 
 .pws-bank__label {
+  grid-column: 2;
+  grid-row: 1;
   font-family: Orbitron, Inter, sans-serif;
-  font-size: 11px;
+  font-size: 10px;
   font-weight: 800;
   letter-spacing: 0.02em;
-  line-height: 1.25;
+  line-height: 1.2;
   color: var(--text);
   text-shadow: 0 0 8px color-mix(in srgb, var(--accent) 30%, transparent);
-  white-space: normal;
-  overflow-wrap: anywhere;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  min-width: 0;
 }
 
 .pws-bank-btn.is-active .pws-bank__label,
@@ -6048,12 +6060,18 @@
 }
 
 .pws-bank__group {
-  font-size: 7.5px;
+  grid-column: 2;
+  grid-row: 2;
+  font-size: 6.5px;
   font-weight: 600;
   letter-spacing: 0.05em;
   text-transform: uppercase;
   color: var(--accent);
   opacity: 0.75;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  min-width: 0;
 }
 
 /* ===== SAMPLER / SEQUENCER SECTION ===== */
@@ -6114,6 +6132,16 @@
   color: var(--accent-contrast);
   background: linear-gradient(180deg, color-mix(in srgb, var(--accent) 85%, white), var(--accent));
   box-shadow: 0 0 10px -2px var(--glow);
+}
+
+.pws-pad-mode-btn--play-stop {
+  color: var(--accent);
+  background: var(--accent-contrast);
+  box-shadow: 0 0 8px var(--accent);
+}
+
+.pws-pad-mode-btn--play-stop:hover {
+  background: color-mix(in srgb, var(--accent) 90%, white);
 }
 
 .pws-pad-grid {
@@ -7019,11 +7047,11 @@
   border-radius: 4px;
 }
 
-/* ===== BOTTOM 32dvh - COMPACT KEYBOARD (proporzione rigida 64% plancia / 32% tastiera) ===== */
+/* ===== BOTTOM 20dvh (max 170px) - COMPACT KEYBOARD: tutta la plancia sopra ===== */
 .pws-keyboard-section {
-  flex: 0 0 32dvh;
+  flex: 0 0 20dvh;
   min-height: 0;
-  max-height: 32dvh;
+  max-height: 170px;
   display: flex;
   flex-direction: column;
   background: var(--bg);
@@ -7036,28 +7064,30 @@
   flex: 1;
   min-height: 0;
   display: flex;
-  align-items: center; /* Centra verticalmente PITCH/MOD con i tasti */
+  align-items: stretch; /* PITCH/MOD a tutta altezza: +0.0 e 0% centrati dentro il box */
   gap: 10px;
   padding: 8px 12px 10px;
   overflow: hidden;
 }
 
-/* Ruote PITCH/MOD + SUSTAIN/ARP a sinistra dei tasti, in GRIGLIA 2 COLONNE */
+/* Ruote PITCH/MOD + SUSTAIN/ARP a sinistra dei tasti: PITCH e MOD AFFIANCATI
+   in grid-cols-2 (grid-template-columns: 1fr 1fr), riga 2 = tasti SUSTAIN/ARP.
+   Le ruote occupano tutta l'altezza disponibile: +0.0 e 0% restano centrati
+   dentro il riquadro senza tagli. */
 .pws-side-wheels {
   flex: 0 0 140px;
   min-height: 0;
   display: grid;
-  grid-template-rows: 1fr 1fr auto;
+  grid-template-rows: minmax(0, 1fr) auto;
   grid-template-columns: 1fr 1fr;
-  gap: 8px 6px;
-  justify-content: center;
-  align-content: center;
+  gap: 6px;
+  align-content: stretch;
 }
 
-/* Pitch wheel spans row 1, Mod wheel spans row 2, buttons in row 3 */
-.pws-wheel--bend { grid-row: 1; grid-column: 1 / -1; }
-.pws-wheel--mod { grid-row: 2; grid-column: 1 / -1; }
-.pws-wheels-buttons { grid-row: 3; grid-column: 1 / -1; display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+/* PITCH a sinistra, MOD a destra, sulla stessa riga; bottoni sotto su tutta la larghezza */
+.pws-wheel--bend { grid-row: 1; grid-column: 1; }
+.pws-wheel--mod { grid-row: 1; grid-column: 2; }
+.pws-wheels-buttons { grid-row: 2; grid-column: 1 / -1; display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
 
 .pws-side-wheels .pws-wheel {
   width: 100%;
@@ -7293,7 +7323,9 @@
   background: linear-gradient(180deg, rgba(255,255,255,0.08), transparent);
 }
 
-/* Ruote PITCH / MOD (colonna a sinistra della tastiera) */
+/* Ruote PITCH / MOD (affiancate a sinistra della tastiera).
+   overflow hidden + track elastico: etichetta e valore (+0.0 / 0%) restano
+   sempre dentro il riquadro, centrati, a qualsiasi altezza. */
 .pws-wheel {
   flex: 1;
   display: flex;
@@ -7308,21 +7340,24 @@
   touch-action: none;
   cursor: ns-resize;
   min-height: 0;
+  overflow: hidden;
 }
 
 .pws-wheel__label {
+  flex: none;
   font-family: Orbitron, Inter, sans-serif;
   font-size: 7.5px;
   font-weight: 800;
   letter-spacing: 0.08em;
   color: var(--muted);
   text-transform: uppercase;
+  white-space: nowrap;
 }
 
 .pws-wheel__track {
   flex: 1;
   width: 22px;
-  min-height: 50px;
+  min-height: 0;
   position: relative;
   border-radius: 999px;
   background: var(--well);
@@ -7350,11 +7385,13 @@
 }
 
 .pws-wheel__value {
+  flex: none;
   font-family: Orbitron, Inter, sans-serif;
   font-size: 8.5px;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
   color: var(--accent);
+  white-space: nowrap;
 }
 
 .pws-btn {
@@ -7423,9 +7460,9 @@
   }
 
   .pws-keyboard-section {
-    flex: 0 0 32dvh;
-    max-height: 32dvh;
-    min-height: 190px;
+    flex: 0 0 20dvh;
+    max-height: 170px;
+    min-height: 0;
   }
 
   .pws-left-column,
@@ -7503,11 +7540,11 @@
   }
   
   .pws-keyboard-section {
-    flex: 0 0 32dvh;
-    max-height: 32dvh;
-    min-height: 185px;
+    flex: 0 0 20dvh;
+    max-height: 170px;
+    min-height: 0;
   }
-  
+
   .pws-banks-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 4px;
@@ -7515,7 +7552,8 @@
   }
 
   .pws-bank-btn {
-    padding: 5px 6px;
+    padding: 3px 6px;
+    column-gap: 4px;
   }
 
   .pws-bank__label {
@@ -7668,39 +7706,61 @@
 /* Landscape mobile */
 @media (orientation: landscape) and (max-height: 500px) {
   .pws-top-panel {
-    flex: 0 0 calc(100dvh - 32dvh);
+    flex: 1 1 auto;
   }
-  
+
   .pws-keyboard-section {
-    flex: 0 0 32dvh;
-    max-height: 32dvh;
+    flex: 0 0 20dvh;
+    max-height: 170px;
+    min-height: 0;
   }
-  
+
   .pws-actions {
     padding: 2px;
   }
-  
+
   .pws-action-btn {
     padding: 4px 8px;
     font-size: 9px;
   }
-  
+
   .pws-key-white {
-    min-height: 70px;
+    min-height: 40px;
   }
-  
+
+  /* Ruote PITCH/MOD affiancate ultra-compatte: valori sempre dentro il box */
   .pws-wheel {
-    min-height: 50px;
+    min-height: 0;
+    padding: 2px 4px;
+    gap: 2px;
   }
-  
+
+  .pws-wheel__label {
+    font-size: 6.5px;
+  }
+
+  .pws-wheel__value {
+    font-size: 7.5px;
+  }
+
+  .pws-wheel__track {
+    width: 16px;
+  }
+
+  .pws-keys-layout {
+    padding: 4px 6px 6px;
+    gap: 6px;
+  }
+
   .pws-side-wheels {
-    flex: 0 0 74px;
+    flex: 0 0 92px;
+    gap: 4px;
   }
 
   .pws-wheels-buttons .pws-btn {
     min-width: 0;
-    height: 26px;
-    font-size: 7.5px;
+    height: 22px;
+    font-size: 7px;
   }
 
   .pws-knobs-grid {

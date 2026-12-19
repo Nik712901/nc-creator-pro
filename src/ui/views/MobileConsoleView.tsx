@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Capacitor } from '@capacitor/core';
-import { ChevronLeft, Disc3, Loader2, Mic, MicOff, Pause, Play, Repeat, Settings, Upload, Users, X, Zap, RotateCcw, SkipBack, SkipForward } from 'lucide-react';
+import { Bot, ChevronLeft, Disc3, Hand, Loader2, Mic, MicOff, Pause, Play, Repeat, Settings, Sparkles, Upload, Users, Wand2, X, Zap, RotateCcw, SkipBack, SkipForward } from 'lucide-react';
 import { useDJEngine } from '@/context/DJEngineContext';
 import { useInterfaceMode } from '@/context/InterfaceModeContext';
 import { useMasterVolume } from '@/context/MasterVolumeContext';
@@ -32,10 +32,10 @@ import type { NCProjectFile } from '@/utils/projectFile';
 import { toggleAppFullscreen } from '@/utils/fullscreen';
 import PianoSynthBar from '@/components/pro/PianoSynthBar';
 import VocalDirectPanel from '@/components/pro/VocalDirectPanel';
-import TouchCrossfader from '@/components/touch/TouchCrossfader';
 import TouchDeck from '@/components/touch/TouchDeck';
-import AIDJPanel from '@/components/pro/AIDJPanel';
 import ConsoleDock, { type DockTab } from '@/components/pro/ConsoleDock';
+import PianoStudioView from '@/ui/views/PianoStudioView';
+import KaraokeProView from '@/ui/views/KaraokeProView';
 import TrackBrowser from '@/components/pro/TrackBrowser';
 import SamplerPanel from '@/components/pro/SamplerPanel';
 import QuickLoadSheet from '@/components/pro/QuickLoadSheet';
@@ -65,7 +65,85 @@ const INITIAL_DECK_STATES: Record<DeckKey, ProDeckState> = {
 const INITIAL_TRACKS: Record<DeckKey, LibraryTrack | null> = { A: null, B: null, C: null, D: null };
 const INITIAL_LOADING: Record<DeckKey, boolean> = { A: false, B: false, C: false, D: false };
 
+/** Vibe AI DJ per il pannello AUTOMIX mobile (stessi id di AIDJPanel). */
+const AUTOMIX_VIBES: Array<{ id: AIDjVibe; label: string; color: string }> = [
+  { id: 'party', label: 'Party', color: '#f59e0b' },
+  { id: 'chill', label: 'Chill', color: '#38bdf8' },
+  { id: 'trance', label: 'Trance Euphoria', color: '#bc13fe' },
+  { id: 'club', label: 'Club Peak', color: '#00f3ff' },
+];
+
+/** Modalità di transizione per il pannello AUTOMIX mobile. */
+const AUTOMIX_MODES: Array<{ id: TransitionMode; label: string }> = [
+  { id: 'bass-swap', label: 'Bass Swap' },
+  { id: 'filter', label: 'Filter' },
+  { id: 'echo', label: 'Echo' },
+];
+
 type MobileView = 'decks' | 'mixer' | 'automix' | 'keyboard' | 'karaoke';
+
+/** ---------------------------------------------------------------------------
+ *  MobileCrossfader — crossfader dedicated con etichette separate A | CROSSFADER | B
+ *  (il TouchCrossfader condiviso usa classi Tailwind non compilate nel bundle:
+ *  qui etichette e barra sono stilizzate con CSS dedicado mcv-xcross-*).
+ *  --------------------------------------------------------------------------- */
+function MobileCrossfader({ value, onChange }: { value: number; onChange: (value: number) => void }) {
+  const trackRef = useRef<HTMLDivElement>(null);
+  const pointerRef = useRef<number | null>(null);
+  const percent = ((value + 1) / 2) * 100;
+
+  const apply = useCallback((clientX: number) => {
+    const el = trackRef.current;
+    if (!el) return;
+    const rect = el.getBoundingClientRect();
+    const ratio = Math.min(Math.max((clientX - rect.left) / Math.max(rect.width, 1), 0), 1);
+    onChange(Math.round((ratio * 2 - 1) * 100) / 100);
+  }, [onChange]);
+
+  const release = (event: React.PointerEvent<HTMLDivElement>) => {
+    if (pointerRef.current !== event.pointerId) return;
+    pointerRef.current = null;
+    if (event.currentTarget.hasPointerCapture(event.pointerId)) event.currentTarget.releasePointerCapture(event.pointerId);
+  };
+
+  return (
+    <div className="mcv-xcross">
+      <div className="mcv-xcross__labels" aria-hidden="true">
+        <span className="mcv-xcross__side mcv-xcross__side--a">A</span>
+        <span className="mcv-xcross__title">CROSSFADER</span>
+        <span className="mcv-xcross__side mcv-xcross__side--b">B</span>
+      </div>
+      <div
+        ref={trackRef}
+        className="mcv-xcross__track"
+        role="slider"
+        aria-label="Crossfader"
+        aria-valuemin={-1}
+        aria-valuemax={1}
+        aria-valuenow={value}
+        tabIndex={0}
+        onPointerDown={(event) => {
+          if (pointerRef.current !== null) return;
+          pointerRef.current = event.pointerId;
+          event.currentTarget.setPointerCapture(event.pointerId);
+          apply(event.clientX);
+        }}
+        onPointerMove={(event) => {
+          if (pointerRef.current !== event.pointerId) return;
+          apply(event.clientX);
+        }}
+        onPointerUp={release}
+        onPointerCancel={release}
+      >
+        <div className="mcv-xcross__rail" />
+        <div className="mcv-xcross__center" />
+        <div className="mcv-xcross__cap" style={{ left: `calc(${percent}% - 25px)` }}>
+          <span className="mcv-xcross__grip" />
+        </div>
+      </div>
+    </div>
+  );
+}
 
 interface MobileConsoleViewProps {
   video?: boolean;
@@ -140,29 +218,6 @@ export default function MobileConsoleView({ video = false, automix = false }: Mo
   deckStatesRef.current = deckStates;
   tracksRef.current = tracks;
   crossfaderRef.current = crossfader;
-
-  // ------------------------------------------------------------
-  // Rilevamento piattaforma mobile/nativa per attivazione automatica
-  // ------------------------------------------------------------
-  const isNativePlatform = useMemo(() => {
-    try {
-      return Capacitor.isNativePlatform();
-    } catch {
-      return false;
-    }
-  }, []);
-
-  const isMobileDevice = useMemo(() => {
-    if (typeof window === 'undefined') return false;
-    const width = window.innerWidth;
-    const ua = navigator.userAgent || '';
-    const touchPoints = (navigator.maxTouchPoints ?? 0) > 1;
-    const coarse = window.matchMedia('(pointer: coarse)').matches;
-    const noHover = window.matchMedia('(hover: none)').matches;
-    const isMobileUA = /android|iphone|ipod|mobile/i.test(ua);
-    const isTabletUA = /ipad|tablet/i.test(ua);
-    return isNativePlatform || width < 1024 || (coarse && noHover) || isMobileUA || isTabletUA || touchPoints;
-  }, [isNativePlatform]);
 
   // Sync deck titles for TopBar
   useEffect(() => {
@@ -630,8 +685,8 @@ export default function MobileConsoleView({ video = false, automix = false }: Mo
                   </div>
                   <svg className="tt-arm" viewBox="0 0 200 200" preserveAspectRatio="none">
                     <g className={`tt-arm-group ${deckStates[deckKey].isPlaying ? 'is-lit' : ''}`} style={{ transform: `rotate(${deckStates[deckKey].jogAngle || 0}deg)` }}>
-                      <path d="M100 100 L40 40" stroke="#1a1d24" stroke-width="12" stroke-linecap="round" fill="none" filter="drop-shadow(0 4px 5px rgba(0,0,0,0.55))" />
-                      <circle cx="40" cy="40" r="18" fill="#0d0f13" stroke="#2a2f38" stroke-width="1.5" />
+                      <path d="M100 100 L40 40" stroke="#1a1d24" strokeWidth={12} strokeLinecap="round" fill="none" filter="drop-shadow(0 4px 5px rgba(0,0,0,0.55))" />
+                      <circle cx="40" cy="40" r="18" fill="#0d0f13" stroke="#2a2f38" strokeWidth={1.5} />
                       <circle cx="40" cy="40" r="6" className="tt-stylus-led" />
                       <circle cx="40" cy="40" r="9" className="tt-stylus-glow" />
                     </g>
@@ -683,13 +738,16 @@ export default function MobileConsoleView({ video = false, automix = false }: Mo
             </div>
             <div className="mcv-transport-row">
               <button type="button" className={`mcv-transport-btn mcv-transport-btn--play ${deckStates[deckKey].isPlaying ? 'is-playing' : ''}`} onClick={() => handleVideoCommand(deckKey, deckStates[deckKey].isPlaying ? 'pause' : 'play')} aria-label={deckStates[deckKey].isPlaying ? t('deck.pause') : t('deck.play')}>
-                {deckStates[deckKey].isPlaying ? <Pause size={16} /> : <Play size={16} />}
+                {deckStates[deckKey].isPlaying ? <Pause size={15} /> : <Play size={15} />}
+                <span className="mcv-transport-btn__label">{deckStates[deckKey].isPlaying ? 'PAUSA' : 'PLAY'}</span>
               </button>
               <button type="button" className="mcv-transport-btn mcv-transport-btn--sync" onClick={() => handleSync(deckKey)} aria-label={t('deck.sync')}>
-                <Repeat size={14} />
+                <Repeat size={13} />
+                <span className="mcv-transport-btn__label">SYNC</span>
               </button>
               <button type="button" className="mcv-transport-btn mcv-transport-btn--cue" onClick={() => handleCueControl(deckKey)} aria-label={deckStates[deckKey].isCue ? t('deck.cueClear') : t('deck.cueSet')}>
-                <RotateCcw size={14} />
+                <RotateCcw size={13} />
+                <span className="mcv-transport-btn__label">CUE</span>
               </button>
             </div>
           </div>
@@ -716,7 +774,7 @@ export default function MobileConsoleView({ video = false, automix = false }: Mo
         })}
       </div>
       <div className="mcv-crossfader-wrap">
-        <TouchCrossfader value={crossfader} onChange={handleCrossfaderChange} className="mcv-crossfader" />
+        <MobileCrossfader value={crossfader} onChange={handleCrossfaderChange} />
       </div>
       <div className="mcv-channels">
         {activeKeys.slice(0, 2).map((deckKey) => (
@@ -739,56 +797,108 @@ export default function MobileConsoleView({ video = false, automix = false }: Mo
     </div>
   );
 
-  // AUTOMIX View
-  const renderAutomixView = () => (
-    <div className="mcv-view mcv-automix-view" data-view="automix">
-      <div className="shrink-0 flex items-center justify-between px-2">
-        <span className="text-xs font-black uppercase tracking-widest text-white/70">🤖 AUTOMIX</span>
-        <span className="text-[9px] font-mono text-white/35">{t('automix.ai')}</span>
-      </div>
-      <div className="flex-1 min-h-0 flex flex-col gap-2">
-        <AIDJPanel
-          enabled={aiDjEnabled} onToggle={handleAiDjToggle} vibe={vibe} onVibeChange={setVibe}
-          fromDeck="A" toDeck="B"
-          transitionMode={transitionMode} onTransitionModeChange={setTransitionMode}
-          transitionBeats={transitionBeats} onTransitionBeatsChange={setTransitionBeats}
-          progress={transitionProgress} onMixNow={handleAutoMix} onTakeOver={handleTakeOver} touch
-        />
-        <div className="shrink-0 flex flex-col gap-2 rounded-xl border border-white/10 bg-black/45 p-2">
-          <div className="flex items-center gap-2">
-            <button type="button" onClick={handleAutoMix} className="flex-1 min-h-[48px] rounded-xl border-2 border-spatial-cyan/50 bg-spatial-cyan/15 text-spatial-cyan text-sm font-black uppercase tracking-wider active:scale-95 transition-all shadow-[0_0_16px_rgba(0,243,255,0.2)]">
-              <Zap size={16} className="mx-auto" /> MIX ADESSO
+  // AUTOMIX View — pannello mobile dedicato: scuro, pulito, pulsanti distanziati
+  const renderAutomixView = () => {
+    const percent = Math.min(100, Math.max(0, transitionProgress * 100));
+    return (
+      <div className="mcv-view mcv-automix-view" data-view="automix">
+        <div className="mcv-automix-scroll">
+          <div className="mcv-automix-head">
+            <span className="mcv-automix-title">🤖 AUTOMIX</span>
+            <span className="mcv-automix-sub">{t('automix.ai')}</span>
+          </div>
+
+          <div className="mcv-automix-row">
+            <button type="button" className={`mcv-automix-power ${aiDjEnabled ? 'is-on' : ''}`} onClick={handleAiDjToggle} aria-pressed={aiDjEnabled}>
+              <Bot size={14} /> AI DJ {aiDjEnabled ? 'ON' : 'OFF'}
+            </button>
+            <button type="button" className="mcv-automix-takeover" onClick={handleTakeOver}>
+              <Hand size={13} /> TAKE OVER
             </button>
           </div>
-          <ConsoleDock activeTab={dockTab} onTabChange={setDockTab} engine={engine} deckKeys={activeKeys} activeDeck={targetDeck} onActiveDeckChange={setTargetDeck} states={deckStates} onEQChange={handleEQChange} onDeckChange={handleDeckChange} library={library} targetDeck={targetDeck} onTargetDeckChange={setTargetDeck} onAddFiles={handleAddFiles} onLoadTrack={loadTrack} favorites={favorites} onToggleFavorite={handleToggleFavorite} musicalKey={performanceKey} bpm={performanceBpm} ai={{ enabled: aiDjEnabled, onToggle: handleAiDjToggle, vibe, onVibeChange: setVibe, transitionMode, onTransitionModeChange: setTransitionMode, transitionBeats, onTransitionBeatsChange: setTransitionBeats, progress: transitionProgress, onMixNow: handleAutoMix, onTakeOver: handleTakeOver, advice: aiAdvice }} className="flex-1 min-h-0" />
-        </div>
-      </div>
-    </div>
-  );
 
-  // KEYBOARD View
-  const renderKeyboardView = () => (
-    <div className="mcv-view mcv-keyboard-view" data-view="keyboard">
-      <PianoSynthBar className="w-full shrink-0" />
-      <VocalDirectPanel musicalKey={performanceKey} bpm={performanceBpm} className="flex-1 min-h-0" />
-    </div>
-  );
+          <div className="mcv-automix-group">
+            <span className="mcv-automix-group-label">VIBE</span>
+            <div className="mcv-automix-pills">
+              {AUTOMIX_VIBES.map((item) => (
+                <button
+                  key={item.id}
+                  type="button"
+                  className={`mcv-automix-pill ${vibe === item.id ? 'is-active' : ''}`}
+                  style={vibe === item.id ? { background: item.color, boxShadow: `0 0 12px ${item.color}88` } : undefined}
+                  onClick={() => setVibe(item.id)}
+                  aria-pressed={vibe === item.id}
+                >
+                  {item.label}
+                </button>
+              ))}
+            </div>
+          </div>
 
-  // KARAOKE View
-  const renderKaraokeView = () => (
-    <div className="mcv-view mcv-karaoke-view" data-view="karaoke">
-      <div className="shrink-0 flex items-center justify-between px-2 py-2">
-        <span className="text-xs font-black uppercase tracking-widest text-white/70">🎤 KARAOKE</span>
-      </div>
-      <div className="flex-1 min-h-0 flex items-center justify-center">
-        <div className="text-center p-4">
-          <Users size={48} className="mx-auto text-white/30 mb-2" />
-          <p className="text-white/60 text-sm">{t('karaoke.openExternal')}</p>
-          <button type="button" onClick={openKaraokeWindow} className="mt-4 inline-flex items-center gap-2 min-h-12 px-4 rounded-xl border border-spatial-cyan/50 bg-spatial-cyan/10 text-spatial-cyan text-sm font-black uppercase tracking-wider active:scale-95 transition-all">
-            <Users size={14} /> {t('karaoke.openWindow')}
+          <div className="mcv-automix-group">
+            <span className="mcv-automix-group-label">TRANSIZIONE</span>
+            <div className="mcv-automix-pills">
+              {AUTOMIX_MODES.map((mode) => (
+                <button
+                  key={mode.id}
+                  type="button"
+                  className={`mcv-automix-pill mcv-automix-pill--mode ${transitionMode === mode.id ? 'is-active' : ''}`}
+                  onClick={() => setTransitionMode(mode.id)}
+                  aria-pressed={transitionMode === mode.id}
+                >
+                  {mode.label}
+                </button>
+              ))}
+              {([8, 16] as const).map((beats) => (
+                <button
+                  key={beats}
+                  type="button"
+                  className={`mcv-automix-pill mcv-automix-pill--beats ${transitionBeats === beats ? 'is-active' : ''}`}
+                  onClick={() => setTransitionBeats(beats)}
+                  aria-pressed={transitionBeats === beats}
+                >
+                  {beats} BEAT
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div className="mcv-automix-progress">
+            <span className="mcv-automix-progress__decks">A → B</span>
+            <div className="mcv-automix-progress__bar">
+              <div className="mcv-automix-progress__fill" style={{ width: `${percent}%` }} />
+              <span className="mcv-automix-progress__text">
+                {percent > 0 && percent < 100 ? `MIX ${Math.round(percent)}%` : aiDjEnabled ? 'AI READY' : 'MANUAL'}
+              </span>
+            </div>
+          </div>
+
+          <div className="mcv-automix-advice" title={aiAdvice}>
+            <Sparkles size={12} />
+            <span>{aiAdvice}</span>
+          </div>
+
+          <button type="button" className="mcv-automix-mixnow" onClick={handleAutoMix}>
+            <Wand2 size={15} /> MIX ADESSO
           </button>
         </div>
       </div>
+    );
+  };
+
+  // KEYBOARD View — vera PianoStudioView a schermo intero (fixed inset-0),
+  // con pulsante "Torna alla Consolle DJ" già funzionante via onBack.
+  const renderKeyboardView = () => (
+    <div className="mcv-fullscreen-overlay" data-view="keyboard-overlay">
+      <PianoStudioView embedded onBack={() => setCurrentView('decks')} />
+    </div>
+  );
+
+  // KARAOKE View — vera KaraokeProView a schermo intero (fixed inset-0),
+  // con pulsante "Torna alla Consolle DJ" già funzionante via onBack.
+  const renderKaraokeView = () => (
+    <div className="mcv-fullscreen-overlay" data-view="karaoke-overlay">
+      <KaraokeProView embedded onBack={() => setCurrentView('decks')} />
     </div>
   );
 
@@ -866,13 +976,6 @@ export default function MobileConsoleView({ video = false, automix = false }: Mo
       <main className="mcv-main">
         {centralContent}
 
-        {/* Back button for Keyboard/Karaoke views */}
-        {(currentView === 'keyboard' || currentView === 'karaoke') && (
-          <button type="button" className="mcv-back-btn" onClick={() => setCurrentView('decks')} aria-label={t('touch.backToDecks')}>
-            <ChevronLeft size={13} /> DECKS
-          </button>
-        )}
-
         {/* Side panels for vocals/controls */}
         {vocalOpen && (
           <>
@@ -896,7 +999,7 @@ export default function MobileConsoleView({ video = false, automix = false }: Mo
       {/* FIXED FOOTER - h-12 (52px) flex items-center justify-center */}
       <footer className="mcv-footer">
         <div className="mcv-footer__xfader">
-          <TouchCrossfader value={crossfader} onChange={handleCrossfaderChange} />
+          <MobileCrossfader value={crossfader} onChange={handleCrossfaderChange} />
         </div>
         <div className="mcv-footer__automix" onClick={() => setCurrentView(currentView === 'automix' ? 'decks' : 'automix')} aria-label={currentView === 'automix' ? t('touch.backToDecks') : t('automix.ai')}>
           <Zap size={18} />

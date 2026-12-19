@@ -1417,6 +1417,15 @@ export default function PianoStudioView({ embedded = false, onBack }: PianoStudi
                   >
                     SAMPLE
                   </button>
+                  <button
+                    type="button"
+                    className="pws-pad-mode-btn pws-pad-mode-btn--play-stop"
+                    onClick={() => setSeqOn((v) => !v)}
+                    title={seqOn ? 'Ferma sequencer' : 'Avvia sequencer a tempo con BPM'}
+                  >
+                    {seqOn ? <X size={12} /> : <Play size={12} />}
+                    {seqOn ? 'STOP' : 'PLAY SEQ'}
+                  </button>
                 </div>
               </div>
               <div
