@@ -9,6 +9,7 @@ import { LanguageProvider } from '@/context/LanguageContext';
 import { PerformanceModeProvider } from '@/context/PerformanceModeContext';
 import { LicenseProvider } from '@/licensing/LicenseContext';
 import { ErrorBoundary } from '@/components/common/ErrorBoundary';
+import { ViewportZoomProvider } from '@/context/ViewportZoomContext';
 import ProConsoleView from '@/views/ProConsoleView';
 import PianoStudioView from '@/ui/views/PianoStudioView';
 import KaraokeProView from '@/ui/views/KaraokeProView';
@@ -69,7 +70,9 @@ function AppContent() {
                 <LanguageProvider>
                   <PerformanceModeProvider>
                     <ErrorBoundary>
-                      <ProConsoleView />
+                      <ViewportZoomProvider>
+                        <ProConsoleView />
+                      </ViewportZoomProvider>
                     </ErrorBoundary>
                   </PerformanceModeProvider>
                 </LanguageProvider>

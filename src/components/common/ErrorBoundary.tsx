@@ -46,7 +46,7 @@ export class ErrorBoundary extends Component<Props, State> {
             ⚠️ Errore dell'applicazione
           </h1>
           <p style={{ fontSize: '16px', color: '#ccc', marginBottom: '24px', maxWidth: '500px' }}>
-            Si è verificato un errore imprevisto. L'interfaccia mobile non può essere caricata.
+            Si è verificato un errore imprevisto nell'applicazione
           </p>
           {this.state.error && (
             <details style={{ textAlign: 'left', maxWidth: '600px', width: '100%' }}>
