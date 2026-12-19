@@ -7,7 +7,7 @@ buildscript {
         mavenCentral()
     }
     dependencies {
-        classpath 'com.android.tools.build:gradle:4.2.2'
+        classpath 'com.android.tools.build:gradle:7.4.2'
         classpath 'com.google.gms:google-services:4.3.15'
 
         // NOTE: Do not place your application dependencies here; they belong
@@ -21,6 +21,12 @@ allprojects {
     repositories {
         google()
         mavenCentral()
+    }
+    configurations.all {
+        // Kotlin 1.8+ ha integrato le classi jdk7/jdk8 in kotlin-stdlib:
+        // i vecchi artefatti separati (1.6.21) causano classi duplicate.
+        exclude group: 'org.jetbrains.kotlin', module: 'kotlin-stdlib-jdk7'
+        exclude group: 'org.jetbrains.kotlin', module: 'kotlin-stdlib-jdk8'
     }
 }
 
