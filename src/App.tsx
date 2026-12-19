@@ -10,6 +10,7 @@ import { PerformanceModeProvider } from '@/context/PerformanceModeContext';
 import { LicenseProvider } from '@/licensing/LicenseContext';
 import { ErrorBoundary } from '@/components/common/ErrorBoundary';
 import { ViewportZoomProvider } from '@/context/ViewportZoomContext';
+import { JogZoomProvider } from '@/context/JogZoomContext';
 import ProConsoleView from '@/views/ProConsoleView';
 import PianoStudioView from '@/ui/views/PianoStudioView';
 import KaraokeProView from '@/ui/views/KaraokeProView';
@@ -71,7 +72,9 @@ function AppContent() {
                   <PerformanceModeProvider>
                     <ErrorBoundary>
                       <ViewportZoomProvider>
-                        <ProConsoleView />
+                        <JogZoomProvider>
+                          <ProConsoleView />
+                        </JogZoomProvider>
                       </ViewportZoomProvider>
                     </ErrorBoundary>
                   </PerformanceModeProvider>

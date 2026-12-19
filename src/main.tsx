@@ -1,9 +1,14 @@
 import React from 'react';
 import ReactDOM from 'react-dom/client';
-import App from './App';
+// Tailwind base/components/utilities + regole globali (index.css).
+// Deve essere importato per primo: senza questo file la build perde tutte le utility.
+import './index.css';
+// Fogli di stile della console (tokens, layout, controls, deck, center, views,
+// overlays, modules, phone, responsive-engine) + temi aggiuntivi.
 import './ui/styles/console.css';
 import './ui/styles/signature.css';
 import './ui/styles/acid-rave.css';
+import App from './App';
 import { toggleAppFullscreen } from './utils/fullscreen';
 
 // F11 = schermo intero reale (Electron IPC oppure requestFullscreen su Web/Android).
