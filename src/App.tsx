@@ -3,6 +3,12 @@ import { Capacitor } from '@capacitor/core';
 import { DJEngineProvider } from '@/context/DJEngineContext';
 import { ConsoleProvider } from '@/ui/store/ConsoleProvider';
 import { InterfaceModeProvider, useInterfaceMode } from '@/context/InterfaceModeContext';
+import { MasterVolumeProvider } from '@/context/MasterVolumeContext';
+import { ProjectProvider } from '@/context/ProjectContext';
+import { GlobalDeckProvider } from '@/context/GlobalDeckContext';
+import { LanguageProvider } from '@/context/LanguageContext';
+import { PerformanceModeProvider } from '@/context/PerformanceModeContext';
+import { ErrorBoundary } from '@/components/common/ErrorBoundary';
 import NcStudio from '@/ui/components/NcStudio';
 import MobileConsoleView from '@/ui/views/MobileConsoleView';
 import PianoStudioView from '@/ui/views/PianoStudioView';
@@ -29,20 +35,56 @@ function isMobileOrTablet(): boolean {
   return width < 1024 || (coarse && noHover) || isMobileUA || isTabletUA || touchPoints;
 }
 
+/** Providers stack richiesti da MobileConsoleView */
+function MobileProviders({ children }: { children: React.ReactNode }) {
+  return (
+    <InterfaceModeProvider>
+      <DJEngineProvider>
+        <MasterVolumeProvider>
+          <ProjectProvider>
+            <GlobalDeckProvider>
+              <LanguageProvider>
+                <PerformanceModeProvider>
+                  <ConsoleProvider>{children}</ConsoleProvider>
+                </PerformanceModeProvider>
+              </LanguageProvider>
+            </GlobalDeckProvider>
+          </ProjectProvider>
+        </MasterVolumeProvider>
+      </DJEngineProvider>
+    </InterfaceModeProvider>
+  );
+}
+
+/** Providers stack per la vista desktop (NcStudio) */
+function DesktopProviders({ children }: { children: React.ReactNode }) {
+  return (
+    <DJEngineProvider>
+      <ConsoleProvider>{children}</ConsoleProvider>
+    </DJEngineProvider>
+  );
+}
+
 function AppContent() {
   const { resolved, deviceClass } = useInterfaceMode();
   const isMobileLayout = deviceClass === 'smartphone' || deviceClass === 'tablet' || resolved === 'touch';
 
   if (isMobileLayout) {
-    return <MobileConsoleView />;
+    return (
+      <MobileProviders>
+        <ErrorBoundary>
+          <MobileConsoleView />
+        </ErrorBoundary>
+      </MobileProviders>
+    );
   }
 
   return (
-    <DJEngineProvider>
-      <ConsoleProvider>
+    <DesktopProviders>
+      <ErrorBoundary>
         <NcStudio />
-      </ConsoleProvider>
-    </DJEngineProvider>
+      </ErrorBoundary>
+    </DesktopProviders>
   );
 }
 
