@@ -13,6 +13,21 @@ export type InterfacePreference = 'auto' | 'touch' | 'desktop';
 export type DeviceClass = 'smartphone' | 'tablet' | 'desktop';
 export type ResolvedInterface = 'touch' | 'desktop';
 
+/** Legge VITE_APP_TARGET dall'ambiente build di Vite. Disponibile in fase di runtime nel browser/Capacitor. */
+export function getViteAppTarget(): 'phone' | 'tablet' | 'auto' {
+  // Vite mette a disposizione import.meta.env in fase di build/browser.
+  // Restituiamo 'auto' se la variabile non è impostata (SSR-safe).
+  try {
+    const target = import.meta.env.VITE_APP_TARGET;
+    if (typeof target === 'string' && (target === 'phone' || target === 'tablet' || target === 'auto')) {
+      return target;
+    }
+  } catch {
+    // fallback: rilevamento standard
+  }
+  return 'auto';
+}
+
 const STORAGE_KEY = 'nc-creator-pro:interface-mode';
 const DEVICE_STORAGE_KEY = 'nc-creator-pro:device-class';
 
@@ -66,7 +81,12 @@ interface InterfaceModeContextValue {
 const InterfaceModeContext = createContext<InterfaceModeContextValue | null>(null);
 
 function detectDeviceClass(): DeviceClass {
+  // 0. Override deterministico da VITE_APP_TARGET (impone il target per build Android/Web).
+  const viteTarget = getViteAppTarget();
+  if (viteTarget === 'phone') return 'smartphone';
+  if (viteTarget === 'tablet') return 'tablet';
   if (typeof window === 'undefined') return 'desktop';
+
   const width = window.innerWidth;
   // Lettura sincrona delle dimensioni reali: evita un primo render "desktop"
   // su schermi touch/compatti e il conseguente salto di layout.

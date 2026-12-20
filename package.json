@@ -8,6 +8,9 @@
   "scripts": {
     "dev": "vite --host",
     "build": "tsc -b && vite build",
+    "build:phone": "VITE_APP_TARGET=phone npm run build",
+    "build:tablet": "VITE_APP_TARGET=tablet npm run build",
+    "build:auto": "VITE_APP_TARGET=auto npm run build",
     "lint": "eslint .",
     "preview": "vite preview",
     "electron:dev": "electron .",
@@ -22,7 +25,9 @@
     "cap:ios": "npx cap run ios",
     "mobile:android": "npx cap run android",
     "mobile:ios": "npx cap run ios",
-    "generate:crowd-fx": "node scripts/generate-crowd-fx.mjs"
+    "generate:crowd-fx": "node scripts/generate-crowd-fx.mjs",
+    "build:android:phone": "VITE_APP_TARGET=phone npm run build && npx cap sync android && JAVA_HOME=\"C:\\Program Files\\Android\\Android Studio\\jbr\" .\\gradlew.bat clean assembleDebug",
+    "build:android:tablet": "VITE_APP_TARGET=tablet npm run build && npx cap sync android && JAVA_HOME=\"C:\\Program Files\\Android\\Android Studio\\jbr\" .\\gradlew.bat assembleDebug"
   },
   "dependencies": {
     "clsx": "^2.1.1",

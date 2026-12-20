@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Capacitor } from '@capacitor/core';
 import { DJEngineProvider } from '@/context/DJEngineContext';
-import { InterfaceModeProvider } from '@/context/InterfaceModeContext';
+import { InterfaceModeProvider, getViteAppTarget } from '@/context/InterfaceModeContext';
 import { MasterVolumeProvider } from '@/context/MasterVolumeContext';
 import { ProjectProvider } from '@/context/ProjectContext';
 import { GlobalDeckProvider } from '@/context/GlobalDeckContext';
@@ -14,6 +14,8 @@ import { JogZoomProvider } from '@/context/JogZoomContext';
 import ProConsoleView from '@/views/ProConsoleView';
 import PianoStudioView from '@/ui/views/PianoStudioView';
 import KaraokeProView from '@/ui/views/KaraokeProView';
+import StarterView from '@/ui/views/StarterView';
+import SmartphoneHardwareView from '@/components/touch/SmartphoneHardwareView';
 
 function standaloneModule(): string | null {
   if (typeof window === 'undefined') return null;
@@ -28,17 +30,20 @@ function hasDesktopBridge(): boolean {
 }
 
 /**
- * PROCONSOLE VIEW — usata SU TUTTE LE PIATTAFORME:
- * Web, Electron Desktop (.exe), Android Capacitor (.apk).
- * MobileConsoleView completamente rimossa.
+ * Rende la vista appropriata in base a VITE_APP_TARGET:
+ * - 'phone': StarterView + SmartphoneHardwareView
+ * - 'tablet': ClassicProView (forzato)
+ * - 'auto': rilevamento standard (ProConsoleView)
  */
 function AppContent() {
+  const target = getViteAppTarget();
+  const isPhone = target === 'phone';
+  const isTablet = target === 'tablet';
+
   // Rilevamento deterministico: mai touch-based (niente maxTouchPoints/ontouchstart).
   const [isMobileLayout, setIsMobileLayout] = useState(() => {
-    // Se c'è il bridge desktop, usiamo sempre la vista completa.
     if (typeof window === 'undefined') return false;
     if (hasDesktopBridge()) return false;
-    // Su Capacitor nativo o schermi < 1024px applica ridimensionamento proporzionale.
     try {
       if (Capacitor.isNativePlatform()) return true;
     } catch {
@@ -61,6 +66,62 @@ function AppContent() {
     };
   }, [hasDesktopBridge]);
 
+  // Renderizza la vista appropriata in base al target
+  if (isPhone) {
+    // Phone mode: StarterView con SmartphoneHardwareView
+    return (
+      <LicenseProvider>
+        <InterfaceModeProvider>
+          <DJEngineProvider>
+            <MasterVolumeProvider>
+              <ProjectProvider>
+                <GlobalDeckProvider>
+                  <LanguageProvider>
+                    <PerformanceModeProvider>
+                      <ErrorBoundary>
+                        <ViewportZoomProvider>
+                          <JogZoomProvider>
+                            <StarterView />
+                          </JogZoomProvider>
+                        </ViewportZoomProvider>
+                      </ErrorBoundary>
+                    </PerformanceModeProvider>
+                  </LanguageProvider>
+                </GlobalDeckProvider>
+              </ProjectProvider>
+            </MasterVolumeProvider>
+          </DJEngineProvider>
+        </InterfaceModeProvider>
+      </LicenseProvider>
+    );
+  }
+
+  if (isTablet) {
+    // Tablet mode: ClassicProView with tablet-specific props
+    return (
+      <LicenseProvider>
+        <InterfaceModeProvider>
+          <DJEngineProvider>
+            <MasterVolumeProvider>
+              <ProjectProvider>
+                <GlobalDeckProvider>
+                  <LanguageProvider>
+                    <PerformanceModeProvider>
+                      <ErrorBoundary>
+                        <ProConsoleView />
+                      </ErrorBoundary>
+                    </PerformanceModeProvider>
+                  </LanguageProvider>
+                </GlobalDeckProvider>
+              </ProjectProvider>
+            </MasterVolumeProvider>
+          </DJEngineProvider>
+        </InterfaceModeProvider>
+      </LicenseProvider>
+    );
+  }
+
+  // Auto / Desktop / Web mode standard: ProConsoleView
   return (
     <LicenseProvider>
       <InterfaceModeProvider>

@@ -1,78 +1,83 @@
-name: Build NC CREATOR PRO (All Platforms)
+name: Build All Platforms
 
 on:
   push:
-    branches: [main, master, nuova-architettura-pro]
+    branches: [master, main]
+  pull_request:
+    branches: [master, main]
   workflow_dispatch:
 
 jobs:
-  build:
+  build-desktop:
+    name: Build Desktop (${{ matrix.artifact }})
+    runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
       matrix:
         include:
           - os: windows-latest
-            platform: win
-            artifact: windows-installer
-            path: release/*.exe
-          - os: macos-15-intel
-            platform: mac
-            artifact: macos-dmg
-            path: release/*.dmg
+            args: --win nsis
+            artifact: Windows-Setup
+          - os: windows-latest
+            args: --win portable
+            artifact: Windows-Portable
+          - os: macos-15
+            args: --mac dmg
+            artifact: macOS-DMG
           - os: ubuntu-latest
-            platform: linux
-            artifact: linux-installers
-            path: |
-              release/*.AppImage
-              release/*.deb
-
-    runs-on: ${{ matrix.os }}
-    permissions:
-      contents: read
+            args: --linux AppImage
+            artifact: Linux-AppImage
+          - os: ubuntu-latest
+            args: --linux deb
+            artifact: Linux-DEB
 
     steps:
-      - name: Checkout
+      - name: Checkout repository
         uses: actions/checkout@v4
 
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: '20'
           cache: npm
 
       - name: Install dependencies
         run: npm ci
 
-      - name: Build web
+      - name: Build web (VITE_APP_TARGET=auto)
         run: npm run build
+        env:
+          VITE_APP_TARGET: auto
 
-      - name: Build Electron installer
-        run: npx electron-builder --${{ matrix.platform }} --publish never
+      - name: Build Electron package
+        run: npx electron-builder ${{ matrix.args }} --publish never
         env:
           CSC_IDENTITY_AUTO_DISCOVERY: false
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Upload installer artifact
+      - name: Upload artifact
         uses: actions/upload-artifact@v4
         with:
-          name: ${{ matrix.artifact }}
-          path: ${{ matrix.path }}
-          if-no-files-found: error
+          name: nc-creator-pro-${{ matrix.artifact }}
+          path: release/**
+          retention-days: 30
 
   build-android:
-    name: Build Android APK
+    name: Build Android APK (${{ matrix.target }})
     runs-on: ubuntu-latest
-    permissions:
-      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        target: [phone, tablet]
 
     steps:
-      - name: Checkout
+      - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Setup Node.js 20
+      - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: '20'
           cache: npm
 
       - name: Setup Java 17
@@ -87,14 +92,13 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
-      - name: Build web
+      - name: Build web with target
         run: npm run build
+        env:
+          VITE_APP_TARGET: ${{ matrix.target }}
 
-      - name: Capacitor sync Android
+      - name: Sync Capacitor Android
         run: npx cap sync android
-
-      - name: Remove temporary Freesound files
-        run: find android/app/src/main/assets/public -name "freesound_community*" -delete
 
       - name: Build Android APK (debug)
         run: |
@@ -102,9 +106,37 @@ jobs:
           chmod +x gradlew
           ./gradlew assembleDebug --no-daemon
 
-      - name: Upload Android APK artifact
+      - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
-          name: NC-CREATOR-PRO-Android-APK
+          name: nc-creator-pro-${{ matrix.target }}-apk
           path: android/app/build/outputs/apk/debug/app-debug.apk
-          if-no-files-found: error
+          retention-days: 30
+
+  deploy-vercel:
+    name: Deploy to Vercel
+    runs-on: ubuntu-latest
+    if: ${{ github.event_name != 'pull_request' }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build web (VITE_APP_TARGET=auto)
+        run: npm run build
+        env:
+          VITE_APP_TARGET: auto
+
+      - name: Deploy to Vercel
+        if: ${{ secrets.VERCEL_TOKEN != '' }}
+        run: npx vercel --prod --yes --token "$VERCEL_TOKEN"
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
