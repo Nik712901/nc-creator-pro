@@ -1,4 +1,21 @@
 import type { DJEngine } from './DJEngine';
+import { getRealSample, type RealSampleId } from '@/utils/realSamples';
+
+/** Pad FX mappati su campioni audio REALI (public/samples/*.mp3). */
+const REAL_SAMPLE_FOR_PAD: Partial<Record<SamplerId, RealSampleId>> = {
+  airhorn: 'airhorn',
+  siren: 'siren',
+  explosion: 'explosion',
+  applause: 'applause',
+  saxo: 'sax',
+  laser: 'laser',
+  handsUp: 'ovation',
+  riser: 'siren',
+  drop: 'explosion',
+  spin: 'laser',
+  voxHey: 'ovation',
+  voxYeah: 'applause',
+};
 
 export type SamplerId =
   | 'kick'
@@ -34,14 +51,47 @@ export type SamplerId =
   | 'choirEuphoria'
   | 'choirGospel'
   | 'choirCelestial'
-  | 'choirAnthem';
+  | 'choirAnthem'
+  | 'explosion'
+  | 'applause'
+  | 'saxo'
+  | 'handsUp';
 
 const NOISE_SECONDS = 1;
 
 export class SamplerEngine {
   private noiseBuffer: AudioBuffer | null = null;
+  private sampleBuffers = new Map<RealSampleId, Promise<AudioBuffer | null>>();
 
   constructor(private readonly engine: DJEngine) {}
+
+  /** Carica (con cache) e riproduce un campione reale MP3 dal bundle locale. */
+  private playRealSample(id: RealSampleId, when: number): void {
+    const ctx = this.ctx;
+    let pending = this.sampleBuffers.get(id);
+    if (!pending) {
+      pending = (async () => {
+        const url = await getRealSample(id);
+        if (!url) return null;
+        const res = await fetch(url);
+        if (!res.ok) return null;
+        const data = await res.arrayBuffer();
+        return await ctx.decodeAudioData(data);
+      })().catch(() => null);
+      this.sampleBuffers.set(id, pending);
+    }
+    void pending.then((buffer) => {
+      if (!buffer) return;
+      const startAt = Math.max(ctx.currentTime + 0.005, when);
+      const source = ctx.createBufferSource();
+      source.buffer = buffer;
+      const gain = ctx.createGain();
+      gain.gain.value = 0.95;
+      source.connect(gain);
+      gain.connect(this.out);
+      source.start(startAt);
+    });
+  }
 
   private get ctx(): AudioContext {
     return this.engine.getContext();
@@ -371,9 +421,17 @@ export class SamplerEngine {
     }
   }
 
-  play(id: SamplerId): void {
+  /** Triggera un one-shot; `when` opzionale (AudioContext time) per l'arranger. */
+  play(id: SamplerId, when?: number): void {
     const ctx = this.ctx;
-    const now = ctx.currentTime + 0.01;
+    const now = when !== undefined ? Math.max(when, ctx.currentTime) : ctx.currentTime + 0.01;
+
+    // FX principali: SOLO campioni audio reali (nessuna sintesi/rumore).
+    const realId = REAL_SAMPLE_FOR_PAD[id];
+    if (realId) {
+      this.playRealSample(realId, now);
+      return;
+    }
 
     switch (id) {
       case 'kick':
@@ -418,17 +476,9 @@ export class SamplerEngine {
         this.synth(now + 0.16, 659.25, 'sawtooth', 0.2, 3000);
         this.synth(now + 0.32, 783.99, 'sawtooth', 0.3, 3200);
         break;
-      case 'airhorn':
-        this.sweep(now, 240, 320, 'sawtooth', 0.55, 0.42);
-        this.sweep(now + 0.05, 242, 318, 'square', 0.5, 0.2);
-        break;
       case 'vox':
         this.sweep(now, 180, 220, 'sawtooth', 0.6, 0.3);
         this.noiseBurst(now + 0.02, 0.35, 'bandpass', 900, 0.18);
-        break;
-      case 'siren':
-        this.sweep(now, 420, 1350, 'triangle', 1.1, 0.34);
-        this.sweep(now + 0.5, 1350, 500, 'triangle', 0.55, 0.28);
         break;
       case 'clap':
         this.noiseBurst(now, 0.05, 'bandpass', 1300, 0.4);
@@ -436,34 +486,9 @@ export class SamplerEngine {
         this.noiseBurst(now + 0.075, 0.06, 'bandpass', 1700, 0.38);
         this.noiseBurst(now + 0.12, 0.18, 'bandpass', 1900, 0.4);
         break;
-      case 'riser':
-        this.noiseSweep(now, 1.4, 300, 12000, 0.33, 'bandpass');
-        this.sweep(now, 110, 880, 'sawtooth', 1.35, 0.12);
-        break;
-      case 'drop':
-        this.kick(now, 170, 35, 1.1, 0.6);
-        this.noiseBurst(now, 0.25, 'lowpass', 1200, 0.5);
-        this.sweep(now, 900, 60, 'sawtooth', 0.7, 0.24);
-        break;
-      case 'spin':
-        this.noiseSweep(now, 0.7, 1200, 9000, 0.24, 'highpass');
-        this.sweep(now, 220, 880, 'square', 0.6, 0.12);
-        break;
-      case 'laser':
-        this.sweep(now, 2600, 160, 'sawtooth', 0.28, 0.4);
-        this.sweep(now + 0.03, 3200, 220, 'square', 0.22, 0.18);
-        break;
       case 'voxChop':
         this.voice(now, 392, 392, [720, 1150, 2500], 0.14, 0.42);
         this.voice(now + 0.16, 523.25, 440, [540, 980, 2400], 0.16, 0.36);
-        break;
-      case 'voxHey':
-        this.voice(now, 440, 349.23, [560, 1020, 2450], 0.34, 0.4, 4);
-        this.voice(now + 0.05, 880, 698.46, [560, 1020, 2450], 0.3, 0.12);
-        break;
-      case 'voxYeah':
-        this.voice(now, 329.63, 392, [520, 900, 2350], 0.22, 0.38, 3);
-        this.voice(now + 0.24, 440, 392, [780, 1250, 2600], 0.42, 0.42, 5);
         break;
       case 'voxOh':
         this.voice(now, 349.23, 329.63, [470, 820, 2400], 0.62, 0.4, 5);

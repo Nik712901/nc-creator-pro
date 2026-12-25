@@ -1,101 +1,49 @@
-export type ViewMode = 'dj-stems' | 'studio-sequencer' | 'ai-copilot';
+﻿/**
+ * Tipi condivisi della consolle NC CREATOR PRO.
+ * Solo il necessario: motore audio + stato UI.
+ */
 
-export interface DeckId {
-  id: 'A' | 'B';
-}
+/** Canale deck supportato dal motore (4 deck in consolle Pro). */
+export type DeckKey = 'A' | 'B' | 'C' | 'D';
 
-export type DeckKeyValue = 'A' | 'B' | 'C' | 'D';
-export type DeckKey = DeckKeyValue;
+/** Tutti i deck console (A-D): 2-DECK PRO usa A/B, 4-DECK PRO usa A-D. */
+export type DeckId = 'A' | 'B' | 'C' | 'D';
 
-export interface StemType {
-  id: 'vocals' | 'drums' | 'bass' | 'melody';
-  label: string;
-  color: 'cyan' | 'purple' | 'emerald' | 'rose';
-}
+/** Layout consolle: 2 deck grandi oppure 4 deck compatti. */
+export type DeckLayout = '2' | '4';
 
+/** Bande EQ (0..24, 12 = neutro). */
 export interface EQBand {
   low: number;
   mid: number;
   high: number;
 }
 
-export interface DeckState {
-  isPlaying: boolean;
-  isCue: boolean;
-  pitch: number;
-  bpm: number;
-  volume: number;
-  eq: EQBand;
-  crossfaderPosition: number; // -1 (A) to 1 (B)
-  cueOffset: number; // secondi, punto di partenza per Cue
-}
+/** Modalita stem vocali del canale (compatibilita motore). */
+export type VocalMode = 'off' | 'isolate' | 'remove';
 
-/** Fisica del piatto: VINYL (ferma e scratch) oppure CDJ (pitch bend). */
-export type JogMode = 'vinyl' | 'cdj';
+/** I 4 stem separabili in tempo reale sul canale. */
+export type StemId = 'vocal' | 'instru' | 'bass' | 'drums';
 
-/** Modalità della griglia 8 pad neon. */
-export type PadMode = 'cue' | 'loop' | 'slicer' | 'smpl';
+/** Stato on/off (solo) dei 4 stem di un canale. */
+export type StemsState = Record<StemId, boolean>;
 
-/** Vibe della modalità AI DJ. */
-export type AIDjVibe = 'party' | 'chill' | 'trance' | 'club';
+/** Skin fluorescenti notturne. */
+export type ThemeId = 'neon' | 'cyber' | 'solar' | 'crimson';
 
-/** Tipo di transizione automatica AI DJ. */
-export type TransitionMode = 'bass-swap' | 'filter' | 'echo';
+/** Modalita della griglia performance pad. */
+export type PadMode = 'cue' | 'loop' | 'roll' | 'slicer';
 
-/** Stato completo di un deck della consolle Pro (2/4 deck). */
-export interface ProDeckState {
-  isPlaying: boolean;
-  isCue: boolean;
-  pitch: number;
-  volume: number; // fader canale 0..100
-  gain: number; // manopola gain 0..100 (50 = unità)
-  eq: EQBand; // 0..24 per banda (12 = neutro)
-  eq10: number[]; // 10 bande in dB (-12..+12), 0 = neutro
-  filter: number; // 0..100 (0 = aperto)
-  fx: [number, number, number]; // 3 slot effetti rapidi 0..100
-  cueOffset: number;
-  loopIn: number | null;
-  loopOut: number | null;
-  isLooping: boolean;
-  loopBeats: number;
-  hotCues: (number | null)[];
-  padMode: PadMode;
-  jogMode: JogMode;
-  monitor: boolean;
-  stems: Record<string, boolean>;
-  /** PRE-TRIG: quantizza avvio PLAY/STEMS al prossimo beat 1. */
-  preTrig: boolean;
-  /** Angolo di rotazione del jog wheel (gradi) per animazione visiva. */
-  jogAngle: number;
-}
+/** Vista principale della consolle. */
+export type ConsoleView = 'decks' | 'piano' | 'karaoke' | 'vj';
 
-/** Modalità di transizione video per il MASTER VIDEO OUT. */
-export type VideoTransition = 'dissolve' | 'cube' | 'zoom' | 'strobe' | 'spatial-ai';
+/** Scheda del rack laterale. */
+export type RackTab = 'sampler' | 'piano' | 'karaoke' | 'shoutout';
 
-/** Configurazione effetto di un pad del Sampler (Sample Editor). */
-export interface SamplePadConfig {
-  mode: 'drop' | 'loop';
-  sync: 'flat' | 'pitched' | 'sync-start' | 'sync-lock';
-  trigger: 'on' | 'off' | 'hold' | 'stutter';
-}
+/** Sezione della libreria (albero cartelle). */
+export type LibrarySection = 'local' | 'folders' | 'playlist' | 'demo';
 
-/** Punto di interesse musicale (BPM / POI Editor). */
-export interface POI {
-  id: 'intro' | 'verse' | 'chorus' | 'drop';
-  label: string;
-  beat: number;
-  enabled: boolean;
-}
-
-/** Metadati del brano caricato su un deck. */
-export interface DeckTrack {
-  title: string;
-  duration: number;
-  bpm: number;
-  key: string;
-}
-
-/** Brano presente nel browser musicale. */
+/** Brano nella libreria. */
 export interface LibraryTrack {
   id: string;
   file: File;
@@ -104,4 +52,148 @@ export interface LibraryTrack {
   bpm: number;
   key: string;
   duration: number;
+  /** Sezione di provenienza (albero cartelle). */
+  section: LibrarySection;
+  /** Percorso cartella (per la sezione "Cartelle"). */
+  folder?: string;
 }
+
+/** Modalita colore waveform (FULL 3-band, 2-COLOR, ULTRABLUE, INFRARED). */
+export type WaveColorMode = 'full' | 'twocolor' | 'ultrablue' | 'infrared';
+
+/** Modalita del pulsante PLAY (Play/Pause classico oppure Stutter). */
+export type PlayMode = 'playPause' | 'stutter';
+
+/** Modalita del pulsante CUE (Standard, Hold-To-Play, CUP). */
+export type CueMode = 'standard' | 'hold' | 'cup';
+
+/** Modalita del mixer centrale (4 modalita + SANDBOX nel MASTER). */
+export type MixerMode = 'mixer' | 'video' | 'scratch' | 'master';
+
+/** Transizioni video del banco VIDEO. */
+export type VideoTransition = 'doubleWindow' | 'doors' | 'crossfade' | 'wipe' | 'zoom';
+
+/** Effetti video del banco VIDEO. */
+export type VideoFx = 'none' | 'colorize' | 'strobe' | 'negative' | 'boom';
+
+/** ID degli slot FX per deck (3 slot con manopola STR). */
+export type FxSlotId = 'echo' | 'reverb' | 'flanger' | 'filter' | 'spiral' | 'brake' | 'trans' | 'drive';
+
+/** Tasti CUSTOM assegnabili (4 per deck). */
+export type CustomActionId =
+  | 'cue'
+  | 'play'
+  | 'sync'
+  | 'loopIn'
+  | 'loopOut'
+  | 'loopDouble'
+  | 'loopHalf'
+  | 'roll'
+  | 'slip'
+  | 'censor'
+  | 'reverse'
+  | 'keyLock'
+  | 'beatLoop1'
+  | 'beatLoop2'
+  | 'beatLoop4'
+  | 'hotCue1'
+  | 'hotCue2'
+  | 'none';
+
+/** Azione assegnata a un tasto CUSTOM. */
+export interface CustomButton {
+  action: CustomActionId;
+  label: string;
+}
+
+/** Loop salvati in bank (SAVE/LOAD del loop bar). */
+export interface SavedLoop {
+  beats: number;
+  /** Offset relativo all'inizio del brano (secondi), null se assente. */
+  offset: number | null;
+}
+
+/** Stato di un loop attivo su un deck. */
+export interface LoopState {
+  in: number | null;
+  out: number | null;
+  enabled: boolean;
+  /** Lunghezza in battiti (0 se manuale). */
+  beats: number;
+}
+
+/** Hot cue memorizzati su un deck. */
+export type HotCue = { at: number; label: string } | null;
+
+/** Banchi FX del canale (0..100). */
+export interface ChannelFX {
+  echo: number;
+  reverb: number;
+  flanger: number;
+  filter: number;
+  spiral: number;
+  vinylBrake: number;
+  trans: number;
+}
+
+/** Valori di mixing di un canale deck. */
+export interface ChannelState {
+  volume: number; // fader 0..100
+  gain: number; // trim 0..100 (50 = unita)
+  eq: EQBand; // 0..24
+  filter: number; // 0..100 (0 = aperto)
+  monitor: boolean; // cuffia CUE
+  stems: StemsState; // solo dei 4 stem (tutti false = mix completo)
+  echo: number; // 0..100
+  reverb: number; // 0..100
+  flanger: number; // 0..100
+  spiral: number; // 0..100
+  vinylBrake: number; // 0..100
+  trans: number; // 0..100
+  slipRoll?: boolean; // SLIP ROLL attivo
+}
+
+/** Traccia caricata su un deck. */
+export interface DeckTrack {
+  title: string;
+  artist: string;
+  bpm: number;
+  key: string;
+  duration: number;
+  file: File;
+  /** Id della voce di libreria (per Automix playlist). */
+  libraryId?: string;
+}
+
+/** Riga di testo sincronizzata (LRC/SRT/TAR). */
+export interface LyricLine {
+  time: number;
+  text: string;
+}
+
+/** Stato del pannello SHOUTOUT. */
+export type ShoutMode = 'shout' | 'sing' | 'talkover';
+
+/** Stili ritmici della workstation Arranger (12 stili). */
+export type ArrangerStyleId =
+  | 'popdance'
+  | 'club126'
+  | 'bossanova'
+  | 'funk'
+  | 'ballad'
+  | 'trap'
+  | 'reggaeton'
+  | 'house'
+  | 'afro'
+  | 'rock'
+  | 'jazzswing'
+  | 'disco80s';
+
+/** Tipi di accordo dei Chord Pads (Maggiore, Minore, 7a, Sus4). */
+export type ChordType = 'major' | 'minor' | 'dom7' | 'sus4';
+
+/** Tracce del mixer interno dell'Arranger. */
+export type ArrangerTrackId = 'drums' | 'bass' | 'chord' | 'lead' | 'fx';
+
+/** Volumi (0..100) del mixer interno Arranger. */
+export type ArrangerTrackMix = Record<ArrangerTrackId, number>;

@@ -1,190 +1,77 @@
-import { useEffect, useMemo, useState } from 'react';
-import { Capacitor } from '@capacitor/core';
-import { DJEngineProvider } from '@/context/DJEngineContext';
-import { InterfaceModeProvider, getViteAppTarget } from '@/context/InterfaceModeContext';
-import { MasterVolumeProvider } from '@/context/MasterVolumeContext';
-import { ProjectProvider } from '@/context/ProjectContext';
-import { GlobalDeckProvider } from '@/context/GlobalDeckContext';
-import { LanguageProvider } from '@/context/LanguageContext';
-import { PerformanceModeProvider } from '@/context/PerformanceModeContext';
-import { LicenseProvider } from '@/licensing/LicenseContext';
-import { ErrorBoundary } from '@/components/common/ErrorBoundary';
-import { ViewportZoomProvider } from '@/context/ViewportZoomContext';
-import { JogZoomProvider } from '@/context/JogZoomContext';
-import ProConsoleView from '@/views/ProConsoleView';
-import PianoStudioView from '@/ui/views/PianoStudioView';
-import KaraokeProView from '@/ui/views/KaraokeProView';
-import StarterView from '@/ui/views/StarterView';
-import SmartphoneHardwareView from '@/components/touch/SmartphoneHardwareView';
-
-function standaloneModule(): string | null {
-  if (typeof window === 'undefined') return null;
-  const params = new URLSearchParams(window.location.search);
-  return params.get('module');
-}
-
-/** true quando il bridge desktop Electron è presente (.exe Windows, macOS, Linux). */
-function hasDesktopBridge(): boolean {
-  if (typeof window === 'undefined') return false;
-  return Boolean(window.electronAPI || window.ncDesktop);
-}
-
 /**
- * Rende la vista appropriata in base a VITE_APP_TARGET:
- * - 'phone': StarterView + SmartphoneHardwareView
- * - 'tablet': ClassicProView (forzato)
- * - 'auto': rilevamento standard (ProConsoleView)
+ * Radice dell'applicazione: compone i provider (motore console, piano,
+ * karaoke) e monta il guscio UI che adatta il layout a desktop/tablet/phone.
+ * Con hash #karaoke-tv mostra la pagina TV karaoke standalone; con hash
+ * #video-tv mostra il TV out del banco VIDEO.
+ *
+ * VITE_APP_TARGET comanda la differenziazione reale tablet vs phone:
+ *   - 'phone'      → UI smartphone a schede grandi (DECK A/B/C/D, MIXER,
+ *                    LIBRERIA, PIANO, KARAOKE) con controlli ingranditi al
+ *                    touch e adattamento al viewport verticale/orizzontale.
+ *   - 'tablet'     → Plancia completa Multi-Deck con adattamento proporzionale
+ *                    perfetto per tablet.
+ *   - 'auto' / non impostato → rilevamento per media query (< 768px = phone).
  */
-function AppContent() {
-  const target = getViteAppTarget();
-  const isPhone = target === 'phone';
-  const isTablet = target === 'tablet';
+import { useEffect, useState } from 'react';
+import { ConsoleProvider } from '@/context/ConsoleContext';
+import { PianoProvider } from '@/context/PianoContext';
+import { KaraokeProvider } from '@/context/KaraokeContext';
+import { StudioShell } from '@/components/layout/StudioShell';
+import { PlatterModeProvider } from '@/context/PlatterModeContext';
+import KaraokeTVPage from '@/components/views/KaraokeTVPage';
+import VideoTVPage from '@/components/views/VideoTVPage';
 
-  // Rilevamento deterministico: mai touch-based (niente maxTouchPoints/ontouchstart).
-  const [isMobileLayout, setIsMobileLayout] = useState(() => {
-    if (typeof window === 'undefined') return false;
-    if (hasDesktopBridge()) return false;
-    try {
-      if (Capacitor.isNativePlatform()) return true;
-    } catch {
-      // Capacitor assente (web puro): si valuta solo la larghezza.
-    }
-    return window.innerWidth < 1024;
-  });
+type TVRoute = 'karaoke-tv' | 'video-tv' | null;
 
-  useEffect(() => {
-    const update = () => {
-      if (typeof window === 'undefined') return;
-      if (hasDesktopBridge()) return;
-      setIsMobileLayout(window.innerWidth < 1024);
-    };
-    window.addEventListener('resize', update);
-    window.addEventListener('orientationchange', update);
-    return () => {
-      window.removeEventListener('resize', update);
-      window.removeEventListener('orientationchange', update);
-    };
-  }, [hasDesktopBridge]);
+function getTVRoute(): TVRoute {
+  if (typeof window === 'undefined') return null;
+  const hash = window.location.hash.replace(/^#\/?/, '').split('?')[0].toLowerCase();
+  if (hash === 'karaoke-tv') return 'karaoke-tv';
+  if (hash === 'video-tv') return 'video-tv';
+  return null;
+}
 
-  // Renderizza la vista appropriata in base al target
-  if (isPhone) {
-    // Phone mode: StarterView con SmartphoneHardwareView
-    return (
-      <LicenseProvider>
-        <InterfaceModeProvider>
-          <DJEngineProvider>
-            <MasterVolumeProvider>
-              <ProjectProvider>
-                <GlobalDeckProvider>
-                  <LanguageProvider>
-                    <PerformanceModeProvider>
-                      <ErrorBoundary>
-                        <ViewportZoomProvider>
-                          <JogZoomProvider>
-                            <StarterView />
-                          </JogZoomProvider>
-                        </ViewportZoomProvider>
-                      </ErrorBoundary>
-                    </PerformanceModeProvider>
-                  </LanguageProvider>
-                </GlobalDeckProvider>
-              </ProjectProvider>
-            </MasterVolumeProvider>
-          </DJEngineProvider>
-        </InterfaceModeProvider>
-      </LicenseProvider>
-    );
+/** Risolve il target dell'app: phone | tablet | desktop. */
+function resolveAppTarget(): 'phone' | 'tablet' | 'desktop' {
+  const envTarget = (import.meta.env.VITE_APP_TARGET as string | undefined)?.trim().toLowerCase();
+  if (envTarget === 'phone') return 'phone';
+  if (envTarget === 'tablet') return 'tablet';
+  if (envTarget === 'desktop') return 'desktop';
+  // Rilevamento automatico per schermi smartphone stretti (< 768px).
+  if (typeof window !== 'undefined' && window.matchMedia('(max-width: 767px)').matches) {
+    return 'phone';
   }
-
-  if (isTablet) {
-    // Tablet mode: ClassicProView with tablet-specific props
-    return (
-      <LicenseProvider>
-        <InterfaceModeProvider>
-          <DJEngineProvider>
-            <MasterVolumeProvider>
-              <ProjectProvider>
-                <GlobalDeckProvider>
-                  <LanguageProvider>
-                    <PerformanceModeProvider>
-                      <ErrorBoundary>
-                        <ProConsoleView />
-                      </ErrorBoundary>
-                    </PerformanceModeProvider>
-                  </LanguageProvider>
-                </GlobalDeckProvider>
-              </ProjectProvider>
-            </MasterVolumeProvider>
-          </DJEngineProvider>
-        </InterfaceModeProvider>
-      </LicenseProvider>
-    );
-  }
-
-  // Auto / Desktop / Web mode standard: ProConsoleView
-  return (
-    <LicenseProvider>
-      <InterfaceModeProvider>
-        <DJEngineProvider>
-          <MasterVolumeProvider>
-            <ProjectProvider>
-              <GlobalDeckProvider>
-                <LanguageProvider>
-                  <PerformanceModeProvider>
-                    <ErrorBoundary>
-                      <ViewportZoomProvider>
-                        <JogZoomProvider>
-                          <ProConsoleView />
-                        </JogZoomProvider>
-                      </ViewportZoomProvider>
-                    </ErrorBoundary>
-                  </PerformanceModeProvider>
-                </LanguageProvider>
-              </GlobalDeckProvider>
-            </ProjectProvider>
-          </MasterVolumeProvider>
-        </DJEngineProvider>
-      </InterfaceModeProvider>
-    </LicenseProvider>
-  );
+  return 'desktop';
 }
 
 export default function App() {
-  const [moduleId, setModuleId] = useState<string | null>(() => standaloneModule());
+  const [route, setRoute] = useState<TVRoute>(getTVRoute);
+  const appTarget = resolveAppTarget();
 
   useEffect(() => {
-    const sync = () => setModuleId(standaloneModule());
-    window.addEventListener('popstate', sync);
-    window.addEventListener('nc-history-change', sync as EventListener);
-    return () => {
-      window.removeEventListener('popstate', sync);
-      window.removeEventListener('nc-history-change', sync as EventListener);
-    };
+    const onHash = () => setRoute(getTVRoute());
+    window.addEventListener('hashchange', onHash);
+    return () => window.removeEventListener('hashchange', onHash);
   }, []);
 
-  const isPiano = moduleId === 'piano' || moduleId === 'tastiera';
-  const isKaraoke = moduleId === 'video' || moduleId === 'karaoke';
-
-  useEffect(() => {
-    if (!isPiano && !isKaraoke) return;
-    try {
-      const saved = localStorage.getItem('nc-ui-theme');
-      if (saved) document.documentElement.setAttribute('data-theme', saved);
-    } catch {
-      // storage non disponibile
-    }
-  }, [isPiano, isKaraoke]);
-
-  if (isPiano) {
-    return <PianoStudioView />;
+  if (route === 'karaoke-tv') {
+    return <KaraokeTVPage />;
   }
-  if (isKaraoke) {
-    return <KaraokeProView />;
+  if (route === 'video-tv') {
+    return <VideoTVPage />;
   }
 
   return (
-    <InterfaceModeProvider>
-      <AppContent />
-    </InterfaceModeProvider>
+    <ConsoleProvider>
+      <PianoProvider>
+        <KaraokeProvider>
+          <PlatterModeProvider>
+            <div data-app-target={appTarget} className="contents">
+              <StudioShell appTarget={appTarget} />
+            </div>
+          </PlatterModeProvider>
+        </KaraokeProvider>
+      </PianoProvider>
+    </ConsoleProvider>
   );
 }

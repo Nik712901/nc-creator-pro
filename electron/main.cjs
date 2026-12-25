@@ -1,4 +1,4 @@
-const { app, BrowserWindow, Menu, ipcMain, net, screen } = require('electron');
+const { app, BrowserWindow, Menu, ipcMain, net, screen, session } = require('electron');
 const path = require('node:path');
 const os = require('node:os');
 const http = require('node:http');
@@ -9,6 +9,56 @@ const ffmpegStatic = require('ffmpeg-static');
 const { computeStudioLayout } = require('./studioTiling.cjs');
 
 const isDev = !app.isPackaged;
+
+// Permessi media completi (microfono, webcam, riproduzione audio/video) per
+// la consolle DJ, sia in produzione (file://) sia in sviluppo (dev server).
+const ALLOWED_PERMISSIONS = new Set([
+  'media',
+  'audioCapture',
+  'videoCapture',
+  'speaker-selection',
+  'display-capture',
+  'fullscreen',
+  'clipboard-read',
+  'clipboard-sanitized-write',
+  'midi',
+  'midiSysex',
+  'notifications',
+  'pointerLock',
+]);
+
+function isTrustedContents(contents) {
+  if (!contents) return false;
+  try {
+    const url = contents.getURL();
+    if (!url) return true;
+    if (url.startsWith('file://')) return true;
+    if (!app.isPackaged && url.startsWith(devServerUrl())) return true;
+  } catch {
+    // webContents non disponibile
+  }
+  return false;
+}
+
+function configureMediaPermissions() {
+  const ses = session.defaultSession;
+  ses.setPermissionRequestHandler((webContents, permission, callback) => {
+    callback(ALLOWED_PERMISSIONS.has(permission) && isTrustedContents(webContents));
+  });
+  ses.setPermissionCheckHandler((webContents, permission, requestingOrigin) => {
+    if (!ALLOWED_PERMISSIONS.has(permission)) return false;
+    if (webContents) return isTrustedContents(webContents);
+    try {
+      const origin = String(requestingOrigin || '');
+      if (origin.startsWith('file://')) return true;
+      if (!app.isPackaged && origin.startsWith(devServerUrl())) return true;
+    } catch {
+      // origine non valida
+    }
+    return false;
+  });
+}
+
 const MODULE_ORDER = ['piano', 'vocals', 'fx', 'video', 'library'];
 const MODULES = new Set(MODULE_ORDER);
 const MODULE_TITLES = {
@@ -433,10 +483,12 @@ function applyStudioTiling() {
 
   const workArea = screen.getPrimaryDisplay().workArea;
   const moduleEntries = livingModuleWindows();
-  const layout = computeStudioLayout(workArea, moduleEntries.length);
 
-  // Se non ci sono moduli e l'utente ha scelto il tutto schermo, rispettalo.
-  if (moduleEntries.length === 0 && mainWindow.isFullScreen()) return;
+  // Se non ci sono moduli e l'utente ha scelto il tutto schermo (o la finestra
+  // è massimizzata), rispettalo senza riposizionare nulla.
+  if (moduleEntries.length === 0 && (mainWindow.isFullScreen() || mainWindow.isMaximized())) return;
+
+  const layout = computeStudioLayout(workArea, moduleEntries.length);
 
   const restoreNormal = (win) => {
     if (!win || win.isDestroyed()) return;
@@ -489,8 +541,46 @@ function hardenWebContents(contents) {
     if (app.isPackaged) contents.closeDevTools();
   });
 
-  // Blocca popup/navigazioni verso origini non fidate.
-  contents.setWindowOpenHandler(() => ({ action: 'deny' }));
+  // Popup: consente solo le finestre TV dell'app stessa (stesso documento con
+  // hash #karaoke-tv oppure #video-tv); tutto il resto è bloccato.
+  contents.setWindowOpenHandler(({ url }) => {
+    let allowedHash = null;
+    try {
+      const target = new URL(url);
+      const sameApp =
+        target.protocol === 'file:' ||
+        (!app.isPackaged && target.origin === new URL(devServerUrl()).origin);
+      const hash = target.hash.replace(/^#\/?/, '').split('?')[0].toLowerCase();
+      if (sameApp && (hash === 'karaoke-tv' || hash === 'video-tv')) allowedHash = hash;
+    } catch {
+      allowedHash = null;
+    }
+    if (!allowedHash) return { action: 'deny' };
+    return {
+      action: 'allow',
+      overrideBrowserWindowOptions: {
+        width: allowedHash === 'video-tv' ? 960 : 1280,
+        height: allowedHash === 'video-tv' ? 540 : 760,
+        minWidth: 640,
+        minHeight: 360,
+        backgroundColor: '#000000',
+        autoHideMenuBar: true,
+        title: allowedHash === 'video-tv' ? 'Video TV · NC CREATOR PRO' : 'Karaoke TV · NC CREATOR PRO',
+        webPreferences: {
+          contextIsolation: true,
+          nodeIntegration: false,
+          sandbox: true,
+          spellcheck: false,
+          devTools: !app.isPackaged,
+          backgroundThrottling: false,
+          preload: path.join(__dirname, 'preload.cjs'),
+        },
+      },
+    };
+  });
+  contents.on('did-create-window', (child) => {
+    if (child && child.webContents) hardenWebContents(child.webContents);
+  });
   contents.on('will-navigate', (event, url) => {
     if (url.startsWith('file://') || (!app.isPackaged && url.startsWith(devServerUrl()))) {
       return;
@@ -565,7 +655,7 @@ function createWindow() {
 
   win.once('ready-to-show', () => {
     if (win.isDestroyed()) return;
-    applyStudioTiling();
+    win.maximize();
     win.show();
   });
 
@@ -866,10 +956,14 @@ ipcMain.handle('nc:window-close', (event) => {
   return true;
 });
 
+// Autoplay audio/video senza richiesta di gesto utente (console DJ).
+app.commandLine.appendSwitch('autoplay-policy', 'no-user-gesture-required');
+
 app.whenReady().then(() => {
   if (app.isPackaged) {
     Menu.setApplicationMenu(null);
   }
+  configureMediaPermissions();
   createWindow();
   void ensureMediaStreamServer().catch((error) => {
     console.error('[NC] stream-media server:', error);

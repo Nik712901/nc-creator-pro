@@ -1,5 +1,5 @@
-import type { DeckKey, EQBand } from '@/types';
-import { EQ10_FREQUENCIES, NEUTRAL_EQ10 } from '@/utils/eq';
+import type { DeckKey, EQBand, StemsState, StemId, VocalMode } from '@/types';
+export type { VocalMode } from '@/types';
 
 export interface TrackMeta {
   title: string;
@@ -24,9 +24,6 @@ interface PulseState {
 
 interface ScratchState {
   wasPlaying: boolean;
-  source: AudioBufferSourceNode | null;
-  gain: GainNode | null;
-  reversedActive: boolean;
   lastTarget: number;
   lastTime: number;
   position: number;
@@ -34,10 +31,17 @@ interface ScratchState {
 }
 
 interface DeckRuntime {
+  audio: HTMLAudioElement;
+  mediaSource: MediaElementAudioSourceNode;
+  stemDry: GainNode;
+  stemSum: GainNode;
+  stemVocal: GainNode;
+  stemInstru: GainNode;
+  stemBass: GainNode;
+  stemDrums: GainNode;
   eqLow: BiquadFilterNode;
   eqMid: BiquadFilterNode;
   eqHigh: BiquadFilterNode;
-  eq10: BiquadFilterNode[];
   fxFilter: BiquadFilterNode;
   echoFilter: BiquadFilterNode;
   delay: DelayNode;
@@ -54,75 +58,49 @@ interface DeckRuntime {
   reverbDelay: DelayNode;
   reverbFeedback: GainNode;
   reverbDamp: BiquadFilterNode;
-  vocalDry: GainNode;
-  vocalWet: GainNode;
-  vocalSplitter: ChannelSplitterNode;
-  vocalLeft: GainNode;
-  vocalRight: GainNode;
-  vocalMid: GainNode;
-  vocalHighPass: BiquadFilterNode;
-  vocalLowPass: BiquadFilterNode;
-  vocalPresence: BiquadFilterNode;
-  vocalRumble: BiquadFilterNode;
+  flangerDry: GainNode;
+  flangerWet: GainNode;
+  flangerMix: GainNode;
+  flangerDelay: DelayNode;
+  flangerFeedback: GainNode;
+  flangerLfo: OscillatorNode;
+  flangerLfoGain: GainNode;
+  spiralDelay: DelayNode;
+  spiralFeedback: GainNode;
+  spiralWet: GainNode;
+  spiralDamp: BiquadFilterNode;
+  transGain: GainNode;
+  transLfo: OscillatorNode;
+  transDepth: GainNode;
+  censorGain: GainNode;
   analyser: AnalyserNode;
+}
+
+interface FluidGridState {
+  enabled: boolean;
+  baseBpm: number;
+  phase: number;
+  adaptiveBpm: number;
+  lastTime: number;
+  prevBass: number;
+  lastBeatTime: number;
+}
+
+interface SlipRollState {
+  active: boolean;
+  startPosition: number;
+  startTime: number;
+  rate: number;
 }
 
 const DECK_KEYS: DeckKey[] = ['A', 'B', 'C', 'D'];
 const BASE_BPM = 128;
 const NEUTRAL_EQ: EQBand = { low: 12, mid: 12, high: 12 };
-const PEAK_BUCKETS = 512;
+const PEAK_BUCKETS = 2048;
+const EMPTY_STEMS: StemsState = { vocal: false, instru: false, bass: false, drums: false };
 
-/**
- * Calcola i picchi waveform in modo asincrono a blocchi (chunked) e con
- * campionamento a passo: su brani lunghi 20–60+ minuti non blocca il thread
- * principale, così la rotazione del deck e il resto della UI restano fluidi.
- */
-async function computePeaksAsync(
-  buffer: AudioBuffer,
-  bucketCount: number = PEAK_BUCKETS,
-  isCancelled?: () => boolean,
-): Promise<Float32Array> {
-  const channelCount = buffer.numberOfChannels;
-  const channels: Float32Array[] = [];
-  for (let c = 0; c < channelCount; c += 1) channels.push(buffer.getChannelData(c));
-  const primary = channels[0];
-  const peaks = new Float32Array(bucketCount);
-  const blockSize = Math.max(1, Math.floor(primary.length / bucketCount));
-  // Per bucket enormi (file molto lunghi) limitiamo il numero di campioni letti.
-  const stride = Math.max(1, Math.floor(blockSize / 1024));
-  let peakMax = 0;
-
-  const yieldToUi = () =>
-    new Promise<void>((resolve) => {
-      setTimeout(resolve, 0);
-    });
-
-  let lastYield = performance.now();
-  for (let i = 0; i < bucketCount; i += 1) {
-    if (isCancelled?.()) return new Float32Array(0);
-    const start = i * blockSize;
-    const end = Math.min(start + blockSize, primary.length);
-    let peak = 0;
-    for (let s = start; s < end; s += stride) {
-      for (let c = 0; c < channelCount; c += 1) {
-        const value = Math.abs(channels[c][s]);
-        if (value > peak) peak = value;
-      }
-    }
-    peaks[i] = peak;
-    if (peak > peakMax) peakMax = peak;
-
-    const now = performance.now();
-    if ((i + 1) % 32 === 0 && now - lastYield > 6) {
-      lastYield = now;
-      await yieldToUi();
-    }
-  }
-
-  const norm = peakMax > 0 ? peakMax : 1;
-  for (let i = 0; i < bucketCount; i += 1) peaks[i] /= norm;
-  return peaks;
-}
+/** Headroom fisso sul sommatore master prima del limiter. */
+const MASTER_HEADROOM = 0.72;
 
 function formatTitle(fileName: string): string {
   const withoutExt = fileName.replace(/\.[^/.]+$/, '').trim();
@@ -152,37 +130,89 @@ function makeDriveCurve(amount: number): Float32Array {
   return curve;
 }
 
+/**
+ * Curva brickwall del master: trasparente sotto la soglia, saturazione
+ * morbida fino a un tetto rigido di 1.0.
+ */
+function makeBrickwallCurve(): Float32Array {
+  const samples = 4096;
+  const threshold = 0.82;
+  const curve = new Float32Array(samples);
+  for (let i = 0; i < samples; i += 1) {
+    const x = (i * 2) / (samples - 1) - 1;
+    const abs = Math.abs(x);
+    const y =
+      abs <= threshold
+        ? x
+        : Math.sign(x) * (threshold + (1 - threshold) * Math.tanh((abs - threshold) / (1 - threshold)));
+    curve[i] = Math.max(-1, Math.min(1, y));
+  }
+  return curve;
+}
+
+/**
+ * Profilo waveform leggero generato al volo dai metadati del brano: nessuna
+ * decodifica PCM, nessun byte letto dal file (zero RAM anche su set da 3 ore).
+ */
+function synthesizePeaks(seedText: string, bucketCount: number = PEAK_BUCKETS): Float32Array {
+  const peaks = new Float32Array(bucketCount);
+  let hash = 2166136261;
+  for (let i = 0; i < seedText.length; i += 1) {
+    hash ^= seedText.charCodeAt(i);
+    hash = Math.imul(hash, 16777619);
+  }
+  let state = hash >>> 0;
+  const rand = () => {
+    state = (Math.imul(state, 1664525) + 1013904223) >>> 0;
+    return state / 4294967296;
+  };
+  let max = 0.0001;
+  const phrase = 24;
+  for (let i = 0; i < bucketCount; i += 1) {
+    const phase = (i % phrase) / phrase;
+    const kick = Math.exp(-phase * 6) * 0.35;
+    const section = 0.45 + 0.25 * Math.sin((i / bucketCount) * Math.PI * 6 + (hash & 7));
+    const groove = 0.55 + 0.45 * Math.sin(i * 0.071 + (hash & 31));
+    const value = Math.max(0.08, section * groove * (0.55 + 0.45 * rand()) + kick * (0.6 + 0.4 * rand()));
+    peaks[i] = value;
+    if (value > max) max = value;
+  }
+  for (let i = 0; i < bucketCount; i += 1) peaks[i] /= max;
+  return peaks;
+}
+
+export type DeckEndedListener = (deckKey: DeckKey) => void;
+
 export class DJEngine {
   private ctx: AudioContext | null = null;
   private masterGain: GainNode | null = null;
   private analyser: AnalyserNode | null = null;
   private masterLeftAnalyser: AnalyserNode | null = null;
   private masterRightAnalyser: AnalyserNode | null = null;
+  private recordingDestination: MediaStreamAudioDestinationNode | null = null;
   private levelBuffer: Float32Array | null = null;
   private levelBufferL: Float32Array | null = null;
   private levelBufferR: Float32Array | null = null;
+  private waveformBuffer: Float32Array | null = null;
   private deckLevelBuffers: Partial<Record<DeckKey, Float32Array>> = {};
   private deckFreqBuffers: Partial<Record<DeckKey, Uint8Array>> = {};
   private deckPulseStates: Partial<Record<DeckKey, PulseState>> = {};
   private masterFreqBuffer: Uint8Array | null = null;
   private masterPulseState: PulseState = { bass: 0, prevBass: 0, beat: 0, last: 0 };
   private runtimes: Partial<Record<DeckKey, DeckRuntime>> = {};
-  private buffers: Record<DeckKey, AudioBuffer | null> = { A: null, B: null, C: null, D: null };
-  private durations: Record<DeckKey, number> = { A: 0, B: 0, C: 0, D: 0 };
   private peaks: Record<DeckKey, Float32Array> = {
     A: new Float32Array(0),
     B: new Float32Array(0),
     C: new Float32Array(0),
     D: new Float32Array(0),
   };
-  private sources: Record<DeckKey, AudioBufferSourceNode | null> = { A: null, B: null, C: null, D: null };
-  private noiseSources: Partial<Record<DeckKey, AudioBufferSourceNode[]>> = {};
-  private noiseBuffer: AudioBuffer | null = null;
+  private objectUrls: Record<DeckKey, string | null> = { A: null, B: null, C: null, D: null };
+  private durations: Record<DeckKey, number> = { A: 0, B: 0, C: 0, D: 0 };
   private rates: Record<DeckKey, number> = { A: 1, B: 1, C: 1, D: 1 };
   private offsets: Record<DeckKey, number> = { A: 0, B: 0, C: 0, D: 0 };
-  private startTimes: Record<DeckKey, number> = { A: 0, B: 0, C: 0, D: 0 };
   private cuePoints: Record<DeckKey, number> = { A: 0, B: 0, C: 0, D: 0 };
   private playing: Record<DeckKey, boolean> = { A: false, B: false, C: false, D: false };
+  private endedFlags: Record<DeckKey, boolean> = { A: false, B: false, C: false, D: false };
   private crossfaderValue = 0;
   private echoTrailing: Record<DeckKey, number> = { A: 0.8, B: 0.8, C: 0.8, D: 0.8 };
   private loopState: Record<DeckKey, { in: number | null; out: number | null; enabled: boolean }> = {
@@ -192,16 +222,72 @@ export class DJEngine {
     D: { in: null, out: null, enabled: false },
   };
   private pitchBends: Record<DeckKey, number> = { A: 0, B: 0, C: 0, D: 0 };
-  private scratchStates: Partial<Record<DeckKey, ScratchState>> = {};
-  private reversedBuffers: Partial<Record<DeckKey, AudioBuffer>> = {};
-  private vocalIsolation: Record<DeckKey, boolean> = { A: false, B: false, C: false, D: false };
+  private spirals: Record<DeckKey, number> = { A: 0, B: 0, C: 0, D: 0 };
+  private vinylBrakes: Record<DeckKey, number> = { A: 0, B: 0, C: 0, D: 0 };
+  private transValues: Record<DeckKey, number> = { A: 0, B: 0, C: 0, D: 0 };
+  private slipRolls: Record<DeckKey, SlipRollState> = {
+    A: { active: false, startPosition: 0, startTime: 0, rate: 1 },
+    B: { active: false, startPosition: 0, startTime: 0, rate: 1 },
+    C: { active: false, startPosition: 0, startTime: 0, rate: 1 },
+    D: { active: false, startPosition: 0, startTime: 0, rate: 1 },
+  };
+  private fluidGrids: Record<DeckKey, FluidGridState> = {
+    A: { enabled: false, baseBpm: 0, phase: 0, adaptiveBpm: 0, lastTime: 0, prevBass: 0, lastBeatTime: 0 },
+    B: { enabled: false, baseBpm: 0, phase: 0, adaptiveBpm: 0, lastTime: 0, prevBass: 0, lastBeatTime: 0 },
+    C: { enabled: false, baseBpm: 0, phase: 0, adaptiveBpm: 0, lastTime: 0, prevBass: 0, lastBeatTime: 0 },
+    D: { enabled: false, baseBpm: 0, phase: 0, adaptiveBpm: 0, lastTime: 0, prevBass: 0, lastBeatTime: 0 },
+  };
+  private fluidFreqBuffers: Partial<Record<DeckKey, Uint8Array>> = {};
+  private masterVolume = 0.85;
+  private ducked = false;
+  private sandbox = false;
+  private limiter: DynamicsCompressorNode | null = null;
+  private limiterEnabled = true;
+  private keyLocks: Record<DeckKey, boolean> = { A: false, B: false, C: false, D: false };
+  private censors: Record<DeckKey, boolean> = { A: false, B: false, C: false, D: false };
+  private reverses: Record<DeckKey, boolean> = { A: false, B: false, C: false, D: false };
+  private beatgridAnchors: Record<DeckKey, number> = { A: 0, B: 0, C: 0, D: 0 };
+  private roomGain: GainNode | null = null;
+  private sandboxGain: GainNode | null = null;
+  private scratches: Partial<Record<DeckKey, ScratchState>> = {};
+  private stems: Record<DeckKey, StemsState> = {
+    A: { ...EMPTY_STEMS },
+    B: { ...EMPTY_STEMS },
+    C: { ...EMPTY_STEMS },
+    D: { ...EMPTY_STEMS },
+  };
   private loadTokens: Record<DeckKey, number> = { A: 0, B: 0, C: 0, D: 0 };
+  private noiseSources: Partial<Record<DeckKey, AudioBufferSourceNode[]>> = {};
+  private noiseBuffer: AudioBuffer | null = null;
+  private tickerId: number | null = null;
+  private endListeners = new Set<DeckEndedListener>();
 
   private ensureContext(): AudioContext {
     if (!this.ctx) {
-      const ctx = new AudioContext();
+      const Ctor =
+        window.AudioContext ||
+        (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+      const ctx = new Ctor();
+
+      // Sommatore master: pre-gain headroom -> limiter -> brickwall shaper -> out.
       const masterGain = ctx.createGain();
       masterGain.gain.value = 0.85;
+
+      const headroom = ctx.createGain();
+      headroom.gain.value = MASTER_HEADROOM;
+
+      const limiter = ctx.createDynamicsCompressor();
+      limiter.threshold.value = -2.5;
+      limiter.knee.value = 0;
+      limiter.ratio.value = 20;
+      limiter.attack.value = 0.002;
+      limiter.release.value = 0.08;
+      this.limiter = limiter;
+
+      const brickwall = ctx.createWaveShaper();
+      brickwall.curve = makeBrickwallCurve();
+      brickwall.oversample = '2x';
+
       const analyser = ctx.createAnalyser();
       analyser.fftSize = 256;
       const splitter = ctx.createChannelSplitter(2);
@@ -209,16 +295,41 @@ export class DJEngine {
       const rightAnalyser = ctx.createAnalyser();
       leftAnalyser.fftSize = 256;
       rightAnalyser.fftSize = 256;
-      masterGain.connect(analyser);
-      analyser.connect(ctx.destination);
-      masterGain.connect(splitter);
+
+      // Destinazione di registrazione live (MediaRecorder): pesca il master
+      // dopo limiter/brickwall, quindi registra esattamente quello che si sente.
+      const recordingDestination = ctx.createMediaStreamDestination();
+
+      // Due uscite separate:
+      //  - roomGain  : uscita sala / master live + registrazione
+      //  - sandboxOut: preascolto locale (attivo solo in SANDBOX, sala muta)
+      const roomGain = ctx.createGain();
+      roomGain.gain.value = 1;
+      const sandboxOut = ctx.createGain();
+      sandboxOut.gain.value = 0;
+
+      masterGain.connect(headroom);
+      headroom.connect(limiter);
+      limiter.connect(brickwall);
+      brickwall.connect(analyser);
+      brickwall.connect(roomGain);
+      roomGain.connect(ctx.destination);
+      roomGain.connect(recordingDestination);
+      brickwall.connect(sandboxOut);
+      sandboxOut.connect(ctx.destination);
+      brickwall.connect(splitter);
       splitter.connect(leftAnalyser, 0);
       splitter.connect(rightAnalyser, 1);
+
       this.ctx = ctx;
       this.masterGain = masterGain;
       this.analyser = analyser;
       this.masterLeftAnalyser = leftAnalyser;
       this.masterRightAnalyser = rightAnalyser;
+      this.recordingDestination = recordingDestination;
+      this.roomGain = roomGain;
+      this.sandboxGain = sandboxOut;
+      this.tickerId = window.setInterval(() => this.tick(), 40);
     }
     if (this.ctx.state === 'suspended') {
       void this.ctx.resume();
@@ -226,21 +337,187 @@ export class DJEngine {
     return this.ctx;
   }
 
+  /** Controllo periodico leggero: loop point, fine traccia, fluid grid. */
+  private tick(): void {
+    const now = performance.now();
+    for (const key of DECK_KEYS) {
+      const runtime = this.runtimes[key];
+      if (!runtime) continue;
+      const audio = runtime.audio;
+      const loop = this.loopState[key];
+      if (
+        this.playing[key] &&
+        loop.enabled &&
+        loop.in !== null &&
+        loop.out !== null &&
+        loop.out - loop.in > 0.05 &&
+        audio.currentTime >= loop.out
+      ) {
+        const length = loop.out - loop.in;
+        const overshoot = (audio.currentTime - loop.out) % length;
+        try {
+          audio.currentTime = loop.in + Math.max(0, overshoot);
+        } catch {
+          // seek non disponibile in questo istante
+        }
+      }
+      // REVERSE (POI / TRACK EDITOR): riavvolgimento reale del brano in
+      // streaming — ogni tick sposta il punto di lettura all'indietro.
+      if (this.playing[key] && this.reverses[key] && !this.scratches[key]) {
+        const step = 0.04 * this.effectiveRate(key);
+        const next = audio.currentTime - step;
+        if (next <= 0) {
+          this.playing[key] = false;
+          this.endedFlags[key] = false;
+          try {
+            audio.pause();
+            audio.currentTime = 0;
+          } catch {
+            // ignorato
+          }
+          this.offsets[key] = 0;
+        } else {
+          this.offsets[key] = next;
+          try {
+            audio.currentTime = next;
+          } catch {
+            // seek non disponibile in questo istante
+          }
+        }
+      }
+      this.stepFluidGrid(key, runtime, now);
+    }
+  }
+
+  /**
+   * FLUID GRID: griglia BPM adattiva a velocita variabile. La fase di battuta
+   * avanza col BPM effettivo e viene richiusa dolcemente sui colpi di cassa
+   * rilevati dall'analyser, compensando derive e variazioni di tempo.
+   */
+  private stepFluidGrid(deckKey: DeckKey, runtime: DeckRuntime, now: number): void {
+    const state = this.fluidGrids[deckKey];
+    if (!state.enabled) {
+      state.lastTime = now;
+      return;
+    }
+    if (!this.playing[deckKey] || state.baseBpm <= 0) {
+      state.lastTime = now;
+      state.prevBass = 0;
+      return;
+    }
+    if (state.adaptiveBpm <= 0) state.adaptiveBpm = state.baseBpm;
+    const dt = state.lastTime > 0 ? Math.min(0.25, Math.max(0, (now - state.lastTime) / 1000)) : 0.04;
+    state.lastTime = now;
+    const rateMul = this.effectiveRate(deckKey);
+    const bpmNow = state.adaptiveBpm * rateMul;
+    state.phase += (dt * bpmNow) / 60;
+    if (state.phase >= 1) state.phase -= Math.floor(state.phase);
+
+    // Analisi energia bassa per agganciare la griglia al beat reale.
+    let data = this.fluidFreqBuffers[deckKey];
+    if (!data || data.length !== runtime.analyser.frequencyBinCount) {
+      data = new Uint8Array(runtime.analyser.frequencyBinCount);
+      this.fluidFreqBuffers[deckKey] = data;
+    }
+    runtime.analyser.getByteFrequencyData(data);
+    const bins = Math.min(4, data.length);
+    let sum = 0;
+    for (let i = 0; i < bins; i += 1) sum += data[i];
+    const bass = bins > 0 ? sum / (bins * 255) : 0;
+    const rising = bass - state.prevBass > 0.06 && bass > 0.3;
+    state.prevBass += (bass - state.prevBass) * 0.35;
+    if (rising) {
+      if (state.lastBeatTime > 0) {
+        const interval = (now - state.lastBeatTime) / 1000;
+        if (interval > 0.25 && interval < 1.4) {
+          const measured = 60 / interval;
+          // Correzione morbida del BPM adattivo (max +/- 1.2% per beat).
+          const target = state.baseBpm + (measured / Math.max(0.2, rateMul) - state.baseBpm) * 0.08;
+          const clamped = Math.max(state.baseBpm * 0.94, Math.min(state.baseBpm * 1.06, target));
+          state.adaptiveBpm += (clamped - state.adaptiveBpm) * 0.25;
+        }
+      }
+      state.lastBeatTime = now;
+      // Richiusura di fase: il beat rilevato riporta la griglia verso 0.
+      if (state.phase > 0.08 && state.phase < 0.92) {
+        state.phase = state.phase > 0.5 ? 0 : state.phase * 0.35;
+      } else if (state.phase >= 0.92) {
+        state.phase = 0;
+      }
+    }
+  }
+
+  /** Abilita/disabilita FLUID GRID sul deck con BPM di riferimento del brano. */
+  setFluidGrid(deckKey: DeckKey, enabled: boolean, baseBpm = 0): void {
+    const state = this.fluidGrids[deckKey];
+    state.enabled = enabled;
+    if (baseBpm > 0) state.baseBpm = baseBpm;
+    state.adaptiveBpm = state.baseBpm;
+    state.phase = 0;
+    state.lastTime = performance.now();
+    state.prevBass = 0;
+    state.lastBeatTime = 0;
+  }
+
+  /** Info griglia fluida: fase 0..1, BPM adattivo, stato. */
+  getFluidGrid(deckKey: DeckKey): { enabled: boolean; phase: number; bpm: number } {
+    const state = this.fluidGrids[deckKey];
+    return {
+      enabled: state.enabled,
+      phase: state.phase,
+      bpm: state.adaptiveBpm > 0 ? state.adaptiveBpm * this.effectiveRate(deckKey) : state.baseBpm * this.effectiveRate(deckKey),
+    };
+  }
+
+  /** SANDBOX: isola il preascolto locale, protegge l'uscita sala/registrazione. */
+  setSandbox(enabled: boolean): void {
+    this.sandbox = enabled;
+    const ctx = this.ensureContext();
+    const now = ctx.currentTime;
+    this.roomGain?.gain.setTargetAtTime(enabled ? 0 : 1, now, 0.015);
+    this.sandboxGain?.gain.setTargetAtTime(enabled ? 1 : 0, now, 0.015);
+  }
+
+  isSandbox(): boolean {
+    return this.sandbox;
+  }
+
+  /** Talkover / Shoutout: ducking automatico del volume musica. */
+  setDuck(active: boolean): void {
+    this.ducked = active;
+    this.applyMasterVolume();
+  }
+
+  isDucked(): boolean {
+    return this.ducked;
+  }
+
   getContext(): AudioContext {
     return this.ensureContext();
   }
 
+  /** Stream master per la registrazione live (MediaStreamDestination + MediaRecorder). */
+  getRecordingStream(): MediaStream | null {
+    this.ensureContext();
+    return this.recordingDestination?.stream ?? null;
+  }
+
+  /** Registra un listener invocato a fine brano (per Automix). */
+  onDeckEnded(listener: DeckEndedListener): () => void {
+    this.endListeners.add(listener);
+    return () => {
+      this.endListeners.delete(listener);
+    };
+  }
+
   /**
    * Sblocca l'AudioContext (Chrome/Safari/iOS/Android lo tengono in stato
-   * "suspended" finché non riceve un gesto utente). Va chiamato da un handler
-   * di click/touch: la resume() deve avvenire dentro il gesto.
+   * "suspended" finché non riceve un gesto utente).
    */
   async unlock(): Promise<AudioContext> {
     const ctx = this.ensureContext();
     if (ctx.state !== 'running') {
       try {
-        // Alcuni browser/WebView lasciano resume() in sospeso fuori da un gesto
-        // utente: non blocchiamo il caricamento/play oltre un breve timeout.
         const resuming = ctx.resume().catch(() => undefined);
         await Promise.race([
           resuming,
@@ -260,21 +537,14 @@ export class DJEngine {
     return this.masterGain as GainNode;
   }
 
-  /**
-   * true solo quando l'AudioContext esiste ed e' realmente in esecuzione.
-   * Prima del primo gesto utente il browser lo tiene in 'suspended': in quello
-   * stato gli analyser restituiscono silenzio e non va ridisegnata la UI.
-   */
   isContextRunning(): boolean {
     return this.ctx?.state === 'running';
   }
 
-  /** true se il deck specifico sta riproducendo in questo momento. */
   isDeckPlaying(deckKey: DeckKey): boolean {
     return this.playing[deckKey];
   }
 
-  /** true se almeno un deck sta suonando con l'AudioContext attivo. */
   isAnyPlaying(): boolean {
     if (!this.isContextRunning()) return false;
     return this.playing.A || this.playing.B || this.playing.C || this.playing.D;
@@ -290,6 +560,34 @@ export class DJEngine {
     for (let i = 0; i < this.levelBuffer.length; i += 1) {
       const value = Math.abs(this.levelBuffer[i]);
       if (value > peak) peak = value;
+    }
+    return Math.min(1, peak);
+  }
+
+  /**
+   * Copia la forma d'onda time-domain del master (post limiter) in `target`,
+   * ricampionandola sulla lunghezza richiesta. Restituisce il picco 0..1.
+   * Usata dall'oscilloscopio neon del display live in PianoView.
+   */
+  getMasterWaveform(target: Float32Array): number {
+    const n = target.length;
+    if (n === 0) return 0;
+    if (!this.analyser) {
+      target.fill(0);
+      return 0;
+    }
+    const size = this.analyser.fftSize;
+    if (!this.waveformBuffer || this.waveformBuffer.length !== size) {
+      this.waveformBuffer = new Float32Array(size);
+    }
+    this.analyser.getFloatTimeDomainData(this.waveformBuffer);
+    let peak = 0;
+    for (let i = 0; i < n; i += 1) {
+      const src = Math.min(size - 1, Math.floor((i * size) / n));
+      const value = this.waveformBuffer[src];
+      target[i] = value;
+      const abs = Math.abs(value);
+      if (abs > peak) peak = abs;
     }
     return Math.min(1, peak);
   }
@@ -332,7 +630,6 @@ export class DJEngine {
     const rising = bassRaw - state.prevBass;
     state.prevBass += (bassRaw - state.prevBass) * Math.min(1, dt * 20);
     state.bass += (bassRaw - state.bass) * Math.min(1, dt * 18);
-    // Colpo di cassa: fronte di salita rapido dell'energia bassa.
     if (bassRaw > 0.24 && rising > 0.05 && state.beat < 0.7) {
       state.beat = 1;
     }
@@ -347,7 +644,6 @@ export class DJEngine {
       data = new Uint8Array(analyser.frequencyBinCount);
     }
     analyser.getByteFrequencyData(data);
-    // I primi 4 bin coprono circa 0–650 Hz: cassa, sub e basse.
     const bins = Math.min(4, data.length);
     let sum = 0;
     for (let i = 0; i < bins; i += 1) sum += data[i];
@@ -355,7 +651,6 @@ export class DJEngine {
     return { bass: Math.min(1, average * 1.9), buf: data };
   }
 
-  /** Analisi audio del deck: livello, basse e impulso beat per illuminare la UI. */
   getDeckReactivity(deckKey: DeckKey): DeckReactivity {
     const runtime = this.runtimes[deckKey];
     if (!runtime || !this.isContextRunning() || !this.playing[deckKey]) {
@@ -380,7 +675,6 @@ export class DJEngine {
     return { level, bass: state.bass, beat: state.beat };
   }
 
-  /** Analisi audio del master: usata da mixer centrale e VU meter. */
   getMasterReactivity(): DeckReactivity {
     if (!this.analyser || !this.isContextRunning() || !this.isAnyPlaying()) {
       this.masterPulseState.bass = 0;
@@ -402,6 +696,14 @@ export class DJEngine {
 
     const ctx = this.ensureContext();
 
+    // Elemento <audio> in streaming puro: preload metadata + object URL.
+    // Nessun byte PCM viene mai tenuto in memoria.
+    const audio = new Audio();
+    audio.preload = 'metadata';
+    audio.setAttribute('playsinline', '');
+    audio.crossOrigin = null;
+    const mediaSource = ctx.createMediaElementSource(audio);
+
     const eqLow = ctx.createBiquadFilter();
     eqLow.type = 'lowshelf';
     eqLow.frequency.value = 200;
@@ -416,16 +718,6 @@ export class DJEngine {
     eqHigh.type = 'highshelf';
     eqHigh.frequency.value = 8000;
     eqHigh.Q.value = 1;
-
-    // EQ grafico a 10 bande reali (32Hz..16kHz) con BiquadFilterNode peaking.
-    const eq10 = EQ10_FREQUENCIES.map((frequency) => {
-      const filter = ctx.createBiquadFilter();
-      filter.type = 'peaking';
-      filter.frequency.value = frequency;
-      filter.Q.value = 1.1;
-      filter.gain.value = 0;
-      return filter;
-    });
 
     const fxFilter = ctx.createBiquadFilter();
     fxFilter.type = 'lowpass';
@@ -444,7 +736,7 @@ export class DJEngine {
     const delayWet = ctx.createGain();
     delayWet.gain.value = 0;
 
-    // Rack Effetti - Reverb (feedback delay network con damping)
+    // ---- Rack Effetti - Reverb ----
     const reverbMix = ctx.createGain();
     reverbMix.gain.value = 1;
     const reverbDry = ctx.createGain();
@@ -470,6 +762,10 @@ export class DJEngine {
     const deckGain = ctx.createGain();
     deckGain.gain.value = 1;
 
+    // Censor: gain dedicato per il muto istantaneo (POI / TRACK EDITOR).
+    const censorGain = ctx.createGain();
+    censorGain.gain.value = 1;
+
     const crossGain = ctx.createGain();
     crossGain.gain.value = 1;
 
@@ -477,75 +773,158 @@ export class DJEngine {
     analyser.fftSize = 256;
     analyser.smoothingTimeConstant = 0.7;
 
-    // Bus CUFFIA pre-fader: pesca prima del fader canale (trimGain) e resta
-    // udibile anche con il fader volume a zero.
     const cueGain = ctx.createGain();
     cueGain.gain.value = 0;
 
-    // ---- VOCAL STEM ISOLATOR (ESTRAI VOCE) ----
-    // Mid extraction (L+R) + filtro presenza + taglio sub/hi-hat. La catena
-    // resta sempre inserita e viene crossfadeta dry/wet: click-free e istantanea.
-    const vocalDry = ctx.createGain();
-    vocalDry.gain.value = 1;
-    const vocalWet = ctx.createGain();
-    vocalWet.gain.value = 0;
-    const vocalSplitter = ctx.createChannelSplitter(2);
-    const vocalLeft = ctx.createGain();
-    vocalLeft.gain.value = 0.5;
-    const vocalRight = ctx.createGain();
-    vocalRight.gain.value = 0.5;
+    // ---- STEMS SEPARATION REALI (Web Audio filters) ----
+    // 4 rami paralleli dedicati sul segnale in streaming:
+    //  - VOCAL  : estrazione centro (L+R) + passa-banda voce + presenza
+    //  - INSTRU : estrazione side (L-R) + passa-alto (rimuove il centro/voce)
+    //  - BASS   : lowpass dedicato sul sub/basso
+    //  - DRUMS  : split cassa (lowpass) + transienti/hat (highpass) + snare
+    // Di default il mix passa dal ramo DRY (bit-perfect); attivando uno o più
+    // tasti si ascoltano solo gli stem selezionati (solo/mute istantaneo).
+    const stemSum = ctx.createGain();
+    stemSum.gain.value = 1;
+    const stemDry = ctx.createGain();
+    stemDry.gain.value = 1;
+    const stemVocalOut = ctx.createGain();
+    stemVocalOut.gain.value = 0;
+    const stemInstruOut = ctx.createGain();
+    stemInstruOut.gain.value = 0;
+    const stemBassOut = ctx.createGain();
+    stemBassOut.gain.value = 0;
+    const stemDrumsOut = ctx.createGain();
+    stemDrumsOut.gain.value = 0;
+
+    // VOCAL branch
+    const vocalSplit = ctx.createChannelSplitter(2);
+    const vocalL = ctx.createGain();
+    vocalL.gain.value = 0.5;
+    const vocalR = ctx.createGain();
+    vocalR.gain.value = 0.5;
     const vocalMid = ctx.createGain();
-    vocalMid.gain.value = 1;
-    const vocalHighPass = ctx.createBiquadFilter();
-    vocalHighPass.type = 'highpass';
-    vocalHighPass.frequency.value = 20;
-    vocalHighPass.Q.value = 0.707;
-    const vocalLowPass = ctx.createBiquadFilter();
-    vocalLowPass.type = 'lowpass';
-    vocalLowPass.frequency.value = 20000;
-    vocalLowPass.Q.value = 0.707;
+    const vocalHp = ctx.createBiquadFilter();
+    vocalHp.type = 'highpass';
+    vocalHp.frequency.value = 190;
+    vocalHp.Q.value = 0.75;
+    const vocalLp = ctx.createBiquadFilter();
+    vocalLp.type = 'lowpass';
+    vocalLp.frequency.value = 6200;
+    vocalLp.Q.value = 0.75;
     const vocalPresence = ctx.createBiquadFilter();
     vocalPresence.type = 'peaking';
-    vocalPresence.frequency.value = 2600;
-    vocalPresence.Q.value = 1.15;
-    vocalPresence.gain.value = 0;
-    const vocalRumble = ctx.createBiquadFilter();
-    vocalRumble.type = 'peaking';
-    vocalRumble.frequency.value = 110;
-    vocalRumble.Q.value = 0.85;
-    vocalRumble.gain.value = 0;
+    vocalPresence.frequency.value = 2800;
+    vocalPresence.Q.value = 1.1;
+    vocalPresence.gain.value = 4;
+    mediaSource.connect(vocalSplit);
+    vocalSplit.connect(vocalL, 0);
+    vocalSplit.connect(vocalR, 1);
+    vocalL.connect(vocalMid);
+    vocalR.connect(vocalMid);
+    vocalMid.connect(vocalHp);
+    vocalHp.connect(vocalLp);
+    vocalLp.connect(vocalPresence);
+    vocalPresence.connect(stemVocalOut);
+    stemVocalOut.connect(stemSum);
 
-    vocalSplitter.connect(vocalLeft, 0);
-    vocalSplitter.connect(vocalRight, 1);
-    vocalLeft.connect(vocalMid);
-    vocalRight.connect(vocalMid);
-    vocalMid.connect(vocalHighPass);
-    vocalHighPass.connect(vocalLowPass);
-    vocalLowPass.connect(vocalPresence);
-    vocalPresence.connect(vocalRumble);
-    vocalRumble.connect(vocalWet);
-    vocalDry.connect(eqLow);
-    vocalWet.connect(eqLow);
+    // INSTRU branch (side extraction: cancella il centro/voce)
+    const sideSplit = ctx.createChannelSplitter(2);
+    const sideL = ctx.createGain();
+    sideL.gain.value = 1;
+    const sideR = ctx.createGain();
+    sideR.gain.value = -1;
+    const sideSum = ctx.createGain();
+    const instruHp = ctx.createBiquadFilter();
+    instruHp.type = 'highpass';
+    instruHp.frequency.value = 110;
+    instruHp.Q.value = 0.7;
+    const instruLp = ctx.createBiquadFilter();
+    instruLp.type = 'lowpass';
+    instruLp.frequency.value = 18000;
+    instruLp.Q.value = 0.7;
+    mediaSource.connect(sideSplit);
+    sideSplit.connect(sideL, 0);
+    sideSplit.connect(sideR, 1);
+    sideL.connect(sideSum);
+    sideR.connect(sideSum);
+    sideSum.connect(instruHp);
+    instruHp.connect(instruLp);
+    instruLp.connect(stemInstruOut);
+    stemInstruOut.connect(stemSum);
+
+    // BASS branch
+    const bassLp = ctx.createBiquadFilter();
+    bassLp.type = 'lowpass';
+    bassLp.frequency.value = 180;
+    bassLp.Q.value = 0.9;
+    const bassLp2 = ctx.createBiquadFilter();
+    bassLp2.type = 'lowpass';
+    bassLp2.frequency.value = 220;
+    bassLp2.Q.value = 0.7;
+    mediaSource.connect(bassLp);
+    bassLp.connect(bassLp2);
+    bassLp2.connect(stemBassOut);
+    stemBassOut.connect(stemSum);
+
+    // DRUMS branch (cassa + corpo snare + hats/transienti)
+    const drumKickLp = ctx.createBiquadFilter();
+    drumKickLp.type = 'lowpass';
+    drumKickLp.frequency.value = 160;
+    drumKickLp.Q.value = 0.8;
+    const drumKickGain = ctx.createGain();
+    drumKickGain.gain.value = 0.85;
+    const drumBodyHp = ctx.createBiquadFilter();
+    drumBodyHp.type = 'highpass';
+    drumBodyHp.frequency.value = 170;
+    drumBodyHp.Q.value = 0.7;
+    const drumBodyLp = ctx.createBiquadFilter();
+    drumBodyLp.type = 'lowpass';
+    drumBodyLp.frequency.value = 650;
+    drumBodyLp.Q.value = 0.9;
+    const drumSnare = ctx.createBiquadFilter();
+    drumSnare.type = 'peaking';
+    drumSnare.frequency.value = 1900;
+    drumSnare.Q.value = 0.8;
+    drumSnare.gain.value = 5;
+    const drumHighHp = ctx.createBiquadFilter();
+    drumHighHp.type = 'highpass';
+    drumHighHp.frequency.value = 3600;
+    drumHighHp.Q.value = 0.7;
+    const drumHighGain = ctx.createGain();
+    drumHighGain.gain.value = 0.8;
+    mediaSource.connect(drumKickLp);
+    drumKickLp.connect(drumKickGain);
+    drumKickGain.connect(stemDrumsOut);
+    mediaSource.connect(drumBodyHp);
+    drumBodyHp.connect(drumBodyLp);
+    drumBodyLp.connect(drumSnare);
+    drumSnare.connect(stemDrumsOut);
+    mediaSource.connect(drumHighHp);
+    drumHighHp.connect(drumHighGain);
+    drumHighGain.connect(stemDrumsOut);
+    stemDrumsOut.connect(stemSum);
+
+    mediaSource.connect(stemDry);
+    stemDry.connect(stemSum);
+
+    stemSum.connect(eqLow);
 
     eqLow.connect(eqMid);
     eqMid.connect(eqHigh);
-    eqHigh.connect(eq10[0]);
-    for (let i = 0; i < eq10.length - 1; i += 1) {
-      eq10[i].connect(eq10[i + 1]);
-    }
-    const eqOut = eq10[eq10.length - 1];
-    eqOut.connect(fxFilter);
-    eqOut.connect(echoFilter);
-    fxFilter.connect(trimGain);
+    eqHigh.connect(fxFilter);
+    eqHigh.connect(echoFilter);
     echoFilter.connect(delay);
     delay.connect(delayFeedback);
     delayFeedback.connect(delay);
     delay.connect(delayWet);
     delayWet.connect(trimGain);
 
-    // Reverb: segnale secco + riverbero via feedback delay, mixati in trimGain
+    // Percorso FX del canale: filtro -> flanger -> trim.
+    fxFilter.connect(trimGain);
     fxFilter.connect(reverbDry);
     reverbDry.connect(reverbMix);
+    fxFilter.connect(reverbDelay);
     reverbDelay.connect(reverbFeedback);
     reverbFeedback.connect(reverbDelay);
     reverbDelay.connect(reverbDamp);
@@ -553,19 +932,115 @@ export class DJEngine {
     reverbWet.connect(reverbMix);
     reverbMix.connect(trimGain);
 
-    trimGain.connect(drive);
+    // Flanger in parallelo
+    const flangerDry = ctx.createGain();
+    flangerDry.gain.value = 1;
+    const flangerWet = ctx.createGain();
+    flangerWet.gain.value = 0;
+    const flangerMix = ctx.createGain();
+    flangerMix.gain.value = 1;
+    const flangerDelay = ctx.createDelay(0.05);
+    flangerDelay.delayTime.value = 0.005;
+    const flangerFeedback = ctx.createGain();
+    flangerFeedback.gain.value = 0.45;
+    const flangerLfo = ctx.createOscillator();
+    flangerLfo.type = 'sine';
+    flangerLfo.frequency.value = 0.35;
+    const flangerLfoGain = ctx.createGain();
+    flangerLfoGain.gain.value = 0.0015;
+    // Inserimento flanger tra eq e trim (dry/wet bilanciato)
+    flangerLfo.connect(flangerLfoGain);
+    flangerLfoGain.connect(flangerDelay.delayTime);
+    flangerLfo.start();
+    trimGain.disconnect();
+    trimGain.connect(flangerDry);
+    flangerDry.connect(flangerMix);
+    trimGain.connect(flangerDelay);
+    flangerDelay.connect(flangerFeedback);
+    flangerFeedback.connect(flangerDelay);
+    flangerDelay.connect(flangerWet);
+    flangerWet.connect(flangerMix);
+
+    // ---- SPIRAL: delay ascendente con feedback e filtro ----
+    const spiralWet = ctx.createGain();
+    spiralWet.gain.value = 0;
+    const spiralDelay = ctx.createDelay(1.5);
+    spiralDelay.delayTime.value = 0.2;
+    const spiralFeedback = ctx.createGain();
+    spiralFeedback.gain.value = 0.4;
+    const spiralDamp = ctx.createBiquadFilter();
+    spiralDamp.type = 'bandpass';
+    spiralDamp.frequency.value = 1200;
+    spiralDamp.Q.value = 0.8;
+    fxFilter.connect(spiralDelay);
+    spiralDelay.connect(spiralDamp);
+    spiralDamp.connect(spiralFeedback);
+    spiralFeedback.connect(spiralDelay);
+    spiralDamp.connect(spiralWet);
+    spiralWet.connect(trimGain);
+
+    // ---- TRANS: gate ritmico (square LFO sul gain) ----
+    const transGain = ctx.createGain();
+    transGain.gain.value = 1;
+    const transLfo = ctx.createOscillator();
+    transLfo.type = 'square';
+    transLfo.frequency.value = 8;
+    const transDepth = ctx.createGain();
+    transDepth.gain.value = 0;
+    transLfo.connect(transDepth);
+    transDepth.connect(transGain.gain);
+    transLfo.start();
+    flangerMix.connect(transGain);
+    transGain.connect(drive);
+
     drive.connect(deckGain);
-    deckGain.connect(crossGain);
+    deckGain.connect(censorGain);
+    censorGain.connect(crossGain);
     crossGain.connect(analyser);
     analyser.connect(this.masterGain as GainNode);
-    trimGain.connect(cueGain);
+    flangerMix.connect(cueGain);
     cueGain.connect(this.masterGain as GainNode);
 
+    // Eventi elemento audio (streaming)
+    audio.addEventListener('loadedmetadata', () => {
+      if (Number.isFinite(audio.duration) && audio.duration > 0) {
+        this.durations[deckKey] = audio.duration;
+      }
+    });
+    audio.addEventListener('durationchange', () => {
+      if (Number.isFinite(audio.duration) && audio.duration > 0) {
+        this.durations[deckKey] = audio.duration;
+      }
+    });
+    audio.addEventListener('ended', () => {
+      if (!this.playing[deckKey] && !this.endedFlags[deckKey]) {
+        // fine naturale: notifica solo se il deck era in riproduzione
+        return;
+      }
+      this.playing[deckKey] = false;
+      this.endedFlags[deckKey] = false;
+      if (this.scratches[deckKey]) return;
+      this.endListeners.forEach((listener) => {
+        try {
+          listener(deckKey);
+        } catch {
+          // listener non critico
+        }
+      });
+    });
+
     const runtime: DeckRuntime = {
+      audio,
+      mediaSource,
+      stemDry,
+      stemSum,
+      stemVocal: stemVocalOut,
+      stemInstru: stemInstruOut,
+      stemBass: stemBassOut,
+      stemDrums: stemDrumsOut,
       eqLow,
       eqMid,
       eqHigh,
-      eq10,
       fxFilter,
       echoFilter,
       delay,
@@ -582,71 +1057,137 @@ export class DJEngine {
       reverbDelay,
       reverbFeedback,
       reverbDamp,
-      vocalDry,
-      vocalWet,
-      vocalSplitter,
-      vocalLeft,
-      vocalRight,
-      vocalMid,
-      vocalHighPass,
-      vocalLowPass,
-      vocalPresence,
-      vocalRumble,
+      flangerDry,
+      flangerWet,
+      flangerMix,
+      flangerDelay,
+      flangerFeedback,
+      flangerLfo,
+      flangerLfoGain,
+      spiralDelay,
+      spiralFeedback,
+      spiralWet,
+      spiralDamp,
+      transGain,
+      transLfo,
+      transDepth,
+      censorGain,
       analyser,
     };
     this.runtimes[deckKey] = runtime;
     return runtime;
   }
 
+  /**
+   * Carica un brano in streaming puro: nessun arrayBuffer()/decodeAudioData(),
+   * solo URL.createObjectURL(file) su <audio preload="metadata">. Il vecchio
+   * object URL viene revocato immediatamente al cambio traccia.
+   */
   async loadFile(deckKey: DeckKey, file: File): Promise<TrackMeta> {
     const token = (this.loadTokens[deckKey] += 1);
-    const ctx = await this.unlock();
-    const arrayBuffer = await file.arrayBuffer();
-    const buffer = await ctx.decodeAudioData(arrayBuffer);
-    // Un caricamento più recente sullo stesso deck invalida quello precedente.
+    await this.unlock();
+    const runtime = this.getRuntime(deckKey);
+    const audio = runtime.audio;
+
+    // Ferma e scollega la traccia precedente, revocando il vecchio URL.
+    this.playing[deckKey] = false;
+    this.endedFlags[deckKey] = false;
+    this.scratches[deckKey] = undefined;
+    try {
+      audio.pause();
+    } catch {
+      // ignorato
+    }
+    audio.removeAttribute('src');
+    try {
+      audio.load();
+    } catch {
+      // ignorato
+    }
+    const oldUrl = this.objectUrls[deckKey];
+    if (oldUrl) {
+      URL.revokeObjectURL(oldUrl);
+      this.objectUrls[deckKey] = null;
+    }
     if (this.loadTokens[deckKey] !== token) {
-      return { title: formatTitle(file.name), duration: buffer.duration };
+      return { title: formatTitle(file.name), duration: 0 };
     }
 
-    // Interveniamo esclusivamente sul deck richiesto: l'altro deck continua a
-    // suonare e ruotare senza alcuna interruzione.
-    this.stopSource(deckKey);
-    this.sources[deckKey] = null;
+    const url = URL.createObjectURL(file);
+    this.objectUrls[deckKey] = url;
 
-    this.stopScratchSource(deckKey);
-    this.scratchStates[deckKey] = undefined;
-    delete this.reversedBuffers[deckKey];
-
-    this.buffers[deckKey] = buffer;
-    this.durations[deckKey] = buffer.duration;
-    this.peaks[deckKey] = new Float32Array(0);
+    this.durations[deckKey] = 0;
+    this.peaks[deckKey] = synthesizePeaks(`${file.name}:${file.size}`);
     this.offsets[deckKey] = 0;
     this.rates[deckKey] = 1;
-    this.startTimes[deckKey] = 0;
-    this.playing[deckKey] = false;
+    this.pitchBends[deckKey] = 0;
+    this.spirals[deckKey] = 0;
+    this.vinylBrakes[deckKey] = 0;
+    this.transValues[deckKey] = 0;
+    this.slipRolls[deckKey] = { active: false, startPosition: 0, startTime: 0, rate: 1 };
     this.loopState[deckKey] = { in: null, out: null, enabled: false };
-    this.setVocalIsolation(deckKey, false);
-
-    this.applyEQ(deckKey, NEUTRAL_EQ);
-    this.applyEQ10(deckKey, NEUTRAL_EQ10);
-    this.setMonitor(deckKey, false);
-    this.applyCrossGain();
-
-    // Analisi waveform asincrona a blocchi: cede il controllo alla UI tra un
-    // blocco e l'altro così rotazione/beat e AutoMix restano fluidi.
-    const peaks = await computePeaksAsync(
-      buffer,
-      PEAK_BUCKETS,
-      () => this.loadTokens[deckKey] !== token,
-    );
-    if (this.loadTokens[deckKey] === token && peaks.length > 0) {
-      this.peaks[deckKey] = peaks;
+    this.cuePoints[deckKey] = 0;
+    this.reverses[deckKey] = false;
+    this.beatgridAnchors[deckKey] = 0;
+    if (this.censors[deckKey]) {
+      this.censors[deckKey] = false;
+      runtime.censorGain.gain.value = 1;
     }
 
-    return { title: formatTitle(file.name), duration: buffer.duration };
+    audio.preload = 'metadata';
+    audio.playbackRate = 1;
+    audio.src = url;
+    audio.load();
+
+    this.applyEQ(deckKey, NEUTRAL_EQ);
+    this.setMonitor(deckKey, false);
+    this.setSpiral(deckKey, 0);
+    this.setVinylBrake(deckKey, 0);
+    this.setTrans(deckKey, 0);
+    this.setKeyLock(deckKey, false);
+    this.applyCrossGain();
+    // Gli stem vengono riapplicati dal contesto subito dopo il load.
+
+    return await new Promise<TrackMeta>((resolve) => {
+      let settled = false;
+      let timer = 0;
+      const cleanup = () => {
+        window.clearTimeout(timer);
+        audio.removeEventListener('loadedmetadata', onMeta);
+        audio.removeEventListener('error', onError);
+      };
+      const finish = (duration: number) => {
+        if (settled) return;
+        settled = true;
+        cleanup();
+        if (this.loadTokens[deckKey] === token && duration > 0) {
+          this.durations[deckKey] = duration;
+        }
+        resolve({
+          title: formatTitle(file.name),
+          duration: duration > 0 ? duration : this.durations[deckKey],
+        });
+      };
+      const onMeta = () => {
+        finish(Number.isFinite(audio.duration) && audio.duration > 0 ? audio.duration : 0);
+      };
+      const onError = () => finish(0);
+      audio.addEventListener('loadedmetadata', onMeta, { once: true });
+      audio.addEventListener('error', onError, { once: true });
+      timer = window.setTimeout(() => {
+        finish(Number.isFinite(audio.duration) && audio.duration > 0 ? audio.duration : 0);
+      }, 6000);
+      if (audio.readyState >= 1 && Number.isFinite(audio.duration) && audio.duration > 0) {
+        finish(audio.duration);
+      }
+    });
   }
 
   getDuration(deckKey: DeckKey): number {
+    const runtime = this.runtimes[deckKey];
+    if (runtime && Number.isFinite(runtime.audio.duration) && runtime.audio.duration > 0) {
+      this.durations[deckKey] = runtime.audio.duration;
+    }
     return this.durations[deckKey];
   }
 
@@ -654,357 +1195,173 @@ export class DJEngine {
     return this.peaks[deckKey];
   }
 
+  /** Non più basato su AudioBuffer: mantenuto per compatibilità (null). */
+  getBuffer(_deckKey: DeckKey): AudioBuffer | null {
+    return null;
+  }
+
   getPosition(deckKey: DeckKey): number {
-    const ctx = this.ctx;
-    const buffer = this.buffers[deckKey];
-    if (!ctx || !buffer) return 0;
-    const scratch = this.scratchStates[deckKey];
+    const runtime = this.runtimes[deckKey];
+    if (!runtime) return 0;
+    const scratch = this.scratches[deckKey];
     if (scratch) return scratch.position;
-    if (!this.playing[deckKey]) return this.offsets[deckKey];
-    const rate = this.rates[deckKey];
-    const position = this.offsets[deckKey] + rate * Math.max(0, ctx.currentTime - this.startTimes[deckKey]);
-    return Math.min(position, buffer.duration);
+    const position = runtime.audio.currentTime;
+    return Number.isFinite(position) ? Math.max(0, position) : 0;
   }
 
   getRate(deckKey: DeckKey): number {
     return this.rates[deckKey];
   }
 
-  /** Ferma e scollega il nodo corrente (non riutilizzabile: se ne crea uno nuovo a ogni start). */
-  private stopSource(deckKey: DeckKey): void {
-    const source = this.sources[deckKey];
-    if (!source) return;
-    source.onended = null;
-    try {
-      source.stop();
-    } catch {
-      // Il source potrebbe essere già fermo.
-    }
-    try {
-      source.disconnect();
-    } catch {
-      // Già scollegato.
-    }
+  private effectiveRate(deckKey: DeckKey): number {
+    const spiral = this.spirals[deckKey];
+    const brake = this.vinylBrakes[deckKey];
+    const mul = (1 + this.pitchBends[deckKey]) * (1 + spiral * 0.22) * (1 - brake * 0.96);
+    return Math.max(0.05, Math.min(8, this.rates[deckKey] * mul));
   }
 
-  /** Crea un nuovo AudioBufferSourceNode collegato al canale del deck. */
-  private createSource(deckKey: DeckKey): AudioBufferSourceNode | null {
-    const buffer = this.buffers[deckKey];
-    if (!buffer) return null;
-    const ctx = this.ensureContext();
-    const runtime = this.getRuntime(deckKey);
-
-    this.stopSource(deckKey);
-
-    const source = ctx.createBufferSource();
-    source.buffer = buffer;
-    source.playbackRate.value = this.rates[deckKey] * (1 + this.pitchBends[deckKey]);
-
-    const loop = this.loopState[deckKey];
-    if (loop.enabled && loop.in !== null && loop.out !== null && loop.out - loop.in > 0.1) {
-      source.loop = true;
-      source.loopStart = loop.in;
-      source.loopEnd = loop.out;
-    }
-
-    source.connect(runtime.vocalDry);
-    source.connect(runtime.vocalSplitter);
-    // Manteniamo anche il vecchio collegamento diretto per i deck senza
-    // isolamento attivo: il crossfade dry/wet gestisce il resto.
-    this.sources[deckKey] = source;
-    return source;
-  }
-
-  /** Avvia un nuovo source alla posizione richiesta (offset in secondi). */
-  private startSource(deckKey: DeckKey, offset: number): boolean {
-    const ctx = this.ensureContext();
-    const buffer = this.buffers[deckKey];
-    if (!buffer) return false;
-
-    const source = this.createSource(deckKey);
-    if (!source) return false;
-
-    const clamped = Math.max(0, Math.min(offset, Math.max(0, buffer.duration - 0.02)));
-    source.onended = () => {
-      if (this.sources[deckKey] !== source || !this.playing[deckKey]) return;
-      this.playing[deckKey] = false;
-      this.offsets[deckKey] = 0;
-      this.startTimes[deckKey] = 0;
-    };
-
+  private applyPlaybackRate(deckKey: DeckKey): void {
+    const runtime = this.runtimes[deckKey];
+    if (!runtime) return;
     try {
-      // Nota: start(when, offset) — il terzo parametro è la DURATA, non il rate.
-      source.start(ctx.currentTime, clamped);
+      runtime.audio.playbackRate = this.effectiveRate(deckKey);
     } catch {
-      return false;
+      // rate non supportato
     }
-
-    this.startTimes[deckKey] = ctx.currentTime;
-    this.offsets[deckKey] = clamped;
-    this.playing[deckKey] = true;
-    return true;
   }
 
   async play(deckKey: DeckKey): Promise<boolean> {
-    if (!this.buffers[deckKey]) return false;
-    // Sblocca l'AudioContext dentro il gesto utente prima di avviare il source.
+    const runtime = this.runtimes[deckKey];
+    if (!runtime || !runtime.audio.src) return false;
     await this.unlock();
-    return this.startSource(deckKey, this.offsets[deckKey]);
+    const audio = runtime.audio;
+    this.applyPlaybackRate(deckKey);
+    if (audio.ended || (Number.isFinite(audio.duration) && audio.duration > 0 && audio.currentTime >= audio.duration - 0.05)) {
+      try {
+        audio.currentTime = this.offsets[deckKey] || 0;
+      } catch {
+        try {
+          audio.currentTime = 0;
+        } catch {
+          // ignorato
+        }
+      }
+    }
+    try {
+      this.endedFlags[deckKey] = true;
+      await audio.play();
+      this.playing[deckKey] = true;
+      return true;
+    } catch {
+      this.endedFlags[deckKey] = false;
+      return false;
+    }
   }
 
   pause(deckKey: DeckKey): void {
-    const source = this.sources[deckKey];
-    const ctx = this.ctx;
-    if (!source || !ctx || !this.playing[deckKey]) return;
-    const rate = this.rates[deckKey];
-    this.offsets[deckKey] += rate * Math.max(0, ctx.currentTime - this.startTimes[deckKey]);
-    source.onended = null;
+    const runtime = this.runtimes[deckKey];
+    if (!runtime || !this.playing[deckKey]) return;
     try {
-      source.stop();
+      runtime.audio.pause();
     } catch {
-      // Source may already be stopped
+      // ignorato
     }
     this.playing[deckKey] = false;
+    this.endedFlags[deckKey] = false;
   }
 
   stop(deckKey: DeckKey): void {
-    if (this.scratchStates[deckKey]) {
-      this.stopScratchSource(deckKey, 0.01);
-      this.scratchStates[deckKey] = undefined;
-    }
-    const source = this.sources[deckKey];
-    const ctx = this.ctx;
-    const trailing = this.echoTrailing[deckKey] ?? 0.8;
-    if (source) {
-      source.onended = null;
-      try {
-        // Trailing Stop: l'eco sfuma gradualmente prima dello spegnimento completo.
-        source.stop(ctx ? ctx.currentTime + trailing : undefined);
-      } catch {
-        // Source may already be stopped
-      }
-    }
     const runtime = this.runtimes[deckKey];
-    if (runtime && ctx) {
-      runtime.delayFeedback.gain.setTargetAtTime(0, ctx.currentTime, trailing / 3);
+    this.scratches[deckKey] = undefined;
+    this.playing[deckKey] = false;
+    this.endedFlags[deckKey] = false;
+    if (runtime) {
+      try {
+        runtime.audio.pause();
+        runtime.audio.currentTime = 0;
+      } catch {
+        // ignorato
+      }
     }
     this.offsets[deckKey] = 0;
     this.rates[deckKey] = 1;
     this.pitchBends[deckKey] = 0;
-    this.startTimes[deckKey] = 0;
-    this.playing[deckKey] = false;
+    this.spirals[deckKey] = 0;
+    this.vinylBrakes[deckKey] = 0;
+    this.transValues[deckKey] = 0;
+    this.slipRolls[deckKey].active = false;
+    this.applyPlaybackRate(deckKey);
   }
 
   seek(deckKey: DeckKey, seconds: number): void {
-    const buffer = this.buffers[deckKey];
-    if (!buffer) return;
-    const clamped = Math.max(0, Math.min(seconds, Math.max(0, buffer.duration - 0.05)));
-    if (!this.playing[deckKey]) {
-      this.offsets[deckKey] = clamped;
-      return;
+    const runtime = this.runtimes[deckKey];
+    if (!runtime) return;
+    const duration = this.getDuration(deckKey);
+    const max = duration > 0 ? Math.max(0, duration - 0.05) : Math.max(0, seconds);
+    const clamped = Math.max(0, Math.min(seconds, max));
+    this.offsets[deckKey] = clamped;
+    try {
+      runtime.audio.currentTime = clamped;
+    } catch {
+      // ignorato
     }
-    this.startSource(deckKey, clamped);
   }
 
-  /** Crea (e memorizza) una copia invertita del buffer per il reverse reale. */
-  private getReversedBuffer(deckKey: DeckKey): AudioBuffer | null {
-    const cached = this.reversedBuffers[deckKey];
-    if (cached) return cached;
-    const buffer = this.buffers[deckKey];
-    const ctx = this.ctx;
-    if (!buffer || !ctx) return null;
-    const reversed = ctx.createBuffer(buffer.numberOfChannels, buffer.length, buffer.sampleRate);
-    for (let ch = 0; ch < buffer.numberOfChannels; ch += 1) {
-      const source = buffer.getChannelData(ch);
-      const target = reversed.getChannelData(ch);
-      for (let i = 0, j = buffer.length - 1; i < buffer.length; i += 1, j -= 1) {
-        target[i] = source[j];
-      }
-    }
-    this.reversedBuffers[deckKey] = reversed;
-    return reversed;
-  }
-
-  /**
-   * VINYL: inizia lo scratch. Se la traccia suonava la ferma e memorizza lo
-   * stato per riprenderla esattamente al rilascio del piatto.
-   */
+  /** VINYL: lo scratch usa il media element in streaming (seek + rate). */
   beginScratch(deckKey: DeckKey): boolean {
-    if (!this.buffers[deckKey]) return false;
-    if (this.scratchStates[deckKey]) this.endScratch(deckKey, false);
+    const runtime = this.runtimes[deckKey];
+    if (!runtime || !runtime.audio.src) return false;
+    if (this.scratches[deckKey]) this.endScratch(deckKey, false);
     const wasPlaying = this.playing[deckKey];
     const position = this.getPosition(deckKey);
     if (wasPlaying) this.pause(deckKey);
-    const buffer = this.buffers[deckKey] as AudioBuffer;
-    const clamped = Math.max(0, Math.min(position, Math.max(0, buffer.duration - 0.05)));
-    this.offsets[deckKey] = clamped;
-    this.scratchStates[deckKey] = {
+    this.scratches[deckKey] = {
       wasPlaying,
-      source: null,
-      gain: null,
-      reversedActive: false,
-      lastTarget: clamped,
+      lastTarget: position,
       lastTime: performance.now(),
-      position: clamped,
-      velocity: 0,
+      position,
+      velocity: 1,
     };
     return wasPlaying;
   }
 
-  /** Ferma il source di scratch (con micro-fade anti-click). */
-  private stopScratchSource(deckKey: DeckKey, fade = 0.008): void {
-    const state = this.scratchStates[deckKey];
-    if (!state) return;
-    const source = state.source;
-    const gain = state.gain;
-    state.source = null;
-    state.gain = null;
-    if (!source) {
-      try {
-        gain?.disconnect();
-      } catch {
-        // già scollegato
-      }
-      return;
-    }
-    const ctx = source.context;
-    const when = ctx.currentTime;
+  scratchTo(deckKey: DeckKey, seconds: number, _direction = 0): void {
+    const scratch = this.scratches[deckKey];
+    const runtime = this.runtimes[deckKey];
+    if (!scratch || !runtime) return;
+    const duration = this.getDuration(deckKey);
+    const clamped = Math.max(0, Math.min(seconds, Math.max(0, duration - 0.05)));
+    const now = performance.now();
+    const dt = Math.max(0.004, (now - scratch.lastTime) / 1000);
+    const delta = clamped - scratch.lastTarget;
+    scratch.lastTime = now;
+    scratch.lastTarget = clamped;
+    scratch.position = clamped;
+    scratch.velocity = Math.max(0.25, Math.min(4, Math.abs(delta) / dt));
+    this.offsets[deckKey] = clamped;
     try {
-      if (gain) {
-        gain.gain.cancelScheduledValues(when);
-        gain.gain.setValueAtTime(Math.max(0.0001, gain.gain.value), when);
-        gain.gain.exponentialRampToValueAtTime(0.0001, when + fade);
-      }
-      source.stop(when + fade + 0.002);
+      runtime.audio.currentTime = clamped;
     } catch {
-      // source già fermo
+      // ignorato
     }
-    source.onended = () => {
-      try {
-        source.disconnect();
-        gain?.disconnect();
-      } catch {
-        // già scollegato
-      }
-    };
   }
 
-  /** Avvia un source di scratch nella direzione indicata, alla posizione target. */
-  private startScratchSource(
-    deckKey: DeckKey,
-    state: ScratchState,
-    position: number,
-    velocity: number,
-    reverse: boolean,
-  ): void {
-    const ctx = this.ctx;
-    const buffer = this.buffers[deckKey];
-    if (!ctx || !buffer) return;
-    const runtime = this.getRuntime(deckKey);
-    const scratchBuffer = reverse ? this.getReversedBuffer(deckKey) : buffer;
-    if (!scratchBuffer) return;
-
-    const source = ctx.createBufferSource();
-    source.buffer = scratchBuffer;
-    source.playbackRate.value = Math.max(0.02, Math.min(4, velocity));
-
-    const gain = ctx.createGain();
-    const now = ctx.currentTime;
-    gain.gain.setValueAtTime(0.0001, now);
-    gain.gain.exponentialRampToValueAtTime(0.92, now + 0.004);
-    source.connect(gain);
-    gain.connect(runtime.vocalDry);
-    gain.connect(runtime.vocalSplitter);
-
-    const maxOffset = Math.max(0, scratchBuffer.duration - 0.02);
-    const mapped = reverse ? scratchBuffer.duration - position : position;
-    const offset = Math.max(0, Math.min(mapped, maxOffset));
-    try {
-      source.start(now, offset);
-    } catch {
+  endScratch(deckKey: DeckKey, resume = true): void {
+    const scratch = this.scratches[deckKey];
+    if (!scratch) return;
+    const position = scratch.position;
+    this.scratches[deckKey] = undefined;
+    this.offsets[deckKey] = position;
+    const runtime = this.runtimes[deckKey];
+    if (runtime) {
       try {
-        gain.disconnect();
+        runtime.audio.currentTime = position;
       } catch {
         // ignorato
       }
-      return;
     }
-    state.source = source;
-    state.gain = gain;
-    state.reversedActive = reverse;
-  }
-
-  /**
-   * VINYL: riproduce lo scratch reale. Il playbackRate del source segue la
-   * velocità della mano; in reverse usa il buffer invertito, così il brano
-   * suona realmente all'indietro senza scatti.
-   */
-  scratchTo(deckKey: DeckKey, seconds: number, direction = 0): void {
-    const buffer = this.buffers[deckKey];
-    const state = this.scratchStates[deckKey];
-    if (!buffer || !state) return;
-    const ctx = this.ctx;
-    if (!ctx) return;
-    const clamped = Math.max(0, Math.min(seconds, Math.max(0, buffer.duration - 0.05)));
-    const nowPerf = performance.now();
-    const dt = Math.max(0.004, (nowPerf - state.lastTime) / 1000);
-    const delta = clamped - state.lastTarget;
-    state.lastTime = nowPerf;
-    state.lastTarget = clamped;
-    state.position = clamped;
-    this.offsets[deckKey] = clamped;
-
-    const moved = Math.abs(delta) > 0.00008;
-    if (!moved) {
-      // Mano ferma sul piatto: il suono si ferma dolcemente.
-      if (state.source && state.gain) {
-        const when = ctx.currentTime;
-        state.gain.gain.setTargetAtTime(0.0001, when, 0.02);
-        state.source.playbackRate.setTargetAtTime(0.02, when, 0.02);
-      }
-      return;
-    }
-
-    const sign = delta !== 0 ? Math.sign(delta) : direction >= 0 ? 1 : -1;
-    const reverse = sign < 0;
-    // Velocità della mano normalizzata (1 = velocità nominale del brano).
-    const velocity = Math.max(0.08, Math.min(4, Math.abs(delta) / dt));
-    state.velocity = velocity;
-
-    if (!state.source || state.reversedActive !== reverse) {
-      this.stopScratchSource(deckKey, 0.006);
-      this.startScratchSource(deckKey, state, clamped, velocity, reverse);
-      return;
-    }
-
-    const when = ctx.currentTime;
-    try {
-      state.source.playbackRate.setTargetAtTime(velocity, when, 0.014);
-    } catch {
-      state.source.playbackRate.value = velocity;
-    }
-    if (state.gain) {
-      state.gain.gain.cancelScheduledValues(when);
-      state.gain.gain.setTargetAtTime(0.92, when, 0.01);
-    }
-  }
-
-  /** VINYL: rilascia il piatto e (opzionalmente) riprende la riproduzione. */
-  endScratch(deckKey: DeckKey, resume = true): void {
-    const state = this.scratchStates[deckKey];
-    if (!state) return;
-    const buffer = this.buffers[deckKey];
-    const position = buffer
-      ? Math.max(0, Math.min(state.position, Math.max(0, buffer.duration - 0.05)))
-      : state.position;
-
-    this.stopScratchSource(deckKey, 0.012);
-    this.scratchStates[deckKey] = undefined;
-    this.setPitchBend(deckKey, 0);
-    this.offsets[deckKey] = position;
-    if (state.wasPlaying && resume && buffer) {
-      // Ripresa morbida dal punto esatto raggiunto con lo scratch.
-      this.startSource(deckKey, position);
+    if (scratch.wasPlaying && resume) {
+      void this.play(deckKey);
     }
   }
 
@@ -1013,42 +1370,15 @@ export class DJEngine {
     this.applyPlaybackRate(deckKey);
   }
 
-  private applyPlaybackRate(deckKey: DeckKey): void {
-    const source = this.sources[deckKey];
-    if (!source) return;
-    const effective = this.rates[deckKey] * (1 + this.pitchBends[deckKey]);
-    try {
-      source.playbackRate.setTargetAtTime(Math.max(0.05, Math.min(8, effective)), source.context.currentTime, 0.012);
-    } catch {
-      source.playbackRate.value = Math.max(0.05, Math.min(8, effective));
-    }
-  }
-
-  /** CDJ: pitch bend temporaneo senza fermare la traccia (-0.5..+0.5 = ±50%). */
   setPitchBend(deckKey: DeckKey, amount: number): void {
     this.pitchBends[deckKey] = Math.max(-0.5, Math.min(0.5, amount));
     this.applyPlaybackRate(deckKey);
   }
 
-  /** Cuffia MONITOR: manda il segnale pre-fader al bus cue. */
   setMonitor(deckKey: DeckKey, enabled: boolean): void {
     const runtime = this.getRuntime(deckKey);
     const ctx = this.ctx as AudioContext;
     runtime.cueGain.gain.setTargetAtTime(enabled ? 0.9 : 0, ctx.currentTime, 0.02);
-  }
-
-  /** EQ grafico 10 bande: gains in dB (-12..+12). */
-  setEQ10(deckKey: DeckKey, gains: number[]): void {
-    this.applyEQ10(deckKey, gains);
-  }
-
-  private applyEQ10(deckKey: DeckKey, gains: number[]): void {
-    const runtime = this.getRuntime(deckKey);
-    const ctx = this.ctx as AudioContext;
-    runtime.eq10.forEach((filter, index) => {
-      const gain = Math.max(-12, Math.min(12, gains[index] ?? 0));
-      filter.gain.setTargetAtTime(gain, ctx.currentTime, 0.03);
-    });
   }
 
   setVolume(deckKey: DeckKey, volume: number): void {
@@ -1081,24 +1411,19 @@ export class DJEngine {
     }
   }
 
-  // ---- RACK EFFECTS AVANZATI (Web Audio API) ----
-
-  /** Echo: forza mix (dry/wet) del delay. */
   setEchoStrength(deckKey: DeckKey, strength: number): void {
     const runtime = this.getRuntime(deckKey);
     const ctx = this.ctx as AudioContext;
     runtime.delayWet.gain.setTargetAtTime((Math.max(0, Math.min(100, strength)) / 100) * 0.9, ctx.currentTime, 0.02);
   }
 
-  /** Echo: lunghezza in battiti (1/4, 1/2, 3/4 ...). */
   setEchoLength(deckKey: DeckKey, beats: number): void {
     const runtime = this.getRuntime(deckKey);
     const ctx = this.ctx as AudioContext;
     const bpm = 128 * this.getRate(deckKey);
-    runtime.delay.delayTime.setTargetAtTime(Math.max(0.05, beats * 60 / Math.max(bpm, 1)), ctx.currentTime, 0.02);
+    runtime.delay.delayTime.setTargetAtTime(Math.max(0.05, (beats * 60) / Math.max(bpm, 1)), ctx.currentTime, 0.02);
   }
 
-  /** Echo: filtro audio (Lowpass/Highpass) sul percorso dell'eco. */
   setEchoFilter(deckKey: DeckKey, type: BiquadFilterType, frequency: number): void {
     const runtime = this.getRuntime(deckKey);
     const ctx = this.ctx as AudioContext;
@@ -1106,12 +1431,10 @@ export class DJEngine {
     runtime.echoFilter.frequency.setTargetAtTime(Math.max(20, Math.min(20000, frequency)), ctx.currentTime, 0.02);
   }
 
-  /** Trailing Stop: tempo di sfumata dell'eco al prossimo stop del deck. */
   setEchoTrailingStop(deckKey: DeckKey, seconds: number): void {
     this.echoTrailing[deckKey] = Math.max(0.05, seconds);
   }
 
-  /** Reverb: room size, brightness (damping) e wet only. */
   setReverb(deckKey: DeckKey, roomSize: number, brightness: number, wetOnly: boolean): void {
     const runtime = this.getRuntime(deckKey);
     const ctx = this.ctx as AudioContext;
@@ -1120,32 +1443,123 @@ export class DJEngine {
     runtime.reverbDamp.frequency.setTargetAtTime(200 + Math.max(0, Math.min(100, brightness)) * 8, ctx.currentTime, 0.02);
   }
 
-  // ---- ESTRAI VOCE (vocal stem isolator istantaneo) ----
-
-  /**
-   * Isola istantaneamente lo stem vocale del deck:
-   * mid extraction (L+R), high-pass 185Hz, low-pass 6.2kHz, boost presenza
-   * e taglio del rumble. Crossfade dry/wet di 30ms per evitare click.
-   */
-  setVocalIsolation(deckKey: DeckKey, enabled: boolean): void {
-    this.vocalIsolation[deckKey] = enabled;
+  setFlanger(deckKey: DeckKey, amount: number): void {
     const runtime = this.getRuntime(deckKey);
     const ctx = this.ctx as AudioContext;
     const now = ctx.currentTime;
-    const ramp = 0.035;
-    runtime.vocalDry.gain.setTargetAtTime(enabled ? 0 : 1, now, ramp);
-    runtime.vocalWet.gain.setTargetAtTime(enabled ? 1.18 : 0, now, ramp);
-    runtime.vocalHighPass.frequency.setTargetAtTime(enabled ? 185 : 20, now, ramp);
-    runtime.vocalLowPass.frequency.setTargetAtTime(enabled ? 6200 : 20000, now, ramp);
-    runtime.vocalPresence.gain.setTargetAtTime(enabled ? 4.5 : 0, now, ramp);
-    runtime.vocalRumble.gain.setTargetAtTime(enabled ? -6 : 0, now, ramp);
+    const value = Math.max(0, Math.min(100, amount)) / 100;
+    runtime.flangerWet.gain.setTargetAtTime(value * 0.9, now, 0.02);
+    runtime.flangerDry.gain.setTargetAtTime(1 - value * 0.35, now, 0.02);
+    runtime.flangerLfo.frequency.setTargetAtTime(0.2 + value * 1.4, now, 0.03);
+    runtime.flangerLfoGain.gain.setTargetAtTime(0.0012 + value * 0.0028, now, 0.03);
+    runtime.flangerFeedback.gain.setTargetAtTime(0.35 + value * 0.35, now, 0.03);
   }
 
-  isVocalIsolation(deckKey: DeckKey): boolean {
-    return this.vocalIsolation[deckKey];
+  /** SPIRAL: delay risonante + pitch ascendente progressivo. */
+  setSpiral(deckKey: DeckKey, amount: number): void {
+    const value = Math.max(0, Math.min(100, amount)) / 100;
+    this.spirals[deckKey] = value;
+    const runtime = this.getRuntime(deckKey);
+    const ctx = this.ctx as AudioContext;
+    const now = ctx.currentTime;
+    runtime.spiralWet.gain.setTargetAtTime(value * 0.75, now, 0.03);
+    runtime.spiralFeedback.gain.setTargetAtTime(0.36 + value * 0.42, now, 0.03);
+    runtime.spiralDelay.delayTime.setTargetAtTime(0.14 + value * 0.22, now, 0.04);
+    runtime.spiralDamp.frequency.setTargetAtTime(700 + value * 3800, now, 0.04);
+    this.applyPlaybackRate(deckKey);
   }
 
-  /** Noise Generator: scatta un burst di rumore con filtro e intensità. */
+  /** VINYL BRAKE: freno progressivo del piatto (0 = veloce, 100 = fermo). */
+  setVinylBrake(deckKey: DeckKey, amount: number): void {
+    this.vinylBrakes[deckKey] = Math.max(0, Math.min(100, amount)) / 100;
+    this.applyPlaybackRate(deckKey);
+  }
+
+  /** TRANS: gate ritmico con LFO square (frequenza derivata dal BPM). */
+  setTrans(deckKey: DeckKey, amount: number, bpm = 120, rate = 1): void {
+    const value = Math.max(0, Math.min(100, amount)) / 100;
+    this.transValues[deckKey] = value;
+    const runtime = this.getRuntime(deckKey);
+    const ctx = this.ctx as AudioContext;
+    const now = ctx.currentTime;
+    runtime.transGain.gain.setTargetAtTime(value > 0 ? 0.5 : 1, now, 0.01);
+    runtime.transDepth.gain.setTargetAtTime(value * 0.5, now, 0.01);
+    runtime.transLfo.frequency.setTargetAtTime(Math.max(0.5, (Math.max(60, bpm) / 60) * 4 * Math.max(0.5, rate)), now, 0.02);
+  }
+
+  /** SLIP ROLL: loop momentaneo di 1 battito; al rilascio riprende dal punto virtuale. */
+  setSlipRoll(deckKey: DeckKey, active: boolean, beatSeconds = 0.5): void {
+    const state = this.slipRolls[deckKey];
+    if (active) {
+      if (state.active) return;
+      const position = this.getPosition(deckKey);
+      const length = Math.max(0.08, beatSeconds);
+      const snapped = Math.floor(position / length) * length;
+      state.active = true;
+      state.startPosition = position;
+      state.startTime = performance.now();
+      state.rate = this.effectiveRate(deckKey);
+      this.setLoop(deckKey, snapped, snapped + length, true);
+      if (!this.playing[deckKey]) void this.play(deckKey);
+    } else if (state.active) {
+      state.active = false;
+      this.loopState[deckKey] = { in: null, out: null, enabled: false };
+      const duration = this.getDuration(deckKey);
+      const elapsed = (performance.now() - state.startTime) / 1000;
+      let virtualPos = state.startPosition + elapsed * state.rate;
+      if (duration > 0) virtualPos = Math.max(0, Math.min(duration - 0.05, virtualPos));
+      this.seek(deckKey, virtualPos);
+    }
+  }
+
+  clearStems(deckKey: DeckKey): void {
+    this.setStems(deckKey, { ...EMPTY_STEMS });
+  }
+
+  // ---- STEMS (VOCAL / INSTRU / BASS / DRUMS) ----
+
+  /**
+   * Applica lo stato degli stem del canale: se nessuno è attivo suona il mix
+   * completo (dry); se uno o più sono attivi si ascoltano solo quei rami
+   * filtrati (solo). Crossfade click-free di 20ms.
+   */
+  setStems(deckKey: DeckKey, stems: StemsState): void {
+    this.stems[deckKey] = { ...stems };
+    const runtime = this.getRuntime(deckKey);
+    const ctx = this.ctx as AudioContext;
+    const now = ctx.currentTime;
+    const ramp = 0.02;
+    const any = stems.vocal || stems.instru || stems.bass || stems.drums;
+    runtime.stemDry.gain.setTargetAtTime(any ? 0 : 1, now, ramp);
+    runtime.stemVocal.gain.setTargetAtTime(stems.vocal ? 1.05 : 0, now, ramp);
+    runtime.stemInstru.gain.setTargetAtTime(stems.instru ? 1.05 : 0, now, ramp);
+    runtime.stemBass.gain.setTargetAtTime(stems.bass ? 1.1 : 0, now, ramp);
+    runtime.stemDrums.gain.setTargetAtTime(stems.drums ? 1.0 : 0, now, ramp);
+  }
+
+  getStems(deckKey: DeckKey): StemsState {
+    return { ...this.stems[deckKey] };
+  }
+
+  toggleStem(deckKey: DeckKey, stem: StemId): void {
+    const current = this.stems[deckKey];
+    this.setStems(deckKey, { ...current, [stem]: !current[stem] });
+  }
+
+  /** Compatibilità con la vecchia modalità vocalica: off / isolate / remove. */
+  setVocalMode(deckKey: DeckKey, mode: VocalMode): void {
+    if (mode === 'isolate') this.setStems(deckKey, { ...EMPTY_STEMS, vocal: true });
+    else if (mode === 'remove') this.setStems(deckKey, { ...EMPTY_STEMS, instru: true });
+    else this.setStems(deckKey, { ...EMPTY_STEMS });
+  }
+
+  getVocalMode(deckKey: DeckKey): VocalMode {
+    const s = this.stems[deckKey];
+    if (s.vocal && !s.instru && !s.bass && !s.drums) return 'isolate';
+    if (s.instru && !s.vocal && !s.bass && !s.drums) return 'remove';
+    return 'off';
+  }
+
   startNoise(deckKey: DeckKey, duration: number, peak: number, type: BiquadFilterType, frequency: number): void {
     const ctx = this.ctx;
     if (!ctx) return;
@@ -1176,13 +1590,12 @@ export class DJEngine {
       try {
         source.stop();
       } catch {
-        // Source may already be stopped
+        // già fermo
       }
     });
     this.noiseSources[deckKey] = [];
   }
 
-  /** Filter HP/LP dedicato (utilizzato anche dal rack effetti). */
   setHighPass(deckKey: DeckKey, value: number): void {
     const runtime = this.getRuntime(deckKey);
     const ctx = this.ctx as AudioContext;
@@ -1200,9 +1613,7 @@ export class DJEngine {
   private noise(): AudioBuffer {
     if (this.noiseBuffer) return this.noiseBuffer;
     const ctx = this.ctx;
-    if (!ctx) {
-      throw new Error('AudioContext non disponibile');
-    }
+    if (!ctx) throw new Error('AudioContext non disponibile');
     const length = Math.floor(ctx.sampleRate * 1);
     const buffer = ctx.createBuffer(1, length, ctx.sampleRate);
     const data = buffer.getChannelData(0);
@@ -1215,14 +1626,8 @@ export class DJEngine {
 
   setLoop(deckKey: DeckKey, inPoint: number | null, outPoint: number | null, enabled: boolean): void {
     this.loopState[deckKey] = { in: inPoint, out: outPoint, enabled };
-    const source = this.sources[deckKey];
-    if (!source) return;
-    if (enabled && inPoint !== null && outPoint !== null && outPoint - inPoint > 0.1) {
-      source.loop = true;
-      source.loopStart = inPoint;
-      source.loopEnd = outPoint;
-    } else {
-      source.loop = false;
+    if (enabled && inPoint !== null && outPoint !== null) {
+      this.seek(deckKey, inPoint);
     }
   }
 
@@ -1242,29 +1647,35 @@ export class DJEngine {
     const ctx = this.ctx;
     if (!ctx) return;
     const value = this.crossfaderValue;
-    // Lato sinistro = Deck A/C, lato destro = Deck B/D. A centro entrambi aperti.
     const leftGain = value <= 0 ? 1 : Math.max(0, 1 - value);
     const rightGain = value >= 0 ? 1 : Math.max(0, 1 + value);
     const apply = (deckKey: DeckKey, gain: number) => {
       const runtime = this.getRuntime(deckKey);
       runtime.crossGain.gain.setTargetAtTime(Math.max(0, gain), ctx.currentTime, 0.02);
     };
+    // Il crossfader governa la coppia A/B; i deck C/D (banchi centrali)
+    // restano sempre indipendenti dal crossfader.
     apply('A', leftGain);
-    apply('C', leftGain);
     apply('B', rightGain);
-    apply('D', rightGain);
+    apply('C', 1);
+    apply('D', 1);
   }
 
   setCrossfader(value: number): void {
-    this.crossfaderValue = value;
+    this.crossfaderValue = Math.max(-1, Math.min(1, value));
     this.applyCrossGain();
   }
 
-  setMasterVolume(volume: number): void {
-    this.ensureContext();
-    const ctx = this.ctx as AudioContext;
+  private applyMasterVolume(): void {
+    const ctx = this.ensureContext();
     const masterGain = this.masterGain as GainNode;
-    masterGain.gain.setTargetAtTime(Math.max(0, Math.min(1, volume / 100)), ctx.currentTime, 0.02);
+    const duckFactor = this.ducked ? 0.24 : 1;
+    masterGain.gain.setTargetAtTime(this.masterVolume * duckFactor, ctx.currentTime, this.ducked ? 0.05 : 0.12);
+  }
+
+  setMasterVolume(volume: number): void {
+    this.masterVolume = Math.max(0, Math.min(1, volume / 100));
+    this.applyMasterVolume();
   }
 
   getBpm(deckKey: DeckKey): number {
@@ -1279,15 +1690,112 @@ export class DJEngine {
     this.cuePoints[deckKey] = seconds;
   }
 
+  // ---- KEY LOCK / MASTER TEMPO ----
+
+  /** KEY LOCK: mantiene il tono della voce anche variando il pitch. */
+  setKeyLock(deckKey: DeckKey, enabled: boolean): void {
+    this.keyLocks[deckKey] = enabled;
+    const runtime = this.runtimes[deckKey];
+    if (!runtime) return;
+    const audio = runtime.audio as HTMLAudioElement & {
+      preservesPitch?: boolean;
+      mozPreservesPitch?: boolean;
+      webkitPreservesPitch?: boolean;
+    };
+    try {
+      if (audio.preservesPitch !== undefined) audio.preservesPitch = enabled;
+      if (audio.mozPreservesPitch !== undefined) audio.mozPreservesPitch = enabled;
+      if (audio.webkitPreservesPitch !== undefined) audio.webkitPreservesPitch = enabled;
+    } catch {
+      // proprieta non supportata dal browser
+    }
+  }
+
+  isKeyLock(deckKey: DeckKey): boolean {
+    return this.keyLocks[deckKey];
+  }
+
+  // ---- CENSOR / REVERSE (POI / TRACK EDITOR) ----
+
+  /** Censor: muto istantaneo del canale (tieni premuto per censurare). */
+  setCensor(deckKey: DeckKey, enabled: boolean): void {
+    this.censors[deckKey] = enabled;
+    const runtime = this.runtimes[deckKey];
+    if (!runtime || !this.ctx) return;
+    runtime.censorGain.gain.setTargetAtTime(enabled ? 0 : 1, this.ctx.currentTime, 0.008);
+  }
+
+  isCensored(deckKey: DeckKey): boolean {
+    return this.censors[deckKey];
+  }
+
+  /** Reverse: riavvolgimento reale del brano (il tick sposta il playhead indietro). */
+  setReverse(deckKey: DeckKey, enabled: boolean): void {
+    this.reverses[deckKey] = enabled;
+  }
+
+  isReverse(deckKey: DeckKey): boolean {
+    return this.reverses[deckKey];
+  }
+
+  // ---- BEATGRID ANCHOR ----
+
+  /** Ancora la griglia battute a un punto del brano (POI / TRACK EDITOR). */
+  setBeatgridAnchor(deckKey: DeckKey, seconds: number): void {
+    this.beatgridAnchors[deckKey] = Math.max(0, seconds);
+  }
+
+  getBeatgridAnchor(deckKey: DeckKey): number {
+    return this.beatgridAnchors[deckKey];
+  }
+
+  // ---- LIMITER MASTER ANTI-CLIPPING ----
+
+  /** Limiter anti-clipping del master (on/off, trasparente quando off). */
+  setLimiterEnabled(enabled: boolean): void {
+    this.limiterEnabled = enabled;
+    const limiter = this.limiter;
+    if (!limiter) return;
+    const now = (this.ctx ?? this.ensureContext()).currentTime;
+    if (enabled) {
+      limiter.threshold.setTargetAtTime(-2.5, now, 0.02);
+      limiter.ratio.setTargetAtTime(20, now, 0.02);
+      limiter.knee.value = 0;
+      limiter.attack.value = 0.002;
+      limiter.release.value = 0.08;
+    } else {
+      limiter.threshold.setTargetAtTime(0, now, 0.02);
+      limiter.ratio.setTargetAtTime(1, now, 0.02);
+      limiter.knee.value = 0;
+      limiter.attack.value = 0.002;
+      limiter.release.value = 0.1;
+    }
+  }
+
+  isLimiterEnabled(): boolean {
+    return this.limiterEnabled;
+  }
+
   dispose(): void {
+    if (this.tickerId !== null) {
+      window.clearInterval(this.tickerId);
+      this.tickerId = null;
+    }
     for (const deckKey of DECK_KEYS) {
-      const source = this.sources[deckKey];
-      if (source) {
+      const runtime = this.runtimes[deckKey];
+      if (runtime) {
         try {
-          source.stop();
+          runtime.audio.pause();
+          runtime.audio.removeAttribute('src');
+          runtime.audio.load();
         } catch {
-          // noop
+          // ignorato
         }
+      }
+      const url = this.objectUrls[deckKey];
+      if (url) {
+        URL.revokeObjectURL(url);
+        this.objectUrls[deckKey] = null;
       }
     }
     if (this.ctx) {

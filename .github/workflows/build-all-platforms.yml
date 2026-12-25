@@ -22,8 +22,8 @@ jobs:
             args: --win portable
             artifact: Windows-Portable
           - os: macos-15
-            args: --mac dmg
-            artifact: macOS-DMG
+            args: --mac dmg zip
+            artifact: macOS-DMG-ZIP
           - os: ubuntu-latest
             args: --linux AppImage
             artifact: Linux-AppImage

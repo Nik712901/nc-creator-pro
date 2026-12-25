@@ -26,8 +26,9 @@
     "mobile:android": "npx cap run android",
     "mobile:ios": "npx cap run ios",
     "generate:crowd-fx": "node scripts/generate-crowd-fx.mjs",
-    "build:android:phone": "VITE_APP_TARGET=phone npm run build && npx cap sync android && JAVA_HOME=\"C:\\Program Files\\Android\\Android Studio\\jbr\" .\\gradlew.bat clean assembleDebug",
-    "build:android:tablet": "VITE_APP_TARGET=tablet npm run build && npx cap sync android && JAVA_HOME=\"C:\\Program Files\\Android\\Android Studio\\jbr\" .\\gradlew.bat assembleDebug"
+    "build:android:phone": "cmd /c \"set VITE_APP_TARGET=phone&& npm run build && npx cap sync android && set JAVA_HOME=C:\\Users\\x\\.jdks\\jdk-17 && set PATH=C:\\Users\\x\\.jdks\\jdk-17\\bin;%PATH% && cd android && gradlew.bat --no-daemon clean assembleDebug\"",
+    "build:android:tablet": "cmd /c \"set VITE_APP_TARGET=tablet&& npm run build && npx cap sync android && set JAVA_HOME=C:\\Users\\x\\.jdks\\jdk-17 && set PATH=C:\\Users\\x\\.jdks\\jdk-17\\bin;%PATH% && cd android && gradlew.bat --no-daemon assembleDebug\"",
+    "setup:jdk17": "node -e \"require('fs').cpSync('C:\\\\Users\\\\x\\\\AppData\\\\Local\\\\Temp\\\\opencode\\\\jdk17\\\\jdk-17.0.21.1+2','C:\\\\Users\\\\x\\\\.jdks\\\\jdk-17',{recursive:true});console.log('JDK 17 copiato in C:\\\\Users\\\\x\\\\.jdks\\\\jdk-17')\""
   },
   "dependencies": {
     "clsx": "^2.1.1",
@@ -90,6 +91,12 @@
           "arch": [
             "x64"
           ]
+        },
+        {
+          "target": "portable",
+          "arch": [
+            "x64"
+          ]
         }
       ]
     },
@@ -98,12 +105,16 @@
       "allowToChangeInstallationDirectory": true,
       "installerIcon": "build/icons/icon.ico",
       "uninstallerIcon": "build/icons/icon.ico",
-      "artifactName": "NC-CREATOR-PRO-Setup-${version}.${ext}"
+      "artifactName": "Setup-${version}.${ext}"
+    },
+    "portable": {
+      "artifactName": "NC-CREATOR-PRO-Portable-${version}.${ext}"
     },
     "mac": {
       "icon": "build/icons/icon.icns",
       "target": [
-        "dmg"
+        "dmg",
+        "zip"
       ],
       "category": "public.app-category.music"
     },
