@@ -202,7 +202,7 @@ export function KaraokeView() {
   const micActive = mic1On || mic2On;
 
   return (
-    <div className="flex h-[100dvh] w-full flex-col overflow-hidden bg-ink-950 text-white">
+    <div className="flex h-full max-h-[100dvh] min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-ink-950 text-white">
       {/* Fianchetti legno dello stage rack */}
       <div className="pointer-events-none absolute inset-0 z-0">
         <div className="absolute top-0 bottom-0 left-0 w-14 border-r border-[#3e2723] bg-[#5d4037] shadow-[inset_2px_0_0_rgba(255,255,255,0.15),inset_-8px_0_18px_rgba(0,0,0,0.45)]" />
@@ -214,7 +214,7 @@ export function KaraokeView() {
       </div>
 
       {/* Header rack */}
-      <header className="relative z-10 flex h-11 shrink-0 items-center gap-3 border-b border-white/10 bg-ink-900 px-3">
+      <header className="relative z-10 flex min-h-0 min-w-0 h-11 shrink-0 items-center gap-3 border-b border-white/10 bg-ink-900 px-3">
         <button
           type="button"
           onClick={() => setView('decks')}
@@ -233,22 +233,22 @@ export function KaraokeView() {
             TV ESTERNA ATTIVA
           </span>
         )}
-        <div className="flex-1" />
+        <div className="min-h-0 min-w-0 flex-1" />
         <span className="label-micro">
           {current ? formatBadge(current) : 'DEMO'} · {isDemo ? 'ANTEPRIMA' : `${lyricsCount} RIGHE TESTO`}
           {playing ? ' · \u25b6 IN RIPRODUZIONE' : ''}
         </span>
       </header>
 
-      <main className="relative z-10 flex min-h-0 flex-1 flex-col overflow-hidden px-3 py-2">
+      <main className="relative z-10 flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden px-3 py-2">
         {/* === SCHERMO CENTRALE: cornice monitor + player + mixer vocale === */}
-        <div className="hw-stage-rack flex min-h-0 flex-1 flex-col overflow-hidden">
+        <div className="hw-stage-rack flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
           <div className="hw-speaker-grille left" />
           <div className="hw-speaker-grille right" />
 
-          <div className="relative z-10 flex min-h-0 flex-1 flex-col gap-1.5 px-5 py-2">
+          <div className="relative z-10 flex min-h-0 min-w-0 flex-1 flex-col gap-1.5 px-5 py-2">
             {/* Barra spettrogramma LED VFD */}
-            <div className="hw-glass-frame relative shrink-0">
+            <div className="hw-glass-frame relative min-h-0 min-w-0 shrink-0">
               <div className="hw-vfd-bar" aria-hidden="true">
                 {Array.from({ length: 16 }, (_, i) => (
                   <div key={i} className="hw-vfd-led" style={{ animationDelay: `${i * 0.06}s` }} />
@@ -260,8 +260,8 @@ export function KaraokeView() {
             </div>
 
             {/* Pannello schermo: header + caricamento + player + anteprima */}
-            <div className="flex min-h-0 flex-1 flex-col gap-1.5 p-1">
-              <header className="flex shrink-0 items-center gap-3 rounded-md border border-white/10 bg-ink-900/60 px-2.5 py-1 backdrop-blur-sm">
+            <div className="flex min-h-0 min-w-0 flex-1 flex-col gap-1.5 p-1">
+              <header className="flex min-h-0 min-w-0 shrink-0 items-center gap-3 rounded-md border border-white/10 bg-ink-900/60 px-2.5 py-1 backdrop-blur-sm">
                 <span className="label-micro">PLAYER UNIVERSALE</span>
                 <span className="min-w-0 flex-1 truncate text-[10px] font-semibold text-white/60">
                   {current?.title ?? 'Nessun brano caricato \u2014 anteprima testo demo'}
@@ -280,7 +280,7 @@ export function KaraokeView() {
               <KaraokeControls compact />
 
               {/* Area media + overlay anteprima testi */}
-              <div className="relative min-h-0 flex-1">
+              <div className="relative min-h-0 min-w-0 flex-1">
                 <KaraokePlayer
                   ref={playerRef}
                   hideControls
@@ -290,7 +290,7 @@ export function KaraokeView() {
                 />
 
                 {overlayVisible && (
-                  <div className="pointer-events-none absolute inset-0 z-20 flex flex-col items-center justify-center gap-2 px-4 text-center">
+                  <div className="pointer-events-none absolute inset-0 z-20 flex min-h-0 min-w-0 flex-col items-center justify-center gap-2 px-4 text-center">
                     {isDemo && (
                       <span className="rounded-full border border-white/15 bg-black/60 px-2.5 py-[2px] text-[8px] font-extrabold tracking-[0.25em] text-white/65 backdrop-blur-sm">
                         ANTEPRIMA TESTO DEMO
@@ -335,9 +335,9 @@ export function KaraokeView() {
 
                 {/* Editor SCRIVI / INCOLLA TESTO (overlay sullo schermo) */}
                 {pasteOpen && (
-                  <div className="absolute inset-0 z-30 flex items-center justify-center bg-black/85 p-2 backdrop-blur-sm">
-                    <div className="flex w-full max-w-lg flex-col gap-1.5 rounded-md border border-deckb/30 bg-[#0b0d10] p-3 shadow-2xl">
-                      <div className="flex flex-wrap items-center justify-between gap-1">
+                  <div className="absolute inset-0 z-30 flex min-h-0 min-w-0 items-center justify-center bg-black/85 p-2 backdrop-blur-sm">
+                    <div className="flex min-h-0 w-full max-w-lg min-w-0 flex-col gap-1.5 rounded-md border border-deckb/30 bg-[#0b0d10] p-3 shadow-2xl">
+                      <div className="flex min-h-0 min-w-0 flex-wrap items-center justify-between gap-1">
                         <span className="label-micro text-deckb">SCRIVI / INCOLLA TESTO KARAOKE</span>
                         <button
                           type="button"
@@ -358,7 +358,7 @@ export function KaraokeView() {
                         aria-label="Testo karaoke da incollare o scrivere"
                         className="nc-scroll w-full resize-y rounded-md border border-white/10 bg-black/50 p-2 text-[11px] leading-snug text-white placeholder:text-white/25 focus:border-deckb/60 focus:outline-none"
                       />
-                      <div className="flex flex-wrap items-center gap-1.5">
+                      <div className="flex min-h-0 min-w-0 flex-wrap items-center gap-1.5">
                         <button
                           type="button"
                           onClick={() => void applyPastedLyrics()}
@@ -391,7 +391,7 @@ export function KaraokeView() {
             </div>
 
             {/* ================= PLANCIA MIXER VOCALE FISICA ================= */}
-            <div className="hw-mixer-strip z-20">
+            <div className="hw-mixer-strip z-20 min-h-0 min-w-0">
               {/* Selettori MIC 1 / MIC 2 / DUETTO */}
               <div className="hw-mic-selector shrink-0 rounded-md border border-white/10 bg-black/35 px-2 py-1.5 shadow-[inset_0_1px_0_rgba(255,255,255,0.05)]">
                 <span className="pointer-events-none absolute -top-2 left-2 rounded bg-[#151515] px-1 text-[7px] font-extrabold tracking-[0.22em] text-white/40">
@@ -484,7 +484,7 @@ export function KaraokeView() {
               </div>
 
               {/* Manopole 3D ECO / REVERB */}
-              <div className="flex shrink-0 items-center gap-3 rounded-md border border-white/10 bg-black/35 px-3 py-1 shadow-[inset_0_1px_0_rgba(255,255,255,0.05)]">
+              <div className="flex min-h-0 min-w-0 shrink-0 items-center gap-3 rounded-md border border-white/10 bg-black/35 px-3 py-1 shadow-[inset_0_1px_0_rgba(255,255,255,0.05)]">
                 <Knob
                   value={micEcho}
                   min={0}
@@ -510,9 +510,9 @@ export function KaraokeView() {
               </div>
 
               {/* === CONTROLLI KARAOKE PRINCIPALI (sempre visibili) === */}
-              <div className="flex min-w-0 flex-1 flex-wrap items-center justify-end gap-1.5 rounded-md border border-white/10 bg-black/30 px-2 py-1">
+              <div className="flex min-h-0 min-w-0 flex-1 flex-wrap items-center justify-end gap-1.5 rounded-md border border-white/10 bg-black/30 px-2 py-1">
                 {/* KEY - / + */}
-                <div className="flex h-7 shrink-0 items-center overflow-hidden rounded-md border border-white/10 bg-black/35 shadow-[inset_0_1px_2px_rgba(0,0,0,0.6)]">
+                <div className="flex h-7 min-h-0 shrink-0 items-center overflow-hidden rounded-md border border-white/10 bg-black/35 shadow-[inset_0_1px_2px_rgba(0,0,0,0.6)]">
                   <button
                     type="button"
                     onClick={() => handleKey(-1)}
@@ -611,7 +611,7 @@ export function KaraokeView() {
                 </button>
 
                 {/* Colori testo: NEON ACID / ORO / BIANCO */}
-                <div className="flex h-7 shrink-0 items-center gap-1 rounded-md border border-white/10 bg-black/35 px-1" role="group" aria-label="Colore testo karaoke">
+                <div className="flex h-7 min-h-0 min-w-0 shrink-0 items-center gap-1 rounded-md border border-white/10 bg-black/35 px-1" role="group" aria-label="Colore testo karaoke">
                   {LYRIC_COLORS.map((color) => {
                     const active = lyricColorKey === color.id;
                     return (
@@ -637,7 +637,7 @@ export function KaraokeView() {
                 </div>
 
                 {/* Dimensioni testo: M | L | XL */}
-                <div className="flex h-7 shrink-0 items-center gap-0.5 rounded-md border border-white/10 bg-black/35 px-1" role="group" aria-label="Dimensione testo karaoke">
+                <div className="flex h-7 min-h-0 min-w-0 shrink-0 items-center gap-0.5 rounded-md border border-white/10 bg-black/35 px-1" role="group" aria-label="Dimensione testo karaoke">
                   <span className="label-micro px-1 text-[7px] text-white/35">TESTO</span>
                   {LYRIC_SIZES.map((size) => {
                     const activeSize = Math.abs(lyricScale - size.value) < 0.05;
@@ -683,7 +683,7 @@ export function KaraokeView() {
         </div>
       </main>
 
-      <footer className="relative z-10 flex shrink-0 items-center justify-between gap-2 border-t border-white/10 bg-ink-900/80 px-3 py-1 text-[8.5px] tracking-wide text-white/40 backdrop-blur-md">
+      <footer className="relative z-10 flex min-h-0 min-w-0 shrink-0 items-center justify-between gap-2 border-t border-white/10 bg-ink-900/80 px-3 py-1 text-[8.5px] tracking-wide text-white/40 backdrop-blur-md">
         <span className="truncate">
           NEON ACID · ORO · BIANCO · M / L / XL · LYRICS ON · 3·2·1 COUNT-IN · SCRIVI / INCOLLA TESTO ·
           VOCAL REMOVER · KEY -/+ · MIC 1 / MIC 2 · POPOUT TV

@@ -9,6 +9,9 @@
  *                 PIANO, KARAOKE) con controlli ingranditi al touch.
  *   - 'tablet' / 'desktop' → plancia completa multi-deck con adattamento
  *                 proporzionale perfetto per tablet.
+ *
+ * Tutti i contenitori Grid/Flex usano min-w-0 min-h-0 per non uscire mai dai
+ * bordi del viewport (Vercel Web, tablet Android, smartphone).
  */
 import { useState } from 'react';
 import { useIsPhone } from '@/hooks/useMediaQuery';
@@ -37,24 +40,27 @@ export function StudioShell({ appTarget = 'desktop' }: { appTarget?: AppTarget }
   const openSettings = () => setSettingsOpen(true);
   const closeSettings = () => setSettingsOpen(false);
 
-  // Viste a schermo intero (piano / karaoke / VJ).
-  if (view === 'piano') {
+  // Viste a schermo intero (piano / karaoke / VJ) su desktop e tablet.
+  // Su smartphone restano dentro MobileLayout, cosi la barra inferiore a
+  // schede resta sempre visibile e controlla DECK A/B, MIXER, LIBRERIA,
+  // PIANO e KARAOKE.
+  if (!isPhone && view === 'piano') {
     return (
-      <div className="h-[100dvh] w-screen overflow-hidden bg-ink-950 text-white">
+      <div className="flex h-[100dvh] max-h-[100dvh] w-full min-h-0 min-w-0 overflow-hidden bg-ink-950 text-white">
         <PianoView />
       </div>
     );
   }
-  if (view === 'karaoke') {
+  if (!isPhone && view === 'karaoke') {
     return (
-      <div className="h-[100dvh] w-screen overflow-hidden bg-ink-950 text-white">
+      <div className="flex h-[100dvh] max-h-[100dvh] w-full min-h-0 min-w-0 overflow-hidden bg-ink-950 text-white">
         <KaraokeView />
       </div>
     );
   }
-  if (view === 'vj') {
+  if (!isPhone && view === 'vj') {
     return (
-      <div className="h-[100dvh] w-screen overflow-hidden bg-ink-950 text-white">
+      <div className="flex h-[100dvh] max-h-[100dvh] w-full min-h-0 min-w-0 overflow-hidden bg-ink-950 text-white">
         <VJView />
       </div>
     );
@@ -85,38 +91,42 @@ function DesktopLayout({ onOpenSettings, appTarget }: { onOpenSettings: () => vo
   const isTablet = appTarget === 'tablet';
 
   return (
-    <div className={`flex h-[100dvh] w-screen flex-col overflow-hidden bg-ink-950 text-white ${isTablet ? 'hw-tablet-only' : ''}`}>
+    <div
+      className={`shell-desktop flex h-[100dvh] max-h-[100dvh] w-full max-w-full min-h-0 min-w-0 flex-col overflow-hidden bg-ink-950 text-white ${
+        isTablet ? 'hw-tablet-only' : ''
+      }`}
+    >
       {/* Fascia 1: header + waveform parallele */}
       <TopBar onOpenSettings={onOpenSettings} />
-      <div className="relative z-0 shrink-0">
+      <div className="relative z-0 min-h-0 min-w-0 shrink-0">
         <DualWaveform />
       </div>
 
       {/* Fascia 2: consolle (isolata e ritagliata: nessun testo puo uscire verso la libreria) */}
       {fourDeck ? (
         <main className="relative z-0 flex min-h-0 min-w-0 flex-1 gap-1.5 overflow-hidden p-1.5">
-          <DeckPanel deckId="A" compact className="min-w-0 flex-1" />
-          <DeckPanel deckId="B" compact className="min-w-0 flex-1" />
-          <FourChannelMixer className="w-72 shrink-0 xl:w-80 2xl:w-96" />
-          <DeckPanel deckId="C" compact className="min-w-0 flex-1" />
-          <DeckPanel deckId="D" compact className="min-w-0 flex-1" />
+          <DeckPanel deckId="A" compact className="min-h-0 min-w-0 flex-1" />
+          <DeckPanel deckId="B" compact className="min-h-0 min-w-0 flex-1" />
+          <FourChannelMixer className="shell-mixer-4 min-h-0 min-w-0 w-72 shrink-0 xl:w-80 2xl:w-96" />
+          <DeckPanel deckId="C" compact className="min-h-0 min-w-0 flex-1" />
+          <DeckPanel deckId="D" compact className="min-h-0 min-w-0 flex-1" />
         </main>
       ) : (
         <main className="relative z-0 flex min-h-0 min-w-0 flex-1 gap-2 overflow-hidden p-2">
-          <DeckPanel deckId="A" className="min-w-0 flex-1" />
-          <MixerPanel className="w-80 shrink-0 xl:w-96" />
-          <DeckPanel deckId="B" className="min-w-0 flex-1" />
+          <DeckPanel deckId="A" className="min-h-0 min-w-0 flex-1" />
+          <MixerPanel className="shell-mixer-2 min-h-0 min-w-0 w-80 shrink-0 xl:w-96" />
+          <DeckPanel deckId="B" className="min-h-0 min-w-0 flex-1" />
         </main>
       )}
 
       {/* Fascia 3: libreria + rack laterale (separazione netta dalla console) */}
       <section
-        className={`relative z-10 flex min-h-0 shrink-0 gap-2 overflow-hidden border-t border-white/10 px-2 pb-2 pt-1.5 ${
+        className={`shell-library-band relative z-10 flex min-h-0 min-w-0 shrink-0 gap-2 overflow-hidden border-t border-white/10 px-2 pb-2 pt-1.5 ${
           fourDeck ? 'h-[clamp(132px,18vh,240px)]' : 'h-[clamp(188px,25vh,280px)]'
         }`}
       >
-        <LibraryPanel className="min-w-0 flex-1" />
-        <RackPanel className="w-72 shrink-0 xl:w-80" />
+        <LibraryPanel className="min-h-0 min-w-0 flex-1" />
+        <RackPanel className="shell-rack min-h-0 min-w-0 w-72 shrink-0 xl:w-80" />
       </section>
     </div>
   );
@@ -128,27 +138,60 @@ function DesktopLayout({ onOpenSettings, appTarget }: { onOpenSettings: () => vo
 
 function MobileLayout({ onOpenSettings, appTarget }: { onOpenSettings: () => void; appTarget: AppTarget }) {
   const [tab, setTab] = useState<MobileTab>('deckA');
-  const { deckLayout } = useConsole();
+  const { deckLayout, view, setView } = useConsole();
+
+  // La barra inferiore controlla sia le schede console sia le viste PIANO /
+  // KARAOKE a schermo intero. Se una vista torna a 'decks' (tasto indietro
+  // interno), la scheda attiva ricade su DECK A.
+  const activeTab: MobileTab =
+    view === 'piano'
+      ? 'piano'
+      : view === 'karaoke'
+        ? 'karaoke'
+        : tab === 'piano' || tab === 'karaoke'
+          ? 'deckA'
+          : tab;
+
+  const handleTabChange = (next: MobileTab) => {
+    if (next === 'piano' || next === 'karaoke') {
+      setView(next);
+      return;
+    }
+    setTab(next);
+    if (view !== 'decks') setView('decks');
+  };
+
+  const isFullView = view === 'piano' || view === 'karaoke' || view === 'vj';
 
   return (
-    <div className="flex h-[100dvh] w-screen flex-col overflow-hidden bg-ink-950 text-white hw-phone-only">
+    <div className="shell-mobile flex h-[100dvh] max-h-[100dvh] w-screen max-w-[100vw] min-h-0 min-w-0 flex-col overflow-hidden bg-ink-950 text-white hw-phone-only">
       <TopBar onOpenSettings={onOpenSettings} />
-      <div className="relative z-0 shrink-0">
-        <DualWaveform />
-      </div>
 
-      <main className="relative z-0 min-h-0 min-w-0 flex-1 overflow-hidden p-1.5">
-        {tab === 'deckA' && <DeckPanel deckId="A" className="h-full" compact={deckLayout === '4'} />}
-        {tab === 'deckB' && <DeckPanel deckId="B" className="h-full" compact={deckLayout === '4'} />}
-        {tab === 'deckC' && <DeckPanel deckId="C" className="h-full" compact />}
-        {tab === 'deckD' && <DeckPanel deckId="D" className="h-full" compact />}
-        {tab === 'mixer' && deckLayout === '4' && <FourChannelMixer className="h-full w-full" />}
-        {tab === 'mixer' && deckLayout === '2' && <MixerPanel className="h-full w-full" />}
-        {tab === 'library' && <LibraryPanel className="h-full w-full" />}
-        {tab === 'rack' && <RackPanel className="h-full w-full" />}
-      </main>
+      {isFullView ? (
+        <main className="relative z-0 flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
+          {view === 'piano' && <PianoView />}
+          {view === 'karaoke' && <KaraokeView />}
+          {view === 'vj' && <VJView />}
+        </main>
+      ) : (
+        <>
+          <div className="relative z-0 min-h-0 min-w-0 shrink-0">
+            <DualWaveform />
+          </div>
 
-      <MobileTabBar active={tab} onChange={setTab} appTarget={appTarget} />
+          <main className="relative z-0 min-h-0 min-w-0 flex-1 overflow-hidden p-1.5">
+            {activeTab === 'deckA' && <DeckPanel deckId="A" className="h-full w-full" compact={deckLayout === '4'} />}
+            {activeTab === 'deckB' && <DeckPanel deckId="B" className="h-full w-full" compact={deckLayout === '4'} />}
+            {activeTab === 'deckC' && <DeckPanel deckId="C" className="h-full w-full" compact />}
+            {activeTab === 'deckD' && <DeckPanel deckId="D" className="h-full w-full" compact />}
+            {activeTab === 'mixer' && deckLayout === '4' && <FourChannelMixer className="h-full w-full" />}
+            {activeTab === 'mixer' && deckLayout === '2' && <MixerPanel className="h-full w-full" />}
+            {activeTab === 'library' && <LibraryPanel className="h-full w-full" />}
+          </main>
+        </>
+      )}
+
+      <MobileTabBar active={activeTab} onChange={handleTabChange} appTarget={appTarget} />
     </div>
   );
 }

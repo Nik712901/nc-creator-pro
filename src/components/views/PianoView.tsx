@@ -299,13 +299,13 @@ function LiveDisplay({
   });
 
   return (
-    <div className="hw-oled flex min-w-0 flex-1 flex-col items-center justify-center p-2">
-      <div className="flex w-full items-center justify-between gap-2 px-2">
+    <div className="hw-oled flex min-h-0 min-w-0 flex-1 flex-col items-center justify-center p-2">
+      <div className="flex min-h-0 w-full min-w-0 items-center justify-between gap-2 px-2">
         <span className="text-[8px] font-bold tracking-wider text-white/55">OSCILLOSCOPIO</span>
         <span className="text-[8px] font-bold tracking-wider text-white/55">LIVE</span>
       </div>
       <canvas ref={canvasRef} className="flex-1 w-full" />
-      <div className="mt-1 flex items-center justify-center gap-2 px-2">
+      <div className="mt-1 flex min-h-0 min-w-0 items-center justify-center gap-2 px-2">
         <span className={`text-[9px] font-bold text-white/80 ${chordColor(accent)}`}>
           {Array.from(activeNotes).length} VOCI
         </span>
@@ -371,7 +371,7 @@ function Joystick({
   };
 
   return (
-    <div className="flex flex-col items-center gap-1.5">
+    <div className="flex min-h-0 min-w-0 flex-col items-center gap-1.5">
       <div className="hw-joy-readout text-center leading-tight">
         <div className="hw-knob-label">JOYSTICK X/Y</div>
         <div className="readout text-[9px] text-white/65">
@@ -475,7 +475,7 @@ function Wheel({
   };
 
   return (
-    <div className="flex flex-col items-center gap-1 no-select">
+    <div className="flex min-h-0 min-w-0 flex-col items-center gap-1 no-select">
       <div
         ref={trackRef}
         role="slider"
@@ -659,7 +659,7 @@ export function PianoView() {
       : undefined;
 
   return (
-    <div className="hw-workstation flex h-[100dvh] w-full flex-col overflow-hidden bg-ink-950 text-white">
+    <div className="hw-workstation flex h-full max-h-[100dvh] min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-ink-950 text-white">
       {/* Fianchetti laterali in mogano lucido con viti */}
       <aside className="hw-cheek left" aria-hidden="true">
         <span className="hw-cheek-screw" style={{ top: 16 }} />
@@ -672,9 +672,9 @@ export function PianoView() {
         <span className="hw-cheek-screw" style={{ bottom: 16 }} />
       </aside>
 
-      <div className="hw-workstation-inner flex min-h-0 flex-1 flex-col">
+      <div className="hw-workstation-inner flex min-h-0 min-w-0 flex-1 flex-col">
         {/* Header hardware */}
-        <header className="hw-mainbar relative z-10 flex shrink-0 items-center gap-3 border-b border-black/70 bg-gradient-to-b from-[#1e2022] to-[#111214] px-3 shadow-[0_1px_0_rgba(255,255,255,0.06)]">
+        <header className="hw-mainbar relative z-10 flex min-h-0 min-w-0 shrink-0 items-center gap-3 border-b border-black/70 bg-gradient-to-b from-[#1e2022] to-[#111214] px-3 shadow-[0_1px_0_rgba(255,255,255,0.06)]">
           <button
             type="button"
             onClick={() => {
@@ -688,7 +688,7 @@ export function PianoView() {
             </svg>
             2-DECK PRO
           </button>
-          <div className="flex items-center gap-2">
+          <div className="flex min-h-0 min-w-0 items-center gap-2">
             <span className="font-display text-[14px] font-bold tracking-wide text-white">
               PIANO <span className="text-decka">/ ARRANGER</span>
             </span>
@@ -696,8 +696,8 @@ export function PianoView() {
               HARDWARE WORKSTATION
             </span>
           </div>
-          <div className="flex-1" />
-          <div className="flex items-center gap-2">
+          <div className="min-h-0 min-w-0 flex-1" />
+          <div className="flex min-h-0 min-w-0 items-center gap-2">
             <span className="hw-ctl-label">VOL</span>
             <input
               type="range"
@@ -713,23 +713,23 @@ export function PianoView() {
         </header>
 
         {/* Moduli superiori in griglia fisica 12 colonne */}
-        <div className="hw-top-grid min-h-0 flex-1">
+        <div className="hw-top-grid min-h-0 min-w-0 flex-1">
           {/* 1) Display OLED live */}
           <section className="hw-module hw-cell-display min-h-0 min-w-0" aria-label="Display centrale live">
-            <div className="hw-module-header">
+            <div className="hw-module-header min-h-0 min-w-0">
               <span className="hw-module-title">DISPLAY LIVE</span>
               <span className="hw-knob-readout text-white/35">OLED / OSC + CHORD</span>
             </div>
-            <div className="hw-module-body min-h-0 p-1.5">
+            <div className="hw-module-body min-h-0 min-w-0 p-1.5">
               <LiveDisplay engine={engine} activeNotes={activeNotes} transpose={transpose} accent={accent} />
             </div>
           </section>
 
           {/* 2) Arranger Band */}
           <section className="hw-module hw-cell-arranger min-h-0 min-w-0" aria-label="Arranger Band">
-            <div className="hw-module-header">
+            <div className="hw-module-header min-h-0 min-w-0">
               <span className="hw-module-title">ARRANGER BAND</span>
-              <div className="flex items-center gap-1.5">
+              <div className="flex min-h-0 min-w-0 items-center gap-1.5">
                 <div className="hw-ctl-step" title="Tempo arranger">
                   <span className="hw-ctl-label">BPM</span>
                   <button type="button" onClick={() => setArrangerBpm(arrangerBpm - 1)} className="hw-ctl-step-btn" aria-label="BPM meno">-</button>
@@ -787,7 +787,7 @@ export function PianoView() {
                 </button>
               </div>
             </div>
-            <div className="hw-module-body hw-arranger-body min-h-0 gap-1.5 p-1.5">
+            <div className="hw-module-body hw-arranger-body min-h-0 min-w-0 gap-1.5 p-1.5">
               {/* Stili */}
               <div className="hw-ctl-row">
                 <span className="hw-ctl-label w-9">STYLE</span>
@@ -834,13 +834,13 @@ export function PianoView() {
               </div>
 
               {/* Mixer tracce + sequencer 16 step */}
-              <div className="flex min-h-0 flex-1 flex-wrap items-stretch gap-1.5">
-                <div className="flex min-h-0 min-w-[170px] flex-1 items-center gap-1.5 rounded-md border border-white/10 bg-black/25 px-1.5 py-0.5">
-                  <div className="flex shrink-0 flex-col gap-0.5 leading-tight">
+              <div className="flex min-h-0 min-w-0 flex-1 flex-wrap items-stretch gap-1.5">
+                <div className="flex min-h-0 min-w-0 flex-1 basis-[170px] items-center gap-1.5 rounded-md border border-white/10 bg-black/25 px-1.5 py-0.5">
+                  <div className="flex min-h-0 min-w-0 shrink-0 flex-col gap-0.5 leading-tight">
                     <span className="hw-ctl-label">MIXER TRACCE</span>
                     <span className="text-[7px] tracking-wider text-white/30">DRUMS / BASS / CHORD / LEAD / FX</span>
                   </div>
-                  <div className="grid min-w-0 flex-1 grid-cols-5 items-start justify-items-center gap-x-0.5">
+                  <div className="grid min-h-0 min-w-0 flex-1 grid-cols-5 items-start justify-items-center gap-x-0.5">
                     {(
                       [
                         { id: 'drums', label: 'DRUMS' },
@@ -865,14 +865,14 @@ export function PianoView() {
                     ))}
                   </div>
                 </div>
-                <div className="flex min-h-0 min-w-[190px] flex-[1.5] flex-col justify-center gap-1">
-                  <div className="flex items-center justify-between gap-2">
+                <div className="flex min-h-0 min-w-0 flex-[1.5] basis-[190px] flex-col justify-center gap-1">
+                  <div className="flex min-h-0 min-w-0 items-center justify-between gap-2">
                     <span className="hw-ctl-label">16-STEP SEQUENCER / CLICCA GLI STEP</span>
                     <span className="text-[7.5px] tracking-wider text-white/30">
                       {arrangerSteps.filter(Boolean).length}/16
                     </span>
                   </div>
-                  <div className="grid gap-1" style={{ gridTemplateColumns: 'repeat(16, minmax(0, 1fr))' }}>
+                  <div className="grid min-h-0 min-w-0 gap-1" style={{ gridTemplateColumns: 'repeat(16, minmax(0, 1fr))' }}>
                     {arrangerSteps.map((enabled, index) => {
                       const current = arrangerPlaying && arrangerStep === index;
                       const beat = index % 4 === 0;
@@ -908,7 +908,7 @@ export function PianoView() {
 
           {/* 3) Controlli fisici */}
           <section className="hw-module hw-cell-controls min-h-0 min-w-0" aria-label="Controlli fisici">
-            <div className="hw-module-header">
+            <div className="hw-module-header min-h-0 min-w-0">
               <span className="hw-module-title">CONTROLLI FISICI</span>
               <span className="hw-ctl-label truncate text-white/35">
                 {layerMode === 'dual' ? 'DUAL LAYER' : layerMode === 'split' ? `SPLIT ${midiName(splitPoint)}` : 'SINGLE'}
@@ -917,7 +917,7 @@ export function PianoView() {
                 {transpose !== 0 ? ` / TRANSPOSE ${transpose > 0 ? '+' : ''}${transpose}` : ''}
               </span>
             </div>
-            <div className="hw-module-body hw-controls-body min-h-0">
+            <div className="hw-module-body hw-controls-body min-h-0 min-w-0">
               {/* Riga 1: ottava, timbri, layer mode */}
               <div className="hw-ctl-row">
                 <span className="hw-ctl-label">OCTAVE</span>
@@ -1112,14 +1112,14 @@ export function PianoView() {
               </div>
 
               {/* Riga 4: manopole 3D CUTOFF / RESO / REVERB / DELAY + layer ottava/split + SUSTAIN / ALL OFF */}
-              <div className="hw-ctl-row hw-ctl-knobs">
-                <div className="flex shrink-0 items-center gap-2.5">
+              <div className="hw-ctl-row hw-ctl-knobs min-h-0 min-w-0">
+                <div className="flex min-h-0 min-w-0 shrink-0 items-center gap-2.5">
                   <Knob label="CUTOFF" value={cutoff} min={300} max={14000} defaultValue={6500} accent="var(--deck-a)" size={28} format={(v) => (v >= 1000 ? `${(v / 1000).toFixed(1)}k` : `${Math.round(v)}`)} onChange={setCutoff} />
                   <Knob label="RESO" value={resonance} min={0.1} max={18} defaultValue={1.2} accent="var(--deck-a)" size={28} format={(v) => `${v.toFixed(1)}`} onChange={setResonance} />
                   <Knob label="REVERB" value={reverb} min={0} max={1} defaultValue={0.22} accent="var(--deck-b)" size={28} format={(v) => `${Math.round(v * 100)}%`} onChange={setReverb} />
                   <Knob label="DELAY" value={delay} min={0} max={1} defaultValue={0.12} accent="var(--deck-b)" size={28} format={(v) => `${Math.round(v * 100)}%`} onChange={setDelay} />
                 </div>
-                <div className="ml-auto flex flex-wrap items-center justify-end gap-1">
+                <div className="ml-auto flex min-h-0 min-w-0 flex-wrap items-center justify-end gap-1">
                   {layerMode !== 'single' && (
                     <div className="hw-ctl-step" title="Trasposizione ottava layer">
                       <span className="hw-ctl-label">LAYER</span>
@@ -1161,13 +1161,13 @@ export function PianoView() {
 
           {/* 4) Multi-Pads + 16 Drum Pads */}
           <div className="hw-cell-pads min-h-0 min-w-0">
-            <section className="hw-module min-h-0 flex-[0.9]" aria-label="Multi-Pads sincronizzati al BPM">
-              <div className="hw-module-header">
+            <section className="hw-module min-h-0 min-w-0 flex-[0.9]" aria-label="Multi-Pads sincronizzati al BPM">
+              <div className="hw-module-header min-h-0 min-w-0">
                 <span className="hw-module-title">MULTI-PADS / BPM SYNC {arrangerBpm}</span>
                 <span className="hw-knob-readout text-white/30">1 SHOT</span>
               </div>
-              <div className="hw-module-body min-h-0 p-1.5">
-                <div className="grid h-full min-h-0 grid-cols-4 gap-1.5">
+              <div className="hw-module-body min-h-0 min-w-0 p-1.5">
+                <div className="grid h-full min-h-0 min-w-0 grid-cols-4 gap-1.5">
                   {MULTI_PADS.map((pad) => {
                     const active = activeMultiPad === pad.id;
                     return (
@@ -1199,13 +1199,13 @@ export function PianoView() {
               </div>
             </section>
 
-            <section className="hw-module min-h-0 flex-[1.1]" aria-label="16 Drum Pads">
-              <div className="hw-module-header">
+            <section className="hw-module min-h-0 min-w-0 flex-[1.1]" aria-label="16 Drum Pads">
+              <div className="hw-module-header min-h-0 min-w-0">
                 <span className="hw-module-title">DRUM PADS / 16</span>
                 <span className="hw-knob-readout text-white/30">TAP / CLICK</span>
               </div>
-              <div className="hw-module-body min-h-0 p-1.5">
-                <div className="grid h-full min-h-0 grid-cols-8 grid-rows-2 gap-1">
+              <div className="hw-module-body min-h-0 min-w-0 p-1.5">
+                <div className="grid h-full min-h-0 min-w-0 grid-cols-8 grid-rows-2 gap-1">
                   {DRUM_PADS.map((pad) => {
                     const active = activePad === pad.id;
                     return (
@@ -1239,7 +1239,7 @@ export function PianoView() {
 
           {/* 5) Live Loop / Recorder */}
           <section className="hw-module hw-cell-loop min-h-0 min-w-0" aria-label="Live Loop Recorder">
-            <div className="hw-module-header">
+            <div className="hw-module-header min-h-0 min-w-0">
               <span className="hw-module-title flex items-center gap-1.5">
                 <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round"><path d="M21 12a9 9 0 1 1-3-6.7" /><path d="M21 3v6h-6" /></svg>
                 LIVE LOOP / REC
@@ -1255,7 +1255,7 @@ export function PianoView() {
                 {loopRecording ? 'REC' : `${loopEventsCount} NOTE`}
               </span>
             </div>
-            <div className="hw-module-body min-h-0 gap-1.5 p-1.5">
+            <div className="hw-module-body min-h-0 min-w-0 gap-1.5 p-1.5">
               <div className="hw-ctl-row">
                 <button
                   type="button"
@@ -1298,7 +1298,7 @@ export function PianoView() {
                 + ARRANGER {includeArranger ? 'ON' : 'OFF'}
               </button>
 
-              <div className="grid grid-cols-2 gap-1.5">
+              <div className="grid min-h-0 min-w-0 grid-cols-2 gap-1.5">
                 {(['A', 'B'] as const).map((deckId) => (
                   <button
                     key={deckId}
@@ -1328,13 +1328,13 @@ export function PianoView() {
       </div>
 
       {/* Dock tastiera fisica 3D da bordo a bordo (h 46%) */}
-      <div className="hw-keyboard-dock relative z-20 w-full">
-        <div className="hw-wheel-bay">
+      <div className="hw-keyboard-dock relative z-20 w-full min-h-0 min-w-0">
+        <div className="hw-wheel-bay min-h-0 min-w-0">
           <div className="hw-dock-title w-full justify-center">
             <span>PERFORMANCE</span>
           </div>
-          <div className="flex items-end justify-center gap-4">
-            <div className="flex items-end gap-3">
+          <div className="flex min-h-0 min-w-0 items-end justify-center gap-4">
+            <div className="flex min-h-0 min-w-0 items-end gap-3">
               <Wheel
                 label="PITCH BEND"
                 value={pitchBend}
@@ -1360,12 +1360,12 @@ export function PianoView() {
             <Joystick pitchBend={pitchBend} cutoff={cutoff} accent={accent} onPitch={setPitchBend} onCutoff={setCutoff} />
           </div>
         </div>
-        <div className="hw-keybed">
-          <div className="hw-dock-title">
+        <div className="hw-keybed min-h-0 min-w-0">
+          <div className="hw-dock-title min-h-0 min-w-0">
             <span>TASTIERA FISICA 3D / AVORIO + EBANO</span>
             <span className="hidden text-white/30 md:inline">TRASCINA PER GLISSANDO / TASTIERA COMPUTER Z-M E Q-U</span>
           </div>
-          <div className="relative min-h-0 flex-1">
+          <div className="hw-keyboard-scroll relative min-h-0 min-w-0 flex-1">
             <PianoKeyboard startOctave={octave} octaves={3} accent="var(--deck-a)" heightClass="h-full" enableComputerKeyboard showLabels />
           </div>
         </div>

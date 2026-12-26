@@ -76,7 +76,7 @@ export function MixerPanel({ className }: MixerPanelProps) {
 
   return (
     <section
-      className={`hw-chassis hw-inset relative flex min-h-0 flex-col overflow-hidden ${className ?? ''}`}
+      className={`hw-chassis hw-inset relative flex min-h-0 min-w-0 flex-col overflow-hidden ${className ?? ''}`}
       aria-label="Mixer centrale"
     >
       <div className="hw-corner tl" />
@@ -84,12 +84,12 @@ export function MixerPanel({ className }: MixerPanelProps) {
       <div className="hw-corner bl" />
       <div className="hw-corner br" />
       {/* Header + FX BANK + SANDBOX */}
-      <div className="flex shrink-0 items-center justify-between gap-1.5 border-b border-white/10 px-2 py-1.5">
-        <div className="flex items-center gap-1.5">
+      <div className="flex min-h-0 min-w-0 shrink-0 items-center justify-between gap-1.5 border-b border-white/10 px-2 py-1.5">
+        <div className="flex min-h-0 min-w-0 items-center gap-1.5">
           <span className="label-micro">MIXER</span>
           <span className="label-micro text-white/30">2 CH</span>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex min-h-0 min-w-0 items-center gap-2">
           <button
             type="button"
             onClick={() => setFxOpen((open) => !open)}
@@ -135,7 +135,7 @@ export function MixerPanel({ className }: MixerPanelProps) {
       </div>
 
       {/* Tab modalita: MIXER | VIDEO | SCRATCH | MASTER */}
-      <div className="grid shrink-0 grid-cols-4 gap-1 border-b border-white/10 px-2 py-1" role="tablist" aria-label="Modalita mixer">
+      <div className="grid min-h-0 min-w-0 shrink-0 grid-cols-4 gap-1 border-b border-white/10 px-2 py-1" role="tablist" aria-label="Modalita mixer">
         {MIXER_MODES.map((mode) => {
           const active = mixerMode === mode.id;
           return (
@@ -171,7 +171,7 @@ export function MixerPanel({ className }: MixerPanelProps) {
 
       {/* Modalita VIDEO / SCRATCH / MASTER */}
       {mixerMode !== 'mixer' && (
-        <div className="nc-scroll flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto p-2">
+        <div className="nc-scroll flex min-h-0 min-w-0 flex-1 flex-col gap-2 overflow-y-auto p-2">
           {mixerMode === 'video' && <VideoMixer />}
           {mixerMode === 'scratch' && <ScratchMixer />}
           {mixerMode === 'master' && <MasterMixer />}
@@ -191,8 +191,8 @@ export function MixerPanel({ className }: MixerPanelProps) {
           )}
           {fxOpen && (
             <div className="absolute inset-x-2 top-[70px] z-30 rounded-lg border border-white/15 bg-ink-900/95 p-2 shadow-2xl backdrop-blur-md">
-              <div className="mb-1.5 flex items-center justify-between">
-                <div className="flex items-center gap-1.5">
+              <div className="mb-1.5 flex min-h-0 min-w-0 items-center justify-between">
+                <div className="flex min-h-0 min-w-0 items-center gap-1.5">
                   <span className="label-micro">FX BANK</span>
                   <span className="label-micro" style={{ color: targetAccent }}>
                     CH {target}
@@ -206,7 +206,7 @@ export function MixerPanel({ className }: MixerPanelProps) {
                   ✕
                 </button>
               </div>
-              <div className="grid grid-cols-3 gap-x-1 gap-y-2">
+              <div className="grid min-h-0 min-w-0 grid-cols-3 gap-x-1 gap-y-2">
                 {FX_KNOBS.map((fx) => (
                   <Knob
                     key={fx.key}
@@ -228,21 +228,21 @@ export function MixerPanel({ className }: MixerPanelProps) {
             </div>
           )}
 
-          <div className="hw-mixer-scroll flex min-h-0 flex-1 flex-col gap-1.5 overflow-hidden p-1.5">
+          <div className="hw-mixer-scroll flex min-h-0 min-w-0 flex-1 flex-col gap-1.5 overflow-hidden p-1.5">
             {/* 1) Stems 2.0: Deck A e B affiancati */}
-            <div className="hw-module shrink-0">
-              <div className="hw-module-header">
+            <div className="hw-module min-h-0 min-w-0 shrink-0">
+              <div className="hw-module-header min-h-0 min-w-0">
                 <span className="hw-module-title">STEMS 2.0</span>
                 <span className="text-[8px] font-semibold tracking-wider text-white/30">SOLO STEM · TUTTI OFF = MIX</span>
               </div>
-              <div className="hw-module-body">
-                <div className="grid grid-cols-2 gap-1.5">
+              <div className="hw-module-body min-h-0 min-w-0">
+                <div className="grid min-h-0 min-w-0 grid-cols-2 gap-1.5">
                 {(['A', 'B'] as DeckId[]).map((id) => {
                   const stems = decks[id].channel.stems;
                   const anyActive = stems.vocal || stems.instru || stems.bass || stems.drums;
                   return (
-                    <div key={id} className="flex min-w-0 flex-col gap-0.5">
-                      <div className="flex items-center justify-between">
+                    <div key={id} className="flex min-h-0 min-w-0 flex-col gap-0.5">
+                      <div className="flex min-h-0 min-w-0 items-center justify-between">
                         <span
                           className="font-display text-[10px] font-bold leading-none"
                           style={{ color: DECK_ACCENTS[id] }}
@@ -282,15 +282,15 @@ export function MixerPanel({ className }: MixerPanelProps) {
             </div>
 
             {/* 2) ModernEQ compatto: target A/B + 5 manopole */}
-            <div className="hw-module shrink-0">
-              <div className="hw-module-header">
-                <div className="flex items-center gap-1.5">
+            <div className="hw-module min-h-0 min-w-0 shrink-0">
+              <div className="hw-module-header min-h-0 min-w-0">
+                <div className="flex min-h-0 min-w-0 items-center gap-1.5">
                   <span className="hw-module-title">MODERN EQ</span>
                   <span className="readout text-[8px] text-white/35">±12 dB</span>
                 </div>
-                <div className="flex items-center gap-1">
+                <div className="flex min-h-0 min-w-0 items-center gap-1">
                   <span className="label-micro text-[8px] text-white/35">TARGET</span>
-                  <div className="flex overflow-hidden rounded-md border border-white/15">
+                  <div className="flex min-h-0 min-w-0 overflow-hidden rounded-md border border-white/15">
                     {(['A', 'B'] as DeckId[]).map((id) => (
                       <button
                         key={id}
@@ -312,7 +312,7 @@ export function MixerPanel({ className }: MixerPanelProps) {
               <div className="mb-1.5 hidden [@media(min-height:900px)]:block">
                 <ModernEqCurve channel={targetChannel} accent={targetAccent} />
               </div>
-              <div className="grid grid-cols-5 gap-x-0.5 gap-y-1 px-1 pb-1.5 pt-0.5">
+              <div className="grid min-h-0 min-w-0 grid-cols-5 gap-x-0.5 gap-y-1 px-1 pb-1.5 pt-0.5">
                 <Knob
                   label="GAIN"
                   value={targetChannel.gain}
@@ -372,8 +372,8 @@ export function MixerPanel({ className }: MixerPanelProps) {
             </div>
 
             {/* 3) Sezione inferiore: fader + VU + CUE + crossfader sempre visibili */}
-            <div className="hw-module hw-grow">
-              <div className="hw-module-body min-h-0">
+            <div className="hw-module hw-grow min-h-0 min-w-0">
+              <div className="hw-module-body min-h-0 min-w-0">
                 <div className="flex min-h-0 min-w-0 flex-1 items-stretch justify-between gap-2">
                   {/* Fader A/B + VU master stereo */}
                   <div className="flex min-h-0 min-w-0 flex-1 items-stretch justify-center gap-1.5">
@@ -407,12 +407,12 @@ export function MixerPanel({ className }: MixerPanelProps) {
                   </div>
 
                   {/* Cuffia CUE + Crossfader */}
-                  <div className="flex w-[146px] min-w-0 shrink-0 flex-col justify-between gap-1.5">
-                    <div className="grid shrink-0 grid-cols-2 gap-1">
+                  <div className="flex min-h-0 w-[146px] min-w-0 shrink-0 flex-col justify-between gap-1.5">
+                    <div className="grid min-h-0 min-w-0 shrink-0 grid-cols-2 gap-1">
                       <CueButton deckId="A" active={decks.A.channel.monitor} onClick={() => setMonitor('A', !decks.A.channel.monitor)} />
                       <CueButton deckId="B" active={decks.B.channel.monitor} onClick={() => setMonitor('B', !decks.B.channel.monitor)} />
                     </div>
-                    <div className="min-w-0">
+                    <div className="min-h-0 min-w-0">
                       <Crossfader value={crossfader} onChange={setCrossfader} />
                     </div>
                   </div>

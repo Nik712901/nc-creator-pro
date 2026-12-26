@@ -81,10 +81,10 @@ export function DeckPanel({ deckId, className, compact = false }: DeckPanelProps
         )}
       </div>
 
-      <div className="shrink-0">
+      <div className="min-h-0 min-w-0 shrink-0">
         <PadGrid deckId={deckId} accent={accent} compact={compact} />
       </div>
-      <div className="shrink-0">
+      <div className="min-h-0 min-w-0 shrink-0">
         <DeckTransport deckId={deckId} accent={accent} compact={compact} />
       </div>
     </section>

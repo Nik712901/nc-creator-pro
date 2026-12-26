@@ -145,9 +145,9 @@ export function LibraryPanel({ className }: LibraryPanelProps) {
   };
 
   return (
-    <div className={`panel flex min-h-0 overflow-hidden ${className ?? ''}`}>
+    <div className={`library-panel panel flex min-h-0 min-w-0 overflow-hidden ${className ?? ''}`}>
       {/* Albero cartelle */}
-      <div className="nc-scroll w-44 shrink-0 overflow-y-auto border-r border-white/10 p-2 xl:w-48">
+      <div className="library-tree nc-scroll w-44 shrink-0 overflow-y-auto border-r border-white/10 p-2 xl:w-48">
         <div className="label-micro mb-2 px-1">LIBRERIA</div>
         <div className="flex flex-col gap-0.5">
           {SECTIONS.map((section) => {
@@ -198,7 +198,7 @@ export function LibraryPanel({ className }: LibraryPanelProps) {
       </div>
 
       {/* Lista brani */}
-      <div className="flex min-w-0 flex-1 flex-col">
+      <div className="flex min-h-0 min-w-0 flex-1 flex-col">
         {/* Toolbar ricerca + AI Prompt */}
         <div className="flex shrink-0 items-center gap-2 border-b border-white/10 px-3 py-1.5">
           <input

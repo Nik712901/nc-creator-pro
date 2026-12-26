@@ -248,7 +248,10 @@ html,
 body,
 #root {
   height: 100%;
+  height: 100dvh;
+  max-height: 100dvh;
   width: 100%;
+  max-width: 100vw;
   margin: 0;
   padding: 0;
   overflow: hidden;
@@ -1813,12 +1816,14 @@ input[type='range'] {
 }
 
 /* ==========================================================================
-   WORKSTATION PIANO / ARRANGER — scocca fisica 100vw × 100vh senza scroll
+   WORKSTATION PIANO / ARRANGER — scocca fisica 100vw × 100dvh senza scroll
    ========================================================================== */
 .hw-workstation {
   position: relative;
-  height: 100dvh;
+  height: 100%;
+  max-height: 100dvh;
   width: 100%;
+  max-width: 100vw;
   overflow: hidden;
   background:
     radial-gradient(ellipse at 50% 0%, rgba(255,255,255,0.05), transparent 60%),
@@ -2458,3 +2463,247 @@ input[type='range'] {
 }
 
 /* Fine hardware fotorealistico */
+
+/* ==========================================================================
+   ADATTAMENTO REALE VIEWPORT (Vercel Web, Tablet Android, Smartphone)
+   - 100dvh senza tagli dalla barra del browser
+   - Tablet 768px–1200px: pannelli proporzionali, mai fuori dai bordi
+   - Smartphone: scheda singola 100vw x 100dvh, tasti e tastiera grandi e
+     scorrevoli al tocco
+   ========================================================================== */
+
+/* --- Tablet 768px – 1200px: colonne proporzionali alla larghezza esatta --- */
+@media (min-width: 768px) and (max-width: 1200px) {
+  .shell-mixer-2 {
+    width: clamp(200px, 26vw, 300px);
+  }
+  .shell-mixer-4 {
+    width: clamp(150px, 19vw, 240px);
+  }
+  .shell-rack {
+    width: clamp(176px, 22vw, 248px);
+  }
+  .shell-library-band {
+    min-height: 0;
+    min-width: 0;
+  }
+  .shell-desktop main > * {
+    min-width: 0;
+    min-height: 0;
+  }
+}
+[data-app-target='tablet'] .shell-mixer-2 {
+  width: clamp(200px, 24vw, 320px);
+}
+[data-app-target='tablet'] .shell-mixer-4 {
+  width: clamp(150px, 18vw, 288px);
+}
+[data-app-target='tablet'] .shell-rack {
+  width: clamp(176px, 20vw, 288px);
+}
+
+/* --- Smartphone: layout a scheda singola a pieno schermo --- */
+.shell-mobile {
+  width: 100vw;
+  max-width: 100vw;
+  height: 100dvh;
+  max-height: 100dvh;
+  min-height: 0;
+  min-width: 0;
+  overflow: hidden;
+}
+
+/* Le viste a schermo intero restano dentro la shell mobile (mai oltre 100dvh) */
+.shell-mobile .hw-workstation {
+  width: 100vw;
+  max-width: 100vw;
+  height: 100%;
+  max-height: 100%;
+}
+.shell-mobile .hw-cheek {
+  display: none;
+}
+.shell-mobile .hw-workstation-inner {
+  min-height: 0;
+  min-width: 0;
+  padding-left: 0;
+  padding-right: 0;
+}
+.shell-mobile .hw-mainbar {
+  height: 42px;
+  gap: 4px;
+  padding-left: 4px;
+  padding-right: 4px;
+  overflow-x: auto;
+  overflow-y: hidden;
+  -webkit-overflow-scrolling: touch;
+}
+
+/* Workstation piano: moduli impilati e scorrevoli al tocco */
+.shell-mobile .hw-top-grid {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 8px;
+  overflow-x: hidden;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  touch-action: pan-y;
+  overscroll-behavior: contain;
+}
+.shell-mobile .hw-top-grid > .hw-cell-display {
+  flex: 0 0 auto;
+  width: 100%;
+  min-height: 170px;
+}
+.shell-mobile .hw-top-grid > .hw-cell-arranger {
+  flex: 0 0 auto;
+  width: 100%;
+  min-height: 330px;
+}
+.shell-mobile .hw-top-grid > .hw-cell-controls {
+  flex: 0 0 auto;
+  width: 100%;
+  min-height: 290px;
+}
+.shell-mobile .hw-top-grid > .hw-cell-pads {
+  flex: 0 0 auto;
+  width: 100%;
+  min-height: 330px;
+  gap: 8px;
+}
+.shell-mobile .hw-top-grid > .hw-cell-loop {
+  flex: 0 0 auto;
+  width: 100%;
+  min-height: 190px;
+}
+.shell-mobile .hw-module-body {
+  min-height: 0;
+  min-width: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior: contain;
+}
+
+/* Tasti e controlli grandi al tocco */
+.shell-mobile .hw-ctl-btn {
+  min-height: 36px;
+  padding: 0 9px;
+  font-size: 10.5px;
+}
+.shell-mobile .hw-ctl-step {
+  min-height: 36px;
+}
+.shell-mobile .hw-ctl-step-btn {
+  width: 28px;
+  height: 28px;
+}
+.shell-mobile .hw-ctl-select {
+  height: 36px;
+  font-size: 12px;
+  padding: 0 5px;
+}
+.shell-mobile .hw-ctl-row {
+  flex-wrap: wrap;
+  gap: 5px 6px;
+}
+.shell-mobile .hw-ctl-label {
+  font-size: 9.5px;
+}
+.shell-mobile .hw-pad3d {
+  min-height: 40px;
+}
+.shell-mobile .hw-mpc-pad {
+  min-height: 46px;
+  font-size: 9px;
+}
+.shell-mobile .hw-multipad {
+  min-height: 50px;
+  font-size: 10px;
+}
+
+/* Dock tastiera: tasti grandi e scorrimento orizzontale al tocco */
+.shell-mobile .hw-keyboard-dock {
+  height: 280px;
+  min-height: 0;
+  min-width: 0;
+}
+.shell-mobile .hw-wheel-bay {
+  width: 88px;
+  padding: 4px;
+  gap: 4px;
+}
+.shell-mobile .hw-wheel {
+  height: 84px;
+  width: 24px;
+}
+.shell-mobile .hw-joystick {
+  width: 58px;
+  height: 58px;
+}
+.shell-mobile .hw-keyboard-scroll {
+  overflow-x: auto;
+  overflow-y: hidden;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior-x: contain;
+  padding-bottom: 6px;
+  scrollbar-width: thin;
+  scrollbar-color: var(--line-strong) transparent;
+}
+.shell-mobile .hw-keyboard-scroll::-webkit-scrollbar {
+  height: 8px;
+}
+.shell-mobile .hw-keyboard-scroll::-webkit-scrollbar-thumb {
+  background: var(--line-strong);
+  border-radius: 999px;
+}
+.shell-mobile .hw-keyboard-scroll > .hw-keyboard {
+  width: 900px;
+  min-width: 900px;
+  height: 100%;
+}
+.shell-mobile .hw-white-key {
+  border-bottom-width: 4px;
+}
+.shell-mobile .hw-dock-title {
+  font-size: 7.5px;
+}
+
+/* Mixer e karaoke: contenuti scorrevoli al tocco, senza tagli */
+.shell-mobile .hw-mixer-scroll {
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior: contain;
+}
+.shell-mobile .hw-mixer-scroll > .hw-module.hw-grow {
+  flex: 1 0 140px;
+}
+.shell-mobile .hw-mixer-strip {
+  max-height: 46%;
+  overflow-y: auto;
+  overflow-x: hidden;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior: contain;
+}
+
+/* Libreria: colonna cartelle sopra la lista (nessuna colonna laterale) */
+.shell-mobile .library-panel {
+  flex-direction: column;
+}
+.shell-mobile .library-tree {
+  width: 100%;
+  max-height: 132px;
+  border-right: 0;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+/* Sicurezza: nessun contenuto esce dal viewport della scheda attiva */
+.shell-mobile main,
+.shell-mobile .panel,
+.shell-mobile .hw-chassis,
+.shell-mobile .hw-stage-rack {
+  max-width: 100vw;
+  min-width: 0;
+  min-height: 0;
+}

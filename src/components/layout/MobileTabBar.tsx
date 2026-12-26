@@ -1,11 +1,21 @@
 /**
- * Barra inferiore a schede per smartphone: DECK A/B (+ C/D in 4-DECK PRO),
- * MIXER, LIBRERIA, PIANO / KARAOKE. Ogni modulo viene mostrato a schermo
- * intero.
+ * Barra inferiore a schede per smartphone: DECK A / DECK B (+ C/D in 4-DECK
+ * PRO), MIXER, LIBRERIA, PIANO e KARAOKE. Ogni modulo viene mostrato a
+ * schermo intero (100vw x 100dvh) senza colonne laterali contemporanee.
  */
 import { useConsole } from '@/context/ConsoleContext';
 
-export type MobileTab = 'deckA' | 'deckB' | 'deckC' | 'deckD' | 'mixer' | 'library' | 'rack';
+export type MobileTab =
+  | 'deckA'
+  | 'deckB'
+  | 'deckC'
+  | 'deckD'
+  | 'mixer'
+  | 'library'
+  | 'piano'
+  | 'karaoke';
+
+type TabIconName = 'deck' | 'mixer' | 'library' | 'piano' | 'karaoke';
 
 export interface MobileTabBarProps {
   active: MobileTab;
@@ -13,20 +23,21 @@ export interface MobileTabBarProps {
   appTarget?: 'phone' | 'tablet' | 'desktop';
 }
 
-const BASE_TABS: Array<{ id: MobileTab; label: string; icon: 'deck' | 'mixer' | 'library' | 'rack' }> = [
+const BASE_TABS: Array<{ id: MobileTab; label: string; icon: TabIconName }> = [
   { id: 'deckA', label: 'DECK A', icon: 'deck' },
   { id: 'deckB', label: 'DECK B', icon: 'deck' },
 ];
 
-const TAIL_TABS: Array<{ id: MobileTab; label: string; icon: 'deck' | 'mixer' | 'library' | 'rack' }> = [
+const TAIL_TABS: Array<{ id: MobileTab; label: string; icon: TabIconName }> = [
   { id: 'mixer', label: 'MIXER', icon: 'mixer' },
   { id: 'library', label: 'LIBRERIA', icon: 'library' },
-  { id: 'rack', label: 'PIANO / KARAOKE', icon: 'rack' },
+  { id: 'piano', label: 'PIANO', icon: 'piano' },
+  { id: 'karaoke', label: 'KARAOKE', icon: 'karaoke' },
 ];
 
 export function MobileTabBar({ active, onChange, appTarget }: MobileTabBarProps) {
   const { deckLayout } = useConsole();
-  const tabs: Array<{ id: MobileTab; label: string; icon: 'deck' | 'mixer' | 'library' | 'rack' }> =
+  const tabs: Array<{ id: MobileTab; label: string; icon: TabIconName }> =
     deckLayout === '4'
       ? [
           ...BASE_TABS,
@@ -36,9 +47,11 @@ export function MobileTabBar({ active, onChange, appTarget }: MobileTabBarProps)
         ]
       : [...BASE_TABS, ...TAIL_TABS];
 
+  const largeTouch = appTarget === 'phone';
+
   return (
     <nav
-      className="grid shrink-0 border-t border-white/10 bg-ink-900"
+      className="grid min-h-0 min-w-0 shrink-0 border-t border-white/10 bg-ink-900"
       style={{
         gridTemplateColumns: `repeat(${tabs.length}, minmax(0, 1fr))`,
         paddingBottom: 'env(safe-area-inset-bottom)',
@@ -56,13 +69,19 @@ export function MobileTabBar({ active, onChange, appTarget }: MobileTabBarProps)
                 ? 'var(--deck4-3)'
                 : tab.id === 'deckD'
                   ? 'var(--deck4-4)'
-                  : 'var(--deck-a)';
+                  : tab.id === 'piano'
+                    ? 'var(--deck-a)'
+                    : tab.id === 'karaoke'
+                      ? 'var(--deck-b)'
+                      : 'var(--deck-a)';
         return (
           <button
             key={tab.id}
             type="button"
             onClick={() => onChange(tab.id)}
-            className={`flex flex-col items-center justify-center gap-1 py-2.5 transition ${appTarget === 'phone' ? 'hw-touch-xl' : 'min-h-[44px] min-w-[44px]'}`}
+            className={`flex min-h-0 min-w-0 flex-col items-center justify-center gap-1 py-2.5 transition ${
+              largeTouch ? 'hw-touch-xl' : 'min-h-[44px] min-w-[44px]'
+            }`}
             style={
               isActive
                 ? { color: accent, boxShadow: `inset 0 2px 0 ${accent}` }
@@ -71,7 +90,13 @@ export function MobileTabBar({ active, onChange, appTarget }: MobileTabBarProps)
             aria-current={isActive ? 'page' : undefined}
           >
             <TabIcon icon={tab.icon} />
-            <span className={`text-[8.5px] font-bold tracking-wider ${appTarget === 'phone' ? 'text-[11px]' : ''}`}>{tab.label}</span>
+            <span
+              className={`max-w-full truncate text-[8.5px] font-bold tracking-wider ${
+                largeTouch ? 'text-[10px]' : ''
+              }`}
+            >
+              {tab.label}
+            </span>
           </button>
         );
       })}
@@ -79,8 +104,17 @@ export function MobileTabBar({ active, onChange, appTarget }: MobileTabBarProps)
   );
 }
 
-function TabIcon({ icon }: { icon: 'deck' | 'mixer' | 'library' | 'rack' }) {
-  const common = { width: 18, height: 18, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 1.8, strokeLinecap: 'round' as const, strokeLinejoin: 'round' as const };
+function TabIcon({ icon }: { icon: TabIconName }) {
+  const common = {
+    width: 18,
+    height: 18,
+    viewBox: '0 0 24 24',
+    fill: 'none',
+    stroke: 'currentColor',
+    strokeWidth: 1.8,
+    strokeLinecap: 'round' as const,
+    strokeLinejoin: 'round' as const,
+  };
   if (icon === 'deck') {
     return (
       <svg {...common}>
@@ -110,10 +144,18 @@ function TabIcon({ icon }: { icon: 'deck' | 'mixer' | 'library' | 'rack' }) {
       </svg>
     );
   }
+  if (icon === 'piano') {
+    return (
+      <svg {...common}>
+        <rect x="3" y="5" width="18" height="14" rx="1" />
+        <path d="M8 5v8M12 5v8M16 5v8" />
+      </svg>
+    );
+  }
   return (
     <svg {...common}>
-      <rect x="3" y="5" width="18" height="14" rx="1" />
-      <path d="M8 5v8M12 5v8M16 5v8" />
+      <rect x="9" y="3" width="6" height="11" rx="3" />
+      <path d="M5 11a7 7 0 0 0 14 0M12 18v3M8 21h8" />
     </svg>
   );
 }
