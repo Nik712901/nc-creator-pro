@@ -18,6 +18,7 @@ import { useIsPhone } from '@/hooks/useMediaQuery';
 import { TopBar } from '@/components/layout/TopBar';
 import { DualWaveform } from '@/components/waveform/DualWaveform';
 import { DeckPanel } from '@/components/deck/DeckPanel';
+import { PhoneDeckPanel } from '@/components/deck/PhoneDeckPanel';
 import { MixerPanel } from '@/components/mixer/MixerPanel';
 import { FourChannelMixer } from '@/components/mixer/FourChannelMixer';
 import { LibraryPanel } from '@/components/library/LibraryPanel';
@@ -175,13 +176,17 @@ function MobileLayout({ onOpenSettings, appTarget }: { onOpenSettings: () => voi
         </main>
       ) : (
         <>
-          <div className="relative z-0 min-h-0 min-w-0 shrink-0">
-            <DualWaveform />
-          </div>
+          {/* Smartphone: mini-waveform h-9 solo nelle schede DECK A / DECK B.
+              Nascosta in MIXER, LIBRERIA e viste a schermo intero (PIANO, KARAOKE). */}
+          {(activeTab === 'deckA' || activeTab === 'deckB') && (
+            <div className="relative z-0 h-9 min-h-0 min-w-0 shrink-0">
+              <DualWaveform mini />
+            </div>
+          )}
 
           <main className="relative z-0 min-h-0 min-w-0 flex-1 overflow-hidden p-1.5">
-            {activeTab === 'deckA' && <DeckPanel deckId="A" className="h-full w-full" compact={deckLayout === '4'} />}
-            {activeTab === 'deckB' && <DeckPanel deckId="B" className="h-full w-full" compact={deckLayout === '4'} />}
+            {activeTab === 'deckA' && <PhoneDeckPanel deckId="A" className="h-full w-full" compact={deckLayout === '4'} />}
+            {activeTab === 'deckB' && <PhoneDeckPanel deckId="B" className="h-full w-full" compact={deckLayout === '4'} />}
             {activeTab === 'deckC' && <DeckPanel deckId="C" className="h-full w-full" compact />}
             {activeTab === 'deckD' && <DeckPanel deckId="D" className="h-full w-full" compact />}
             {activeTab === 'mixer' && deckLayout === '4' && <FourChannelMixer className="h-full w-full" />}

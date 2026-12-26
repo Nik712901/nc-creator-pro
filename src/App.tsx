@@ -37,8 +37,8 @@ function resolveAppTarget(): 'phone' | 'tablet' | 'desktop' {
   if (envTarget === 'phone') return 'phone';
   if (envTarget === 'tablet') return 'tablet';
   if (envTarget === 'desktop') return 'desktop';
-  // Rilevamento automatico per schermi smartphone stretti (< 768px).
-  if (typeof window !== 'undefined' && window.matchMedia('(max-width: 767px)').matches) {
+  // Rilevamento automatico per smartphone: lato corto < 600px (verticale o orizzontale).
+  if (typeof window !== 'undefined' && Math.min(window.innerWidth, window.innerHeight) < 600) {
     return 'phone';
   }
   return 'desktop';

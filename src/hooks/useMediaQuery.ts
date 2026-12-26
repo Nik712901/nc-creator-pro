@@ -22,7 +22,32 @@ export function useMediaQuery(query: string): boolean {
   return matches;
 }
 
-/** true su schermi stretti (< 768px): layout smartphone a schede. */
+/** true su schermi smartphone: lato corto < 600px (verticale o orizzontale). */
+function isPhoneViewport(): boolean {
+  if (typeof window === 'undefined') return false;
+  return Math.min(window.innerWidth, window.innerHeight) < 600;
+}
+
+/** true su smartphone in verticale/orizzontale, reattivo a resize e rotazione. */
 export function useIsPhone(): boolean {
-  return useMediaQuery('(max-width: 767px)');
+  const [matches, setMatches] = useState<boolean>(() => isPhoneViewport());
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const update = () => setMatches(isPhoneViewport());
+    update();
+    window.addEventListener('resize', update);
+    window.addEventListener('orientationchange', update);
+    return () => {
+      window.removeEventListener('resize', update);
+      window.removeEventListener('orientationchange', update);
+    };
+  }, []);
+
+  return matches;
+}
+
+/** true quando il viewport è orizzontale (larghezza > altezza). */
+export function useIsLandscape(): boolean {
+  return useMediaQuery('(orientation: landscape)');
 }

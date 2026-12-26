@@ -133,7 +133,7 @@ const COLOR_MODES: Array<{ id: WaveColorMode; label: string; title: string }> = 
   { id: 'infrared', label: 'INFRARED', title: 'INFRARED: mappa termica rosso/giallo' },
 ];
 
-export function DualWaveform() {
+export function DualWaveform({ mini = false }: { mini?: boolean }) {
   const {
     engine,
     decks,
@@ -306,10 +306,11 @@ export function DualWaveform() {
 
   return (
     <div
-      className="relative flex w-full shrink-0 flex-col overflow-hidden border-b border-white/10"
-      style={{ height: deckLayout === '4' ? 188 : 148 }}
+      className={`relative flex w-full shrink-0 flex-col overflow-hidden border-b border-white/10 ${mini ? 'h-9' : ''}`}
+      style={mini ? { height: 36 } : { height: deckLayout === '4' ? 188 : 148 }}
     >
-      {/* ---- Barra LYRICS-ASSISTED ---- */}
+      {/* ---- Barra LYRICS-ASSISTED (nascosta su smartphone: mini-waveform) ---- */}
+      {!mini && (
       <div
         className="relative flex h-11 shrink-0 items-center gap-2 overflow-hidden border-b border-white/10 px-2"
         style={{
@@ -413,8 +414,10 @@ export function DualWaveform() {
           }}
         />
       </div>
+      )}
 
-      {/* ---- Barra controlli waveform: colore + zoom S/D/R ---- */}
+      {/* ---- Barra controlli waveform: colore + zoom S/D/R (nascosta su smartphone) ---- */}
+      {!mini && (
       <div className="flex h-7 shrink-0 items-center gap-2 border-b border-white/10 bg-black/30 px-2">
         <span className="label-micro text-[8px] text-white/40">WAVE</span>
         <div className="flex items-center gap-0.5">
@@ -477,6 +480,7 @@ export function DualWaveform() {
           </button>
         </div>
       </div>
+      )}
 
       {/* ---- Canvas waveform multiple ---- */}
       <div className="relative min-h-0 flex-1">
