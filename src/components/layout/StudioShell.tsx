@@ -33,8 +33,11 @@ import { useConsole } from '@/context/ConsoleContext';
 type AppTarget = 'phone' | 'tablet' | 'desktop';
 
 export function StudioShell({ appTarget = 'desktop' }: { appTarget?: AppTarget }) {
-  const isPhoneMedia = useIsPhone();
-  const isPhone = appTarget === 'phone' || (appTarget === 'desktop' && isPhoneMedia);
+  // Rilevamento Smartphone reale: APK Phone (VITE_APP_TARGET==='phone') oppure
+  // lato corto del viewport < 600px, aggiornato dinamicamente a resize/rotazione.
+  // Con lato corto >= 600px (iPad / Tablet / PC) isPhone resta false e il layout
+  // desktop/tablet non viene toccato.
+  const isPhone = useIsPhone();
   const [settingsOpen, setSettingsOpen] = useState(false);
   const { view } = useConsole();
 
@@ -165,8 +168,8 @@ function MobileLayout({ onOpenSettings, appTarget }: { onOpenSettings: () => voi
   const isFullView = view === 'piano' || view === 'karaoke' || view === 'vj';
 
   return (
-    <div className="shell-mobile flex h-[100dvh] max-h-[100dvh] w-screen max-w-[100vw] min-h-0 min-w-0 flex-col overflow-hidden bg-ink-950 text-white hw-phone-only">
-      <TopBar onOpenSettings={onOpenSettings} />
+    <div className="shell-mobile hw-phone-fit flex h-[100dvh] max-h-[100dvh] w-screen max-w-[100vw] min-h-0 min-w-0 flex-col overflow-hidden bg-ink-950 text-white hw-phone-only">
+      <TopBar onOpenSettings={onOpenSettings} phone />
 
       {isFullView ? (
         <main className="relative z-0 flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
@@ -176,22 +179,22 @@ function MobileLayout({ onOpenSettings, appTarget }: { onOpenSettings: () => voi
         </main>
       ) : (
         <>
-          {/* Smartphone: mini-waveform h-9 solo nelle schede DECK A / DECK B.
-              Nascosta in MIXER, LIBRERIA e viste a schermo intero (PIANO, KARAOKE). */}
+          {/* Smartphone: fascia LYRICS nascosta; mini-waveform h-7 solo nelle
+              schede DECK A / DECK B. Nascosta in MIXER, LIBRERIA e viste a
+              schermo intero (PIANO, KARAOKE). */}
           {(activeTab === 'deckA' || activeTab === 'deckB') && (
-            <div className="relative z-0 h-9 min-h-0 min-w-0 shrink-0">
+            <div className="relative z-0 h-7 min-h-0 min-w-0 shrink-0 overflow-hidden">
               <DualWaveform mini />
             </div>
           )}
 
-          <main className="relative z-0 min-h-0 min-w-0 flex-1 overflow-hidden p-1.5">
-            {activeTab === 'deckA' && <PhoneDeckPanel deckId="A" className="h-full w-full" compact={deckLayout === '4'} />}
-            {activeTab === 'deckB' && <PhoneDeckPanel deckId="B" className="h-full w-full" compact={deckLayout === '4'} />}
-            {activeTab === 'deckC' && <DeckPanel deckId="C" className="h-full w-full" compact />}
-            {activeTab === 'deckD' && <DeckPanel deckId="D" className="h-full w-full" compact />}
-            {activeTab === 'mixer' && deckLayout === '4' && <FourChannelMixer className="h-full w-full" />}
-            {activeTab === 'mixer' && deckLayout === '2' && <MixerPanel className="h-full w-full" />}
-            {activeTab === 'library' && <LibraryPanel className="h-full w-full" />}
+          <main className="relative z-0 flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden p-1">
+            {activeTab === 'deckA' && <PhoneDeckPanel deckId="A" className="min-h-0 min-w-0 flex-1" compact={deckLayout === '4'} />}
+            {activeTab === 'deckB' && <PhoneDeckPanel deckId="B" className="min-h-0 min-w-0 flex-1" compact={deckLayout === '4'} />}
+            {activeTab === 'deckC' && <PhoneDeckPanel deckId="C" className="min-h-0 min-w-0 flex-1" compact />}
+            {activeTab === 'deckD' && <PhoneDeckPanel deckId="D" className="min-h-0 min-w-0 flex-1" compact />}
+            {activeTab === 'mixer' && <MixerPanel className="min-h-0 min-w-0 flex-1" />}
+            {activeTab === 'library' && <LibraryPanel className="min-h-0 min-w-0 flex-1" />}
           </main>
         </>
       )}

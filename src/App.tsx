@@ -10,7 +10,9 @@
  *                    touch e adattamento al viewport verticale/orizzontale.
  *   - 'tablet'     → Plancia completa Multi-Deck con adattamento proporzionale
  *                    perfetto per tablet.
- *   - 'auto' / non impostato → rilevamento per media query (< 768px = phone).
+ *   - 'auto' / non impostato → rilevamento dinamico: lato corto < 600px = phone
+ *                    (aggiornato a resize / rotazione schermo, vale anche per
+ *                    la versione web su Vercel da telefono).
  */
 import { useEffect, useState } from 'react';
 import { ConsoleProvider } from '@/context/ConsoleContext';
@@ -18,6 +20,7 @@ import { PianoProvider } from '@/context/PianoContext';
 import { KaraokeProvider } from '@/context/KaraokeContext';
 import { StudioShell } from '@/components/layout/StudioShell';
 import { PlatterModeProvider } from '@/context/PlatterModeContext';
+import { useIsPhone } from '@/hooks/useMediaQuery';
 import KaraokeTVPage from '@/components/views/KaraokeTVPage';
 import VideoTVPage from '@/components/views/VideoTVPage';
 
@@ -32,21 +35,19 @@ function getTVRoute(): TVRoute {
 }
 
 /** Risolve il target dell'app: phone | tablet | desktop. */
-function resolveAppTarget(): 'phone' | 'tablet' | 'desktop' {
+function resolveAppTarget(isPhone: boolean): 'phone' | 'tablet' | 'desktop' {
   const envTarget = (import.meta.env.VITE_APP_TARGET as string | undefined)?.trim().toLowerCase();
   if (envTarget === 'phone') return 'phone';
   if (envTarget === 'tablet') return 'tablet';
   if (envTarget === 'desktop') return 'desktop';
-  // Rilevamento automatico per smartphone: lato corto < 600px (verticale o orizzontale).
-  if (typeof window !== 'undefined' && Math.min(window.innerWidth, window.innerHeight) < 600) {
-    return 'phone';
-  }
-  return 'desktop';
+  // Rilevamento automatico per smartphone: lato corto < 600px (dinamico).
+  return isPhone ? 'phone' : 'desktop';
 }
 
 export default function App() {
   const [route, setRoute] = useState<TVRoute>(getTVRoute);
-  const appTarget = resolveAppTarget();
+  const isPhone = useIsPhone();
+  const appTarget = resolveAppTarget(isPhone);
 
   useEffect(() => {
     const onHash = () => setRoute(getTVRoute());

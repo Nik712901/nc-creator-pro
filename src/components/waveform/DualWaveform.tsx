@@ -306,8 +306,8 @@ export function DualWaveform({ mini = false }: { mini?: boolean }) {
 
   return (
     <div
-      className={`relative flex w-full shrink-0 flex-col overflow-hidden border-b border-white/10 ${mini ? 'h-9' : ''}`}
-      style={mini ? { height: 36 } : { height: deckLayout === '4' ? 188 : 148 }}
+      className={`relative flex w-full shrink-0 flex-col overflow-hidden border-b border-white/10 ${mini ? 'h-7' : ''}`}
+      style={mini ? { height: 28 } : { height: deckLayout === '4' ? 188 : 148 }}
     >
       {/* ---- Barra LYRICS-ASSISTED (nascosta su smartphone: mini-waveform) ---- */}
       {!mini && (
@@ -492,7 +492,7 @@ export function DualWaveform({ mini = false }: { mini?: boolean }) {
             className="pointer-events-none absolute left-2 flex items-center gap-1.5"
             style={{
               top: `${(index / deckIds.length) * 100}%`,
-              transform: `translateY(${index === 0 ? '4px' : '4px'})`,
+              transform: mini ? 'none' : 'translateY(4px)',
               height: `${100 / deckIds.length}%`,
             }}
           >

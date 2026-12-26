@@ -2707,3 +2707,335 @@ input[type='range'] {
   min-width: 0;
   min-height: 0;
 }
+
+/* ==========================================================================
+   SMARTPHONE — FIT SU UN'UNICA SCHERMATA (solo .shell-mobile + .phone-*)
+   Tablet/iPad/PC (lato corto >= 600px) non usano .shell-mobile: nessun impatto.
+   ========================================================================== */
+
+/* Barra schede inferiore compatta (solo target phone / mobile) */
+.hw-touch-bar-phone {
+  min-height: 42px;
+  min-width: 44px;
+  padding: 5px 2px;
+  font-size: 9px;
+}
+
+/* --- MIXER SMARTPHONE: Gain, EQ, Stems, Fader A/B e Crossfader in 100dvh --- */
+.shell-mobile .phone-mixer .hw-pad3d {
+  min-height: 0;
+}
+.shell-mobile .phone-mixer .hw-fader {
+  gap: 1px;
+}
+.shell-mobile .phone-mixer .hw-fader-shell {
+  width: 44px;
+}
+.shell-mobile .phone-mixer .hw-fader > .readout {
+  font-size: 8.5px;
+  line-height: 1;
+}
+.shell-mobile .phone-mixer .hw-xfader {
+  min-width: 0;
+  width: 100%;
+  gap: 1px;
+}
+.shell-mobile .phone-mixer .hw-xfader-head {
+  font-size: 6.5px;
+  gap: 3px;
+}
+.shell-mobile .phone-mixer .hw-knob-label {
+  font-size: 7px;
+}
+.shell-mobile .phone-mixer .hw-knob-readout {
+  font-size: 7px;
+}
+
+/* --- PIANO / ARRANGER SMARTPHONE: pannello compatto + tastiera 100% --- */
+.shell-mobile .phone-piano .hw-mainbar {
+  height: 32px;
+  padding: 0 6px;
+  gap: 6px;
+  overflow: hidden;
+}
+.shell-mobile .phone-piano .hw-pad3d {
+  min-height: 0;
+}
+.shell-mobile .phone-piano .phone-piano-tabs {
+  height: 32px;
+  padding: 3px 4px;
+}
+.shell-mobile .phone-piano .hw-top-grid {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 3px;
+  overflow: hidden;
+  -webkit-overflow-scrolling: auto;
+  touch-action: auto;
+}
+.shell-mobile .phone-piano .hw-top-grid > * {
+  flex: 1 1 0%;
+  width: 100%;
+  min-height: 0;
+  min-width: 0;
+}
+.shell-mobile .phone-piano .hw-cell-pads {
+  gap: 3px;
+}
+.shell-mobile .phone-piano .hw-module {
+  border-radius: 6px;
+}
+.shell-mobile .phone-piano .hw-module-header {
+  display: none;
+}
+.shell-mobile .phone-piano .hw-module-body {
+  overflow: hidden;
+  padding: 2px 3px;
+  gap: 2px;
+  -webkit-overflow-scrolling: auto;
+}
+.shell-mobile .phone-piano .hw-arranger-body {
+  gap: 2px;
+  padding: 2px 4px;
+  justify-content: center;
+}
+.shell-mobile .phone-piano .hw-arranger-adv {
+  display: none;
+}
+.shell-mobile .phone-piano .hw-loop-status {
+  display: none;
+}
+.shell-mobile .phone-piano .hw-ctl-btn {
+  min-height: 0;
+  height: 19px;
+  padding: 0 4px;
+  font-size: 7.5px;
+}
+.shell-mobile .phone-piano .hw-arranger-body .hw-ctl-btn {
+  height: 20px;
+}
+.shell-mobile .phone-piano .hw-ctl-step {
+  min-height: 0;
+  height: 20px;
+}
+.shell-mobile .phone-piano .hw-ctl-step-btn {
+  width: 16px;
+  height: 16px;
+  font-size: 10px;
+}
+.shell-mobile .phone-piano .hw-ctl-step-num {
+  font-size: 8.5px;
+}
+.shell-mobile .phone-piano .hw-ctl-select {
+  min-height: 0;
+  height: 20px;
+  font-size: 8px;
+  padding: 0 2px;
+  max-width: 68px;
+}
+.shell-mobile .phone-piano .hw-ctl-row {
+  flex-wrap: wrap;
+  gap: 2px 3px;
+}
+.shell-mobile .phone-piano .hw-ctl-label {
+  font-size: 6.5px;
+}
+.shell-mobile .phone-piano .hw-ctl-sep {
+  height: 12px;
+  margin: 0;
+}
+.shell-mobile .phone-piano .hw-controls-body {
+  padding: 2px 3px;
+  gap: 2px;
+  justify-content: center;
+  overflow: hidden;
+}
+.shell-mobile .phone-piano .hw-ctl-knobs {
+  flex-wrap: wrap;
+  margin-top: 0;
+  justify-content: center;
+  gap: 2px 3px;
+}
+.shell-mobile .phone-piano .hw-knob-label {
+  font-size: 6px;
+}
+.shell-mobile .phone-piano .hw-knob-readout {
+  font-size: 6.5px;
+}
+.shell-mobile .phone-piano .hw-mpc-pad {
+  min-height: 0;
+  font-size: 7.5px;
+}
+.shell-mobile .phone-piano .hw-multipad {
+  min-height: 0;
+  font-size: 8px;
+}
+.shell-mobile .phone-piano .hw-cell-pads .hw-module-body {
+  padding: 2px;
+}
+.shell-mobile .phone-piano .hw-keyboard-dock {
+  height: 44%;
+  padding: 0;
+}
+.shell-mobile .phone-piano .hw-wheel-bay {
+  display: none;
+}
+.shell-mobile .phone-piano .hw-keybed {
+  padding: 2px 3px 3px;
+  gap: 0;
+}
+.shell-mobile .phone-piano .hw-dock-title {
+  display: none;
+}
+.shell-mobile .phone-piano .hw-keyboard-scroll {
+  overflow: hidden;
+  padding-bottom: 0;
+  -webkit-overflow-scrolling: auto;
+}
+.shell-mobile .phone-piano .hw-keyboard-scroll > .hw-keyboard {
+  width: 100%;
+  min-width: 0;
+  height: 100%;
+}
+.shell-mobile .phone-piano .hw-white-key {
+  border-bottom-width: 2px;
+}
+
+/* --- KARAOKE SMARTPHONE: video + controlli vocali in 100dvh --- */
+.shell-mobile .phone-karaoke .hw-karaoke-wood {
+  display: none;
+}
+.shell-mobile .phone-karaoke .hw-karaoke-header {
+  height: 32px;
+  padding: 0 6px;
+  gap: 6px;
+}
+.shell-mobile .phone-karaoke .hw-pad3d {
+  min-height: 0;
+}
+.shell-mobile .phone-karaoke .hw-karaoke-footer {
+  display: none;
+}
+.shell-mobile .phone-karaoke .hw-stage-rack {
+  border-radius: 6px;
+  border-width: 1px;
+}
+.shell-mobile .phone-karaoke .hw-stage-rack::before {
+  display: none;
+}
+.shell-mobile .phone-karaoke .hw-speaker-grille {
+  display: none;
+}
+.shell-mobile .phone-karaoke .hw-karaoke-stage-inner {
+  padding: 4px 5px;
+  gap: 4px;
+}
+.shell-mobile .phone-karaoke .hw-mixer-strip {
+  max-height: none;
+  min-height: 0;
+  overflow: hidden;
+  padding: 3px 4px;
+  gap: 3px 4px;
+  align-items: center;
+  justify-content: flex-start;
+  -webkit-overflow-scrolling: auto;
+  overscroll-behavior: auto;
+}
+.shell-mobile .phone-karaoke .hw-mic-selector {
+  padding: 2px;
+  gap: 3px;
+}
+.shell-mobile .phone-karaoke .hw-mic-btn {
+  height: 24px;
+  padding: 0 5px;
+  font-size: 8px;
+  gap: 3px;
+}
+.shell-mobile .phone-karaoke .hw-mic-led {
+  width: 6px;
+  height: 6px;
+}
+.shell-mobile .phone-karaoke .hw-mic-dot {
+  display: none;
+}
+.shell-mobile .phone-karaoke .hw-mic-knobs {
+  padding: 2px 5px;
+  gap: 6px;
+}
+.shell-mobile .phone-karaoke .hw-mic-knobs .hw-knob3d {
+  gap: 1px;
+}
+.shell-mobile .phone-karaoke .hw-mic-knobs .hw-knob-label {
+  font-size: 6px;
+}
+.shell-mobile .phone-karaoke .hw-mic-knobs .hw-knob-readout {
+  font-size: 6.5px;
+}
+.shell-mobile .phone-karaoke .hw-vocal-controls {
+  flex: 1 1 100%;
+  justify-content: flex-start;
+  gap: 3px;
+  padding: 2px 3px;
+  overflow: hidden;
+}
+.shell-mobile .phone-karaoke .hw-vocal-controls > * {
+  height: 22px;
+}
+.shell-mobile .phone-karaoke .hw-vocal-controls > button {
+  padding: 0 4px;
+  gap: 2px;
+}
+.shell-mobile .phone-karaoke .hw-vocal-controls button {
+  font-size: 7.5px;
+}
+.shell-mobile .phone-karaoke .hw-vocal-controls > div > button {
+  padding: 0 3px;
+}
+.shell-mobile .phone-karaoke .hw-vocal-controls .label-micro {
+  font-size: 6px;
+}
+.shell-mobile .phone-karaoke .hw-paste-textarea {
+  min-height: 44px;
+}
+.shell-mobile .phone-karaoke .hw-karaoke-demo-help {
+  display: none;
+}
+
+/* --- LIBRERIA SMARTPHONE: selettore orizzontale + righe compatte --- */
+.shell-mobile .library-tree-phone {
+  max-height: none;
+  overflow: visible;
+}
+.shell-mobile .library-ai-suggestions {
+  flex-wrap: wrap;
+  overflow-x: hidden;
+  row-gap: 2px;
+}
+
+/* --- PIANO SMARTPHONE: modulo PADS a piena altezza cella --- */
+.shell-mobile .phone-piano .hw-cell-pads > .hw-module {
+  flex: 1 1 0%;
+  min-height: 0;
+}
+
+/* --- SCHERMI SMARTPHONE MOLTO BASSI (landscape 360px di altezza) --- */
+@media (orientation: landscape) and (max-height: 480px) {
+  .shell-mobile .phone-piano .hw-keyboard-dock {
+    height: 42%;
+  }
+  .shell-mobile .phone-piano .hw-controls-body {
+    padding: 1px 2px;
+    gap: 1px;
+  }
+  .shell-mobile .phone-piano .hw-controls-body .hw-ctl-row {
+    gap: 1px 3px;
+  }
+  .shell-mobile .phone-piano .hw-controls-body .hw-knob-label,
+  .shell-mobile .phone-piano .hw-controls-body .hw-knob-readout {
+    display: none;
+  }
+  .shell-mobile .phone-karaoke .hw-karaoke-prevnext {
+    display: none;
+  }
+}

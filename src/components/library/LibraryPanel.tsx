@@ -12,6 +12,7 @@ import { useConsole, ALL_DECK_IDS } from '@/context/ConsoleContext';
 import { formatDuration } from '@/utils/library';
 import { AI_PROMPT_SUGGESTIONS, buildAiSet, type AiPromptResult } from '@/utils/aiPrompt';
 import { DECK_ACCENTS, DECK4_ACCENTS } from '@/components/deck/DeckPanel';
+import { useIsPhone } from '@/hooks/useMediaQuery';
 import type { DeckId, LibrarySection, LibraryTrack } from '@/types';
 
 export interface LibraryPanelProps {
@@ -50,6 +51,9 @@ export function LibraryPanel({ className }: LibraryPanelProps) {
   const [selectedId, setSelectedId] = useState<string | null>(null);
 
   const deckLayout = useConsole().deckLayout;
+  const isPhone = useIsPhone();
+  // Su smartphone mostra solo i deck realmente raggiungibili dalle schede.
+  const listDeckIds: DeckId[] = isPhone && deckLayout !== '4' ? ['A', 'B'] : ALL_DECK_IDS;
   const accentFor = (id: DeckId): string => (deckLayout === '4' ? DECK4_ACCENTS[id] : DECK_ACCENTS[id]);
   const selectedTrack = useMemo(
     () => library.find((t) => t.id === selectedId) ?? null,
@@ -147,6 +151,57 @@ export function LibraryPanel({ className }: LibraryPanelProps) {
   return (
     <div className={`library-panel panel flex min-h-0 min-w-0 overflow-hidden ${className ?? ''}`}>
       {/* Albero cartelle */}
+      {isPhone ? (
+        /* Smartphone: selettore sezioni orizzontale compatto, nessuno scroll */
+        <div className="library-tree library-tree-phone shrink-0 border-b border-white/10 px-1.5 py-1">
+          <div className="grid grid-cols-4 gap-1">
+            {SECTIONS.map((section) => {
+              const active = librarySection === section.id;
+              return (
+                <button
+                  key={section.id}
+                  type="button"
+                  onClick={() => {
+                    setLibrarySection(section.id);
+                    setSelectedFolder(null);
+                    if (section.id === 'folders') setFoldersExpanded(true);
+                  }}
+                  className={`flex min-w-0 items-center justify-center gap-1 rounded-md border px-1 py-1 text-[9px] font-bold transition ${
+                    active
+                      ? 'border-decka/50 bg-decka/15 text-decka'
+                      : 'border-white/10 bg-white/[0.03] text-white/60'
+                  }`}
+                >
+                  <SectionIcon icon={section.icon} />
+                  <span className="truncate">
+                    {section.id === 'local'
+                      ? 'Locale'
+                      : section.id === 'demo'
+                        ? 'Demo'
+                        : section.label}
+                  </span>
+                  <span className="readout text-[7px] opacity-60">{sectionCounts[section.id]}</span>
+                </button>
+              );
+            })}
+          </div>
+          {librarySection === 'folders' && folders.length > 0 && (
+            <select
+              value={selectedFolder ?? ''}
+              onChange={(event) => setSelectedFolder(event.target.value || null)}
+              aria-label="Filtra cartella"
+              className="mt-1 w-full rounded border border-white/10 bg-black/40 px-1.5 py-1 text-[9px] text-white/80 outline-none"
+            >
+              <option value="">Tutte le cartelle ({folders.length})</option>
+              {folders.map((folder) => (
+                <option key={folder} value={folder}>
+                  {folder.split('/').pop() || folder}
+                </option>
+              ))}
+            </select>
+          )}
+        </div>
+      ) : (
       <div className="library-tree nc-scroll w-44 shrink-0 overflow-y-auto border-r border-white/10 p-2 xl:w-48">
         <div className="label-micro mb-2 px-1">LIBRERIA</div>
         <div className="flex flex-col gap-0.5">
@@ -196,11 +251,12 @@ export function LibraryPanel({ className }: LibraryPanelProps) {
           })}
         </div>
       </div>
+      )}
 
       {/* Lista brani */}
       <div className="flex min-h-0 min-w-0 flex-1 flex-col">
         {/* Toolbar ricerca + AI Prompt */}
-        <div className="flex shrink-0 items-center gap-2 border-b border-white/10 px-3 py-1.5">
+        <div className="library-toolbar flex shrink-0 items-center gap-2 border-b border-white/10 px-3 py-1.5">
           <input
             type="text"
             value={search}
@@ -313,7 +369,7 @@ export function LibraryPanel({ className }: LibraryPanelProps) {
           ) : (
             <>
               <span className="label-micro shrink-0 text-white/35">AI SET</span>
-              <div className="nc-scroll-x flex min-w-0 items-center gap-1 overflow-x-auto">
+              <div className="library-ai-suggestions nc-scroll-x flex min-w-0 items-center gap-1 overflow-x-auto">
                 {AI_PROMPT_SUGGESTIONS.map((suggestion) => (
                   <button
                     key={suggestion}
@@ -335,20 +391,37 @@ export function LibraryPanel({ className }: LibraryPanelProps) {
         </div>
 
         {/* Intestazione tabellare */}
-        <div className="grid shrink-0 grid-cols-[2rem_1fr_7rem_3.5rem_3rem_3.5rem_2rem_repeat(4,2.6rem)] items-center gap-1 border-b border-white/10 px-3 py-1">
-          <span className="label-micro">#</span>
-          <span className="label-micro">Titolo</span>
-          <span className="label-micro">Artista</span>
-          <span className="label-micro text-right">BPM</span>
-          <span className="label-micro text-center">Key</span>
-          <span className="label-micro text-right">Durata</span>
-          <span />
-          {ALL_DECK_IDS.map((id) => (
-            <span key={id} className="label-micro text-center" style={{ color: accentFor(id) }}>
-              Load
-            </span>
-          ))}
-        </div>
+        {isPhone ? (
+          <div
+            className="grid shrink-0 items-center gap-1 border-b border-white/10 px-2 py-1"
+            style={{ gridTemplateColumns: `minmax(0,1fr) 2.4rem 1.7rem 1.3rem repeat(${listDeckIds.length}, 1.5rem)` }}
+          >
+            <span className="label-micro">Titolo / Artista</span>
+            <span className="label-micro text-right">BPM</span>
+            <span className="label-micro text-center">Key</span>
+            <span />
+            {listDeckIds.map((id) => (
+              <span key={id} className="label-micro text-center" style={{ color: accentFor(id) }}>
+                {id}
+              </span>
+            ))}
+          </div>
+        ) : (
+          <div className="grid shrink-0 grid-cols-[2rem_1fr_7rem_3.5rem_3rem_3.5rem_2rem_repeat(4,2.6rem)] items-center gap-1 border-b border-white/10 px-3 py-1">
+            <span className="label-micro">#</span>
+            <span className="label-micro">Titolo</span>
+            <span className="label-micro">Artista</span>
+            <span className="label-micro text-right">BPM</span>
+            <span className="label-micro text-center">Key</span>
+            <span className="label-micro text-right">Durata</span>
+            <span />
+            {ALL_DECK_IDS.map((id) => (
+              <span key={id} className="label-micro text-center" style={{ color: accentFor(id) }}>
+                Load
+              </span>
+            ))}
+          </div>
+        )}
 
         {/* Righe */}
         <div className="nc-scroll min-h-0 flex-1 overflow-y-auto">
@@ -371,6 +444,60 @@ export function LibraryPanel({ className }: LibraryPanelProps) {
             tracks.map((track, index) => {
               const on = loadedOn(track);
               const inPlaylist = playlistIds.has(track.id);
+              if (isPhone) {
+                return (
+                  <div
+                    key={track.id}
+                    onClick={() => setSelectedId(track.id)}
+                    className={`grid cursor-pointer items-center gap-1 border-b border-white/5 px-2 py-1 transition active:bg-white/5 ${
+                      selectedId === track.id ? 'bg-white/[0.07]' : ''
+                    }`}
+                    style={{ gridTemplateColumns: `minmax(0,1fr) 2.4rem 1.7rem 1.3rem repeat(${listDeckIds.length}, 1.5rem)` }}
+                  >
+                    <div className="flex min-w-0 flex-col leading-tight">
+                      <span className="truncate text-[11px] font-semibold text-white/90" title={track.title}>
+                        {track.title}
+                        {on && (
+                          <span
+                            className="on-accent ml-1 rounded px-0.5 text-[7px] font-bold"
+                            style={{ background: DECK_ACCENTS[on] }}
+                          >
+                            {on}
+                          </span>
+                        )}
+                      </span>
+                      <span className="truncate text-[9px] text-white/45" title={track.artist}>
+                        {track.artist || '—'}
+                        {track.duration > 0 ? ` · ${formatDuration(track.duration)}` : ''}
+                      </span>
+                    </div>
+                    <span className="readout text-right text-[9px] text-white/70">
+                      {track.bpm > 0 ? track.bpm.toFixed(0) : '—'}
+                    </span>
+                    <span className="readout text-center text-[9px] text-white/70">
+                      {track.key !== '--' ? track.key : '—'}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={(event) => {
+                        event.stopPropagation();
+                        togglePlaylist(track.id);
+                      }}
+                      title={inPlaylist ? 'Rimuovi dalla playlist' : 'Aggiungi alla playlist'}
+                      className={`flex items-center justify-center transition ${
+                        inPlaylist ? 'text-neon-amber' : 'text-white/25'
+                      }`}
+                    >
+                      <svg width="11" height="11" viewBox="0 0 24 24" fill={inPlaylist ? 'currentColor' : 'none'} stroke="currentColor" strokeWidth="2">
+                        <path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01z" />
+                      </svg>
+                    </button>
+                    {listDeckIds.map((id) => (
+                      <LoadButton key={id} deck={id} accent={accentFor(id)} compact onClick={() => void loadTrackToDeck(id, track)} />
+                    ))}
+                  </div>
+                );
+              }
               return (
                 <div
                   key={track.id}
@@ -511,12 +638,24 @@ export function LibraryPanel({ className }: LibraryPanelProps) {
   );
 }
 
-function LoadButton({ deck, accent, onClick }: { deck: DeckId; accent: string; onClick: () => void }) {
+function LoadButton({
+  deck,
+  accent,
+  onClick,
+  compact = false,
+}: {
+  deck: DeckId;
+  accent: string;
+  onClick: () => void;
+  compact?: boolean;
+}) {
   return (
     <button
       type="button"
       onClick={onClick}
-      className="rounded border border-white/10 py-0.5 text-center text-[9px] font-bold transition hover:brightness-125"
+      className={`rounded border border-white/10 text-center font-bold transition hover:brightness-125 ${
+        compact ? 'py-1 text-[9px] leading-none' : 'py-0.5 text-[9px]'
+      }`}
       style={{
         color: accent,
         background: `color-mix(in srgb, ${accent} 7%, transparent)`,

@@ -12,6 +12,8 @@ import type { ConsoleView } from '@/types';
 
 export interface TopBarProps {
   onOpenSettings: () => void;
+  /** Header ultra-compatto (h-8) solo smartphone: logo, VINILE/MODERNO, AUTOMIX, REC, TEMA. */
+  phone?: boolean;
 }
 
 const VIEW_BUTTONS: Array<{ id: ConsoleView; label: string; short: string }> = [
@@ -28,7 +30,7 @@ function formatRecTime(seconds: number): string {
   return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
 }
 
-export function TopBar({ onOpenSettings }: TopBarProps) {
+export function TopBar({ onOpenSettings, phone = false }: TopBarProps) {
   const {
     view,
     setView,
@@ -75,6 +77,147 @@ export function TopBar({ onOpenSettings }: TopBarProps) {
   const handleFiles = (files: FileList | null) => {
     if (files && files.length > 0) void addFiles(files, 'local');
   };
+
+  /* ------------------------------------------------------------------ */
+  /* Header smartphone ultra-compatto (h-8): solo logo, VINILE/MODERNO,  */
+  /* AUTOMIX, REC e TEMA. Nessun spreco verticale, nessuna fascia extra. */
+  /* ------------------------------------------------------------------ */
+  if (phone) {
+    return (
+      <header className="relative z-40 flex h-8 shrink-0 items-center gap-1 border-b border-white/10 bg-ink-900 px-1.5">
+        {/* Logo */}
+        <div className="flex shrink-0 items-center">
+          <LogoMark compact />
+        </div>
+
+        {/* Selettore piatto VINILE | MODERNO */}
+        <div className="flex shrink-0 items-center gap-0.5 rounded border border-white/10 bg-black/30 p-0.5" role="group" aria-label="Modalità piatto DJ">
+          <button
+            type="button"
+            onClick={() => setPlatterMode('vinile')}
+            aria-pressed={platterMode === 'vinile'}
+            className={`whitespace-nowrap rounded px-1 py-0.5 text-[8px] font-extrabold tracking-wider transition ${platterMode === 'vinile' ? 'bg-decka on-accent' : 'text-white/50 hover:bg-white/10 hover:text-white'}`}
+          >
+            VINILE
+          </button>
+          <button
+            type="button"
+            onClick={() => setPlatterMode('moderno')}
+            aria-pressed={platterMode === 'moderno'}
+            className={`whitespace-nowrap rounded px-1 py-0.5 text-[8px] font-extrabold tracking-wider transition ${platterMode === 'moderno' ? 'bg-decka on-accent' : 'text-white/50 hover:bg-white/10 hover:text-white'}`}
+          >
+            MODERNO
+          </button>
+        </div>
+
+        <div className="min-h-0 min-w-0 flex-1" />
+
+        {/* AUTOMIX ON/OFF */}
+        <button
+          type="button"
+          onClick={toggleAutomix}
+          title="Automix playlist: avvia il brano successivo a fine traccia"
+          aria-pressed={automix}
+          className="flex h-6 shrink-0 items-center gap-1 rounded border px-1 text-[8px] font-bold tracking-wider transition"
+          style={
+            automix
+              ? {
+                  background: 'color-mix(in srgb, rgb(var(--neon-green)) 16%, transparent)',
+                  borderColor: 'rgb(var(--neon-green) / 0.7)',
+                  color: 'rgb(var(--neon-green))',
+                  boxShadow: '0 0 12px -4px rgb(var(--neon-green))',
+                }
+              : { borderColor: 'rgba(255,255,255,0.1)', background: 'rgba(255,255,255,0.05)' }
+          }
+        >
+          <span className={`h-1.5 w-1.5 shrink-0 rounded-full ${automix ? 'animate-pulse bg-neon-green' : 'bg-white/30'}`} />
+          <span>AUTOMIX</span>
+          <span className={automix ? '' : 'text-white/40'}>{automix ? 'ON' : 'OFF'}</span>
+        </button>
+
+        {/* REC live sul master */}
+        <button
+          type="button"
+          onClick={toggleRecording}
+          title={recording ? 'Ferma registrazione e scarica il mix' : 'Registra il mix master'}
+          aria-pressed={recording}
+          className="flex h-6 shrink-0 items-center gap-1 rounded border px-1 text-[8px] font-bold tracking-wider transition"
+          style={
+            recording
+              ? {
+                  background: 'rgb(var(--neon-red))',
+                  borderColor: 'rgb(var(--neon-red))',
+                  color: '#ffffff',
+                  boxShadow: '0 0 14px -3px rgb(var(--neon-red))',
+                }
+              : { borderColor: 'rgba(255,255,255,0.1)', background: 'rgba(255,255,255,0.05)' }
+          }
+        >
+          <span className={`h-1.5 w-1.5 shrink-0 rounded-full ${recording ? 'animate-pulse bg-white' : 'bg-neon-red'}`} />
+          <span className={recording ? '' : 'text-white/65'}>REC</span>
+          {recording && <span className="readout text-[8px] font-normal tabular-nums">{formatRecTime(recordingSeconds)}</span>}
+        </button>
+
+        {/* Selettore TEMA (4 skin) */}
+        <div className="relative shrink-0">
+          <button
+            type="button"
+            onPointerDown={(event) => event.stopPropagation()}
+            onClick={() => setThemeMenuOpen((open) => !open)}
+            title={`Tema: ${currentTheme.label}`}
+            aria-label="Seleziona tema"
+            aria-expanded={themeMenuOpen}
+            className="flex h-6 items-center gap-1 rounded border border-white/10 bg-white/5 px-1 text-[8px] font-bold tracking-wider text-white/70 transition hover:bg-white/10 hover:text-white"
+          >
+            <span
+              className="h-2.5 w-2.5 shrink-0 rounded-full border border-white/25"
+              style={{ background: `linear-gradient(135deg, ${currentTheme.swatch[0]}, ${currentTheme.swatch[1]})` }}
+            />
+            <span>TEMA</span>
+            <svg width="7" height="7" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3">
+              <polyline points="6 9 12 15 18 9" />
+            </svg>
+          </button>
+
+          {themeMenuOpen && (
+            <div
+              className="absolute right-0 top-full z-50 mt-1 w-44 overflow-hidden rounded-lg border border-white/10 bg-ink-800 p-1 shadow-xl"
+              onPointerDown={(event) => event.stopPropagation()}
+            >
+              <div className="label-micro px-2 py-1">TEMA CONSOLE</div>
+              {THEMES.map((item) => {
+                const active = item.id === theme;
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => {
+                      setTheme(item.id);
+                      setThemeMenuOpen(false);
+                    }}
+                    className={`flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-[10px] font-bold tracking-wide transition ${
+                      active ? 'bg-white/10 text-white' : 'text-white/60 hover:bg-white/5 hover:text-white'
+                    }`}
+                  >
+                    <span
+                      className="flex h-4 w-6 shrink-0 items-center justify-center rounded border border-white/15"
+                      style={{ background: `linear-gradient(135deg, ${item.swatch[0]}, ${item.swatch[1]})` }}
+                    />
+                    <span className="flex-1 truncate">{item.label}</span>
+                    {active && (
+                      <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3">
+                        <polyline points="20 6 9 17 4 12" />
+                      </svg>
+                    )}
+                  </button>
+                );
+              })}
+            </div>
+          )}
+        </div>
+      </header>
+    );
+  }
 
   return (
     <header className="relative z-40 flex h-10 shrink-0 items-center gap-1.5 border-b border-white/10 bg-ink-900 px-2 sm:gap-2 sm:px-2">
@@ -390,17 +533,17 @@ function MenuItem({ onClick, icon, label }: { onClick: () => void; icon: 'music'
 }
 
 /** Marchio logo: rombo neon con onda audio. */
-function LogoMark() {
+function LogoMark({ compact = false }: { compact?: boolean }) {
   return (
-    <div className="relative flex h-7 w-7 shrink-0 items-center justify-center">
+    <div className={`relative flex shrink-0 items-center justify-center ${compact ? 'h-5 w-5' : 'h-7 w-7'}`}>
       <div
-        className="absolute inset-0 rotate-45 rounded-[6px] border border-decka/60"
+        className="absolute inset-0 rotate-45 rounded-[5px] border border-decka/60"
         style={{
           background:
             'linear-gradient(135deg, color-mix(in srgb, var(--deck-a) 25%, transparent), color-mix(in srgb, var(--deck-b) 15%, transparent))',
         }}
       />
-      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="var(--deck-a)" strokeWidth="2.5" strokeLinecap="round">
+      <svg width={compact ? 11 : 14} height={compact ? 11 : 14} viewBox="0 0 24 24" fill="none" stroke="var(--deck-a)" strokeWidth="2.5" strokeLinecap="round">
         <path d="M2 12h3l2-6 3 12 3-9 2 3h5" />
       </svg>
     </div>

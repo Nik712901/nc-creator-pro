@@ -11,6 +11,7 @@
  */
 import { useState } from 'react';
 import { useConsole } from '@/context/ConsoleContext';
+import { useIsLandscape, useIsPhone } from '@/hooks/useMediaQuery';
 import { Knob } from '@/components/controls/Knob';
 import { Fader } from '@/components/controls/Fader';
 import { Crossfader } from '@/components/controls/Crossfader';
@@ -73,6 +74,72 @@ export function MixerPanel({ className }: MixerPanelProps) {
   const [fxOpen, setFxOpen] = useState(false);
   const targetChannel = decks[target].channel;
   const targetAccent = DECK_ACCENTS[target];
+  const isPhone = useIsPhone();
+  const isLandscape = useIsLandscape();
+
+  /* ------------------------------------------------------------------ */
+  /* Smartphone: layout dedicato "unica schermata" senza scrollbar con   */
+  /* Gain, EQ 3-bande, Stems, Fader Volume A/B e Crossfader sempre       */
+  /* visibili (orizzontale: 3 colonne; verticale: 3 fasce).              */
+  /* ------------------------------------------------------------------ */
+  if (isPhone) {
+    return (
+      <section
+        className={`hw-chassis hw-inset relative flex min-h-0 min-w-0 flex-col overflow-hidden ${className ?? ''}`}
+        aria-label="Mixer centrale"
+      >
+        <div className="hw-corner tl" />
+        <div className="hw-corner tr" />
+        <div className="hw-corner bl" />
+        <div className="hw-corner br" />
+
+        {/* Barra modalita compatta */}
+        <div className="flex min-h-0 min-w-0 shrink-0 items-center gap-1 border-b border-white/10 px-1.5 py-0.5">
+          <span className="label-micro text-[7px]">MIXER</span>
+          <div className="grid min-h-0 min-w-0 flex-1 grid-cols-4 gap-0.5" role="tablist" aria-label="Modalita mixer">
+            {MIXER_MODES.map((mode) => {
+              const active = mixerMode === mode.id;
+              return (
+                <button
+                  key={mode.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={active}
+                  title={mode.title}
+                  onClick={() => setMixerMode(mode.id)}
+                  className={`rounded border px-0.5 py-0.5 text-[7.5px] font-extrabold tracking-wider transition ${
+                    active ? '' : 'border-white/10 bg-white/5 text-white/50'
+                  }`}
+                  style={
+                    active
+                      ? {
+                          background: 'color-mix(in srgb, var(--deck-a) 16%, transparent)',
+                          borderColor: 'var(--deck-a)',
+                          color: 'var(--deck-a)',
+                          boxShadow: '0 0 10px -4px var(--deck-a)',
+                        }
+                      : undefined
+                  }
+                >
+                  {mode.label}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
+        {mixerMode === 'mixer' ? (
+          <PhoneMixerBody target={target} onTarget={setTarget} landscape={isLandscape} />
+        ) : (
+          <div className="nc-scroll flex min-h-0 min-w-0 flex-1 flex-col gap-2 overflow-y-auto p-2">
+            {mixerMode === 'video' && <VideoMixer />}
+            {mixerMode === 'scratch' && <ScratchMixer />}
+            {mixerMode === 'master' && <MasterMixer />}
+          </div>
+        )}
+      </section>
+    );
+  }
 
   return (
     <section
@@ -427,6 +494,236 @@ export function MixerPanel({ className }: MixerPanelProps) {
 }
 
 /* ------------------------------------------------------------------ */
+/* PhoneMixerBody: unica schermata 100% fit (Gain, EQ 3-bande, Stems,   */
+/* Fader Volume A/B e Crossfader) — usato solo su smartphone.           */
+/* ------------------------------------------------------------------ */
+
+function PhoneMixerBody({
+  target,
+  onTarget,
+  landscape,
+}: {
+  target: DeckId;
+  onTarget: (deck: DeckId) => void;
+  landscape: boolean;
+}) {
+  const {
+    engine,
+    decks,
+    crossfader,
+    setCrossfader,
+    setChannel,
+    setEQ,
+    setMonitor,
+    toggleStem,
+    clearStems,
+  } = useConsole();
+  const targetChannel = decks[target].channel;
+  const targetAccent = DECK_ACCENTS[target];
+
+  return (
+    <div
+      className={`phone-mixer flex min-h-0 min-w-0 flex-1 overflow-hidden p-1 ${
+        landscape ? 'flex-row gap-1' : 'flex-col gap-1'
+      }`}
+    >
+      {/* 1) STEMS 2.0 Deck A / B */}
+      <div
+        className={`flex min-h-0 min-w-0 flex-col ${
+          landscape ? 'w-[27%] shrink-0' : 'shrink-0'
+        }`}
+      >
+        <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden rounded-md border border-white/10 bg-black/25 p-1">
+          <div className="mb-0.5 flex shrink-0 items-center justify-between gap-1">
+            <span className="text-[8px] font-extrabold tracking-widest text-white/70">STEMS 2.0</span>
+            <span className="truncate text-[6px] font-semibold tracking-wider text-white/30">SOLO STEM</span>
+          </div>
+          <div className={`grid min-h-0 min-w-0 flex-1 content-center gap-1 ${landscape ? 'grid-cols-1' : 'grid-cols-2'}`}>
+            {(['A', 'B'] as DeckId[]).map((id) => {
+              const stems = decks[id].channel.stems;
+              const anyActive = stems.vocal || stems.instru || stems.bass || stems.drums;
+              return (
+                <div key={id} className="flex min-h-0 min-w-0 flex-col justify-center gap-0.5">
+                  <div className="flex min-h-0 min-w-0 items-center justify-between">
+                    <span
+                      className="font-display text-[9px] font-bold leading-none"
+                      style={{ color: DECK_ACCENTS[id] }}
+                    >
+                      DECK {id}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => clearStems(id)}
+                      disabled={!anyActive}
+                      title={`Reset stems Deck ${id} (mix completo)`}
+                      className="flex h-3.5 w-3.5 items-center justify-center rounded border border-white/10 text-white/45 transition enabled:hover:border-white/30 enabled:hover:text-white disabled:opacity-25"
+                    >
+                      <svg width="7" height="7" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.8" strokeLinecap="round">
+                        <path d="M3 12a9 9 0 1 0 3-6.7L3 8" />
+                        <path d="M3 3v5h5" />
+                      </svg>
+                    </button>
+                  </div>
+                  <div className="grid min-w-0 grid-cols-4 gap-0.5">
+                    {STEMS.map((stem) => (
+                      <StemButton
+                        key={stem.id}
+                        label={stem.label}
+                        active={stems[stem.id]}
+                        accent={stem.accent}
+                        dimmed={anyActive && !stems[stem.id]}
+                        onClick={() => toggleStem(id, stem.id)}
+                        phone
+                      />
+                    ))}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      </div>
+
+      {/* 2) GAIN + EQ 3-bande (+ Color Filter) con target A/B */}
+      <div className={`flex min-h-0 min-w-0 flex-col ${landscape ? 'flex-1' : 'shrink-0'}`}>
+        <div className="flex min-h-0 min-w-0 flex-1 flex-col justify-center overflow-hidden rounded-md border border-white/10 bg-black/25 p-1">
+          <div className="mb-0.5 flex shrink-0 items-center justify-between gap-1">
+            <span className="truncate text-[8px] font-extrabold tracking-widest text-white/70">GAIN / EQ 3-BAND</span>
+            <div className="flex shrink-0 items-center gap-0.5">
+              <span className="text-[6px] font-bold tracking-wider text-white/35">TARGET</span>
+              <div className="flex overflow-hidden rounded border border-white/15">
+                {(['A', 'B'] as DeckId[]).map((id) => (
+                  <button
+                    key={id}
+                    type="button"
+                    onClick={() => onTarget(id)}
+                    aria-pressed={target === id}
+                    className={`px-1.5 py-0.5 text-[8px] font-extrabold leading-none transition ${
+                      target === id ? 'on-accent' : 'bg-white/5 text-white/50'
+                    }`}
+                    style={target === id ? { background: DECK_ACCENTS[id] } : undefined}
+                  >
+                    {id}
+                  </button>
+                ))}
+              </div>
+            </div>
+          </div>
+          <div className="grid min-h-0 min-w-0 flex-1 grid-cols-5 items-center justify-items-center gap-x-0.5">
+            <Knob
+              label="GAIN"
+              value={targetChannel.gain}
+              min={0}
+              max={100}
+              defaultValue={50}
+              accent={targetAccent}
+              size={30}
+              format={(v) => (v === 50 ? '0dB' : `${v > 50 ? '+' : ''}${(((v - 50) / 50) * 12).toFixed(1)}`)}
+              onChange={(v) => setChannel(target, { gain: v })}
+            />
+            <Knob
+              label="HIGH"
+              value={targetChannel.eq.high}
+              min={0}
+              max={24}
+              defaultValue={12}
+              accent={targetAccent}
+              size={30}
+              format={(v) => `${v - 12 > 0 ? '+' : ''}${(v - 12).toFixed(0)}`}
+              onChange={(v) => setEQ(target, 'high', v)}
+            />
+            <Knob
+              label="MID"
+              value={targetChannel.eq.mid}
+              min={0}
+              max={24}
+              defaultValue={12}
+              accent={targetAccent}
+              size={30}
+              format={(v) => `${v - 12 > 0 ? '+' : ''}${(v - 12).toFixed(0)}`}
+              onChange={(v) => setEQ(target, 'mid', v)}
+            />
+            <Knob
+              label="LOW"
+              value={targetChannel.eq.low}
+              min={0}
+              max={24}
+              defaultValue={12}
+              accent={targetAccent}
+              size={30}
+              format={(v) => `${v - 12 > 0 ? '+' : ''}${(v - 12).toFixed(0)}`}
+              onChange={(v) => setEQ(target, 'low', v)}
+            />
+            <Knob
+              label="FILTER"
+              value={targetChannel.filter}
+              min={0}
+              max={100}
+              defaultValue={0}
+              accent={targetAccent}
+              size={30}
+              format={(v) => (v < 1 ? 'OFF' : `${Math.round(v)}%`)}
+              onChange={(v) => setChannel(target, { filter: v })}
+            />
+          </div>
+        </div>
+      </div>
+
+      {/* 3) Fader Volume A/B + VU Master + CUE + Crossfader */}
+      <div className={`flex min-h-0 min-w-0 flex-col ${landscape ? 'flex-[1.35]' : 'flex-1'}`}>
+        <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden rounded-md border border-white/10 bg-black/25 p-1">
+          <div className="flex min-h-0 min-w-0 flex-1 items-stretch gap-1">
+            <div className="flex min-h-0 min-w-0 flex-1 items-stretch justify-center gap-1">
+              <Fader
+                label="A"
+                value={decks.A.channel.volume}
+                min={0}
+                max={100}
+                defaultValue={80}
+                accent={DECK_ACCENTS.A}
+                format={(v) => `${Math.round(v)}`}
+                onChange={(v) => setChannel('A', { volume: v })}
+              />
+              <div className="flex min-h-0 min-w-0 flex-col items-center gap-0.5">
+                <div className="flex min-h-0 flex-1 items-stretch gap-0.5">
+                  <VuMeter getLevel={() => engine.getMasterStereoLevel().left} segments={16} className="h-full" />
+                  <VuMeter getLevel={() => engine.getMasterStereoLevel().right} segments={16} className="h-full" />
+                </div>
+                <span className="label-micro shrink-0 text-[6px]">MASTER</span>
+              </div>
+              <Fader
+                label="B"
+                value={decks.B.channel.volume}
+                min={0}
+                max={100}
+                defaultValue={80}
+                accent={DECK_ACCENTS.B}
+                format={(v) => `${Math.round(v)}`}
+                onChange={(v) => setChannel('B', { volume: v })}
+              />
+            </div>
+
+            <div
+              className={`flex min-h-0 min-w-0 shrink-0 flex-col justify-between gap-1 ${
+                landscape ? 'w-[132px]' : 'w-[146px]'
+              }`}
+            >
+              <div className="grid min-h-0 min-w-0 shrink-0 grid-cols-2 gap-1">
+                <CueButton deckId="A" active={decks.A.channel.monitor} onClick={() => setMonitor('A', !decks.A.channel.monitor)} phone />
+                <CueButton deckId="B" active={decks.B.channel.monitor} onClick={() => setMonitor('B', !decks.B.channel.monitor)} phone />
+              </div>
+              <div className="min-h-0 min-w-0">
+                <Crossfader value={crossfader} onChange={setCrossfader} />
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/* ------------------------------------------------------------------ */
 /* Curva ModernEQ                                                      */
 /* ------------------------------------------------------------------ */
 
@@ -530,14 +827,17 @@ interface StemButtonProps {
   accent: string;
   dimmed?: boolean;
   onClick: () => void;
+  phone?: boolean;
 }
 
-function StemButton({ label, active, accent, dimmed = false, onClick }: StemButtonProps) {
+function StemButton({ label, active, accent, dimmed = false, onClick, phone = false }: StemButtonProps) {
   return (
     <button
       type="button"
       onClick={onClick}
-      className={`min-w-0 truncate rounded border px-0.5 py-[3px] text-[7.5px] font-bold leading-none tracking-normal transition ${
+      className={`min-w-0 truncate rounded border ${
+        phone ? 'px-0.5 py-[5px] text-[7.5px]' : 'px-0.5 py-[3px] text-[7.5px]'
+      } font-bold leading-none tracking-normal transition ${
         active
           ? 'on-accent'
           : dimmed
@@ -555,15 +855,18 @@ interface CueButtonProps {
   deckId: DeckId;
   active: boolean;
   onClick: () => void;
+  phone?: boolean;
 }
 
-function CueButton({ deckId, active, onClick }: CueButtonProps) {
+function CueButton({ deckId, active, onClick, phone = false }: CueButtonProps) {
   const accent = DECK_ACCENTS[deckId];
   return (
     <button
       type="button"
       onClick={onClick}
-      className={`hw-pad3d flex items-center justify-center gap-1.5 py-1 text-[9px] font-bold tracking-wider ${active ? 'lit' : ''}`}
+      className={`hw-pad3d flex items-center justify-center gap-1 text-[9px] font-bold tracking-wider ${
+        phone ? 'h-7 py-0 text-[8px]' : 'py-1'
+      } ${active ? 'lit' : ''}`}
       style={
         active
           ? { color: accent, boxShadow: `0 0 12px -4px ${accent}` }

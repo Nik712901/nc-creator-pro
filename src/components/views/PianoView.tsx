@@ -33,6 +33,7 @@ import { PianoKeyboard } from '@/components/rack/PianoKeyboard';
 import { Knob } from '@/components/controls/Knob';
 import { DECK_ACCENTS } from '@/components/deck/DeckPanel';
 import { useAnimationFrame } from '@/hooks/useAnimationFrame';
+import { useIsPhone } from '@/hooks/useMediaQuery';
 import { ARRANGER_SECTIONS, ARRANGER_STYLES } from '@/engine/Arranger';
 import type { DJEngine } from '@/engine/DJEngine';
 import type { PianoTimbre } from '@/engine/PianoSynth';
@@ -85,6 +86,16 @@ const DRUM_PADS: DrumPadDef[] = [
 ];
 
 const NOTE_NAMES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
+
+type PhonePianoPanel = 'display' | 'arranger' | 'controls' | 'pads' | 'loop';
+
+const PHONE_PIANO_TABS: Array<{ id: PhonePianoPanel; label: string; accent: string }> = [
+  { id: 'display', label: 'DISPLAY', accent: 'var(--deck-b)' },
+  { id: 'arranger', label: 'ARRANGER', accent: 'var(--deck-a)' },
+  { id: 'controls', label: 'CONTROLLI', accent: 'var(--deck-a)' },
+  { id: 'pads', label: 'PADS', accent: 'var(--deck-b)' },
+  { id: 'loop', label: 'LOOP', accent: 'rgb(var(--neon-red))' },
+];
 
 const HARMONY_MODES: Array<{ id: HarmonyMode; label: string }> = [
   { id: 'off', label: 'OFF' },
@@ -611,6 +622,13 @@ export function PianoView() {
   const style = ARRANGER_STYLES.find((s) => s.id === arrangerStyle) ?? ARRANGER_STYLES[0];
   const accent = style.accent;
 
+  // Smartphone: layout a scheda singola con pannello superiore compatto e
+  // tastiera 100% visibile; tablet/desktop restano sulla griglia completa.
+  const isPhone = useIsPhone();
+  const [phonePanel, setPhonePanel] = useState<PhonePianoPanel>('arranger');
+  const phoneCellStyle = (id: PhonePianoPanel): CSSProperties | undefined =>
+    isPhone && phonePanel !== id ? { display: 'none' } : undefined;
+
   // Flash dei drum pad.
   const [activePad, setActivePad] = useState<SamplerId | null>(null);
   const padTimerRef = useRef<number | null>(null);
@@ -659,7 +677,11 @@ export function PianoView() {
       : undefined;
 
   return (
-    <div className="hw-workstation flex h-full max-h-[100dvh] min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-ink-950 text-white">
+    <div
+      className={`hw-workstation flex h-full max-h-[100dvh] min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-ink-950 text-white ${
+        isPhone ? 'phone-piano' : ''
+      }`}
+    >
       {/* Fianchetti laterali in mogano lucido con viti */}
       <aside className="hw-cheek left" aria-hidden="true">
         <span className="hw-cheek-screw" style={{ top: 16 }} />
@@ -674,48 +696,116 @@ export function PianoView() {
 
       <div className="hw-workstation-inner flex min-h-0 min-w-0 flex-1 flex-col">
         {/* Header hardware */}
-        <header className="hw-mainbar relative z-10 flex min-h-0 min-w-0 shrink-0 items-center gap-3 border-b border-black/70 bg-gradient-to-b from-[#1e2022] to-[#111214] px-3 shadow-[0_1px_0_rgba(255,255,255,0.06)]">
+        <header
+          className={`hw-mainbar relative z-10 flex min-h-0 min-w-0 shrink-0 items-center border-b border-black/70 bg-gradient-to-b from-[#1e2022] to-[#111214] shadow-[0_1px_0_rgba(255,255,255,0.06)] ${
+            isPhone ? 'h-8 gap-1.5 px-1.5' : 'gap-3 px-3'
+          }`}
+        >
           <button
             type="button"
             onClick={() => {
               allOff();
               setView('decks');
             }}
-            className="hw-pad3d flex items-center gap-1.5 px-2.5 py-1 text-[11px] font-bold tracking-wider text-white/70 hover:text-white"
+            className={`hw-pad3d hw-piano-back flex items-center gap-1.5 font-bold tracking-wider text-white/70 hover:text-white ${
+              isPhone ? 'px-1.5 py-0.5 text-[9px]' : 'px-2.5 py-1 text-[11px]'
+            }`}
           >
-            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round">
+            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round">
               <path d="m15 18-6-6 6-6" />
             </svg>
-            2-DECK PRO
+            {isPhone ? '2-DECK' : '2-DECK PRO'}
           </button>
           <div className="flex min-h-0 min-w-0 items-center gap-2">
-            <span className="font-display text-[14px] font-bold tracking-wide text-white">
+            <span className={`font-display font-bold tracking-wide text-white ${isPhone ? 'text-[11px] whitespace-nowrap' : 'text-[14px]'}`}>
               PIANO <span className="text-decka">/ ARRANGER</span>
             </span>
-            <span className="hidden rounded border border-decka/30 bg-decka/10 px-1.5 py-0.5 text-[8px] font-extrabold tracking-widest text-decka md:inline">
-              HARDWARE WORKSTATION
-            </span>
+            {!isPhone && (
+              <span className="hidden rounded border border-decka/30 bg-decka/10 px-1.5 py-0.5 text-[8px] font-extrabold tracking-widest text-decka md:inline">
+                HARDWARE WORKSTATION
+              </span>
+            )}
           </div>
           <div className="min-h-0 min-w-0 flex-1" />
-          <div className="flex min-h-0 min-w-0 items-center gap-2">
-            <span className="hw-ctl-label">VOL</span>
-            <input
-              type="range"
-              min={0}
-              max={100}
-              value={Math.round(volume * 100)}
-              onChange={(event) => setVolume(Number(event.target.value) / 100)}
-              className="h-1 w-24 cursor-pointer accent-decka"
-              aria-label="Volume piano"
-            />
-            <span className="readout w-7 text-right text-[10px] text-white/70">{Math.round(volume * 100)}</span>
-          </div>
+          {isPhone ? (
+            /* Smartphone: stepper ottava compatto sempre a portata di pollice */
+            <div className="flex shrink-0 items-center gap-1 rounded border border-white/10 bg-black/35 px-0.5">
+              <button
+                type="button"
+                onClick={() => setOctave(Math.max(0, octave - 1))}
+                className="flex h-6 w-6 items-center justify-center text-[13px] font-extrabold leading-none text-white/80 active:bg-white/10"
+                aria-label="Ottava precedente"
+              >
+                −
+              </button>
+              <span className="readout w-6 text-center text-[9px] font-bold text-white/85">C{octave}</span>
+              <button
+                type="button"
+                onClick={() => setOctave(Math.min(8, octave + 1))}
+                className="flex h-6 w-6 items-center justify-center text-[13px] font-extrabold leading-none text-white/80 active:bg-white/10"
+                aria-label="Ottava successiva"
+              >
+                +
+              </button>
+            </div>
+          ) : (
+            <div className="hw-piano-volume flex min-h-0 min-w-0 items-center gap-2">
+              <span className="hw-ctl-label">VOL</span>
+              <input
+                type="range"
+                min={0}
+                max={100}
+                value={Math.round(volume * 100)}
+                onChange={(event) => setVolume(Number(event.target.value) / 100)}
+                className="h-1 w-24 cursor-pointer accent-decka"
+                aria-label="Volume piano"
+              />
+              <span className="readout w-7 text-right text-[10px] text-white/70">{Math.round(volume * 100)}</span>
+            </div>
+          )}
         </header>
 
+        {/* Smartphone: barra moduli a schede (un solo modulo visibile per volta) */}
+        {isPhone && (
+          <div
+            className="phone-piano-tabs grid min-h-0 min-w-0 shrink-0 grid-cols-5 gap-1 border-b border-white/10 bg-[#0e0f11] px-1 py-1"
+            role="tablist"
+            aria-label="Moduli piano"
+          >
+            {PHONE_PIANO_TABS.map((tab) => {
+              const active = phonePanel === tab.id;
+              return (
+                <button
+                  key={tab.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={active}
+                  onClick={() => setPhonePanel(tab.id)}
+                  className={`flex h-6 min-w-0 items-center justify-center truncate rounded border px-0.5 text-[8px] font-extrabold tracking-wider transition ${
+                    active ? '' : 'border-white/10 bg-white/5 text-white/50'
+                  }`}
+                  style={
+                    active
+                      ? {
+                          background: `color-mix(in srgb, ${tab.accent} 18%, transparent)`,
+                          borderColor: tab.accent,
+                          color: tab.accent,
+                          boxShadow: `0 0 10px -4px ${tab.accent}`,
+                        }
+                      : undefined
+                  }
+                >
+                  {tab.label}
+                </button>
+              );
+            })}
+          </div>
+        )}
+
         {/* Moduli superiori in griglia fisica 12 colonne */}
-        <div className="hw-top-grid min-h-0 min-w-0 flex-1">
+        <div className={`hw-top-grid min-h-0 min-w-0 flex-1 ${isPhone ? 'phone-piano-grid' : ''}`}>
           {/* 1) Display OLED live */}
-          <section className="hw-module hw-cell-display min-h-0 min-w-0" aria-label="Display centrale live">
+          <section className="hw-module hw-cell-display min-h-0 min-w-0" style={phoneCellStyle('display')} aria-label="Display centrale live">
             <div className="hw-module-header min-h-0 min-w-0">
               <span className="hw-module-title">DISPLAY LIVE</span>
               <span className="hw-knob-readout text-white/35">OLED / OSC + CHORD</span>
@@ -726,7 +816,7 @@ export function PianoView() {
           </section>
 
           {/* 2) Arranger Band */}
-          <section className="hw-module hw-cell-arranger min-h-0 min-w-0" aria-label="Arranger Band">
+          <section className="hw-module hw-cell-arranger min-h-0 min-w-0" style={phoneCellStyle('arranger')} aria-label="Arranger Band">
             <div className="hw-module-header min-h-0 min-w-0">
               <span className="hw-module-title">ARRANGER BAND</span>
               <div className="flex min-h-0 min-w-0 items-center gap-1.5">
@@ -834,7 +924,7 @@ export function PianoView() {
               </div>
 
               {/* Mixer tracce + sequencer 16 step */}
-              <div className="flex min-h-0 min-w-0 flex-1 flex-wrap items-stretch gap-1.5">
+              <div className="hw-arranger-adv flex min-h-0 min-w-0 flex-1 flex-wrap items-stretch gap-1.5">
                 <div className="flex min-h-0 min-w-0 flex-1 basis-[170px] items-center gap-1.5 rounded-md border border-white/10 bg-black/25 px-1.5 py-0.5">
                   <div className="flex min-h-0 min-w-0 shrink-0 flex-col gap-0.5 leading-tight">
                     <span className="hw-ctl-label">MIXER TRACCE</span>
@@ -907,7 +997,7 @@ export function PianoView() {
           </section>
 
           {/* 3) Controlli fisici */}
-          <section className="hw-module hw-cell-controls min-h-0 min-w-0" aria-label="Controlli fisici">
+          <section className="hw-module hw-cell-controls min-h-0 min-w-0" style={phoneCellStyle('controls')} aria-label="Controlli fisici">
             <div className="hw-module-header min-h-0 min-w-0">
               <span className="hw-module-title">CONTROLLI FISICI</span>
               <span className="hw-ctl-label truncate text-white/35">
@@ -1160,7 +1250,7 @@ export function PianoView() {
           </section>
 
           {/* 4) Multi-Pads + 16 Drum Pads */}
-          <div className="hw-cell-pads min-h-0 min-w-0">
+          <div className="hw-cell-pads min-h-0 min-w-0" style={phoneCellStyle('pads')}>
             <section className="hw-module min-h-0 min-w-0 flex-[0.9]" aria-label="Multi-Pads sincronizzati al BPM">
               <div className="hw-module-header min-h-0 min-w-0">
                 <span className="hw-module-title">MULTI-PADS / BPM SYNC {arrangerBpm}</span>
@@ -1238,7 +1328,7 @@ export function PianoView() {
           </div>
 
           {/* 5) Live Loop / Recorder */}
-          <section className="hw-module hw-cell-loop min-h-0 min-w-0" aria-label="Live Loop Recorder">
+          <section className="hw-module hw-cell-loop min-h-0 min-w-0" style={phoneCellStyle('loop')} aria-label="Live Loop Recorder">
             <div className="hw-module-header min-h-0 min-w-0">
               <span className="hw-module-title flex items-center gap-1.5">
                 <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round"><path d="M21 12a9 9 0 1 1-3-6.7" /><path d="M21 3v6h-6" /></svg>
@@ -1318,7 +1408,7 @@ export function PianoView() {
                 ))}
               </div>
 
-              <div className="mt-auto min-h-0 overflow-hidden text-[8px] leading-tight text-white/45">
+              <div className="hw-loop-status mt-auto min-h-0 overflow-hidden text-[8px] leading-tight text-white/45">
                 <p className="truncate" title={loopStatus}>{loopStatus}</p>
                 <p className="truncate text-white/30">1 battuta / 16 step / {arrangerBpm} BPM / WAV STEREO</p>
               </div>
@@ -1366,7 +1456,15 @@ export function PianoView() {
             <span className="hidden text-white/30 md:inline">TRASCINA PER GLISSANDO / TASTIERA COMPUTER Z-M E Q-U</span>
           </div>
           <div className="hw-keyboard-scroll relative min-h-0 min-w-0 flex-1">
-            <PianoKeyboard startOctave={octave} octaves={3} accent="var(--deck-a)" heightClass="h-full" enableComputerKeyboard showLabels />
+            <PianoKeyboard
+              key={isPhone ? 'phone' : 'full'}
+              startOctave={octave}
+              octaves={isPhone ? 2 : 3}
+              accent="var(--deck-a)"
+              heightClass="h-full"
+              enableComputerKeyboard
+              showLabels
+            />
           </div>
         </div>
       </div>

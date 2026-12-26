@@ -79,8 +79,8 @@ export function MobileTabBar({ active, onChange, appTarget }: MobileTabBarProps)
             key={tab.id}
             type="button"
             onClick={() => onChange(tab.id)}
-            className={`flex min-h-0 min-w-0 flex-col items-center justify-center gap-1 py-2.5 transition ${
-              largeTouch ? 'hw-touch-xl' : 'min-h-[44px] min-w-[44px]'
+            className={`flex min-h-0 min-w-0 flex-col items-center justify-center gap-0.5 py-1.5 transition ${
+              largeTouch ? 'hw-touch-bar-phone' : 'min-h-[44px] min-w-[44px]'
             }`}
             style={
               isActive
@@ -89,10 +89,12 @@ export function MobileTabBar({ active, onChange, appTarget }: MobileTabBarProps)
             }
             aria-current={isActive ? 'page' : undefined}
           >
-            <TabIcon icon={tab.icon} />
+            <span className={largeTouch ? 'scale-90' : undefined}>
+              <TabIcon icon={tab.icon} />
+            </span>
             <span
               className={`max-w-full truncate text-[8.5px] font-bold tracking-wider ${
-                largeTouch ? 'text-[10px]' : ''
+                largeTouch ? 'text-[8.5px]' : ''
               }`}
             >
               {tab.label}
