@@ -2,6 +2,7 @@ import ReactDOM from 'react-dom/client';
 // Stili globali (Tailwind + token console). Deve essere importato per primo.
 import './index.css';
 import App from './App';
+import { PhoneScaleStage } from '@/components/layout/PhoneScaleStage';
 import { applyTheme, getStoredTheme } from '@/utils/theme';
 
 // Applica la skin salvata prima del primo render (evita flash di tema).
@@ -41,4 +42,8 @@ if ('serviceWorker' in navigator) {
   }
 }
 
-ReactDOM.createRoot(document.getElementById('root')!).render(<App />);
+ReactDOM.createRoot(document.getElementById('root')!).render(
+  <PhoneScaleStage>
+    <App />
+  </PhoneScaleStage>,
+);
