@@ -1,0 +1,505 @@
+/* ==========================================================================
+   HIGH-DENSITY WORKSTATION — SHRUB / BENON / ARPLAB / ACE STUDIO
+   64% moduli hardware incassati + 36% Ribbon Pro & tastiera 3D, zero scroll
+   ========================================================================== */
+.ws-root .hw-cheek { width: 30px; }
+.ws-root .hw-workstation-inner { padding-left: 30px; padding-right: 30px; }
+.ws-header { height: 28px; }
+
+/* Viti torx agli angoli dei moduli */
+.hw-torx {
+  position: absolute;
+  z-index: 4;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  pointer-events: none;
+  background: radial-gradient(circle at 32% 28%, #ececec 0%, #9a9a9a 32%, #4c4c4c 68%, #181818 100%);
+  border: 1px solid #0c0c0c;
+  box-shadow: inset 0 1px 0 rgba(255,255,255,0.6), 0 1px 2px rgba(0,0,0,0.85);
+}
+.hw-torx::after {
+  content: '';
+  position: absolute;
+  inset: 1.5px;
+  border-radius: 50%;
+  background:
+    linear-gradient(45deg, transparent 40%, #171717 40% 60%, transparent 60%),
+    linear-gradient(-45deg, transparent 40%, #171717 40% 60%, transparent 60%),
+    linear-gradient(0deg, transparent 43%, #171717 43% 57%, transparent 57%);
+  opacity: 0.9;
+}
+.hw-torx.tl { top: 4px; left: 4px; }
+.hw-torx.tr { top: 4px; right: 4px; }
+.hw-torx.bl { bottom: 4px; left: 4px; }
+.hw-torx.br { bottom: 4px; right: 4px; }
+
+/* Fascia superiore 64%: 4 moduli affiancati, nessuno spazio vuoto */
+.ws-upper {
+  flex: 64 1 0%;
+  display: grid;
+  grid-template-columns: 1.08fr 0.94fr 0.86fr 1.34fr;
+  gap: 4px;
+  padding: 4px 6px 2px;
+  min-height: 0;
+  overflow: hidden;
+}
+.ws-cell { display: flex; min-width: 0; min-height: 0; }
+.ws-module {
+  position: relative;
+  flex: 1 1 0%;
+  border-radius: 7px;
+  border: 1px solid #34383b;
+  background:
+    linear-gradient(180deg, rgba(255,255,255,0.06) 0%, transparent 8%, transparent 90%, rgba(0,0,0,0.42) 100%),
+    repeating-linear-gradient(90deg, rgba(255,255,255,0.018) 0 1px, rgba(0,0,0,0.05) 1px 2px, transparent 2px 4px),
+    linear-gradient(180deg, #1c1f21 0%, #131517 52%, #0d0f10 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(255,255,255,0.10),
+    inset 0 0 0 1px rgba(255,255,255,0.025),
+    inset 0 -2px 6px rgba(0,0,0,0.6),
+    0 6px 16px -8px rgba(0,0,0,0.9),
+    0 0 0 1px rgba(0,0,0,0.65);
+  overflow: hidden;
+  padding-bottom: 9px;
+}
+.ws-module::after { display: none; }
+.ws-module .hw-module-header {
+  height: 19px;
+  padding: 0 10px;
+  border-bottom: 1px solid rgba(0,0,0,0.7);
+  background: linear-gradient(180deg, rgba(255,255,255,0.07), rgba(255,255,255,0.01));
+}
+.ws-module .hw-module-title { font-size: 8px; letter-spacing: 0.11em; }
+.ws-badge {
+  flex-shrink: 0;
+  border: 1px solid;
+  border-radius: 3px;
+  padding: 1px 4px;
+  font-size: 6px;
+  font-weight: 900;
+  letter-spacing: 0.08em;
+  white-space: nowrap;
+}
+.ws-module-foot {
+  position: absolute;
+  right: 8px;
+  bottom: 1px;
+  font-size: 5.5px;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  color: color-mix(in srgb, var(--ws-accent, #ccff00) 45%, transparent);
+  pointer-events: none;
+}
+.ws-osc-screens .hw-oled-screen,
+.ws-osc-screen,
+.ws-curve-frame,
+.ws-vu-frame {
+  border: 1px solid #20343c;
+  border-radius: 5px;
+  background: #04080b;
+  box-shadow: inset 0 2px 10px rgba(0,0,0,0.95), inset 0 0 0 1px rgba(0,245,255,0.06), 0 1px 0 rgba(255,255,255,0.06);
+  overflow: hidden;
+}
+
+/* --- Modulo 1: OSC A/B --- */
+.ws-osc-body { flex: 1; display: flex; flex-direction: column; gap: 3px; padding: 4px 7px 2px; min-height: 0; }
+.ws-osc-screens { flex: 1 1 0%; display: flex; flex-direction: column; gap: 3px; min-height: 0; }
+.ws-osc-screen { flex: 1 1 0%; min-height: 0; }
+.ws-osc-presets { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 2px; flex-shrink: 0; }
+.ws-osc-presets .hw-ctl-btn { height: 16px; min-width: 0; font-size: 6.5px; padding: 0 3px; overflow: hidden; text-overflow: ellipsis; }
+.ws-osc-knobs { display: flex; align-items: flex-start; justify-content: space-around; gap: 1px; flex-shrink: 0; }
+.ws-osc-knobs .hw-knob3d { min-width: 0; }
+.ws-osc-knobs .hw-knob-label { font-size: 6px; letter-spacing: 0.02em; white-space: nowrap; }
+.ws-osc-knobs .hw-knob-readout { font-size: 6.5px; }
+.ws-osc-rows { display: flex; flex-direction: column; gap: 2px; flex-shrink: 0; }
+.ws-osc-rows .hw-ctl-row { flex-wrap: wrap; overflow: visible; gap: 2px; }
+.ws-osc-rows .hw-ctl-btn { height: 16px; min-width: 0; padding: 0 3px; font-size: 6.5px; }
+.ws-osc-rows .hw-ctl-select { height: 16px; min-width: 0; font-size: 7px; padding: 0 1px; }
+.ws-osc-rows .hw-ctl-label { font-size: 6px; letter-spacing: 0.04em; }
+.ws-osc-rows .hw-ctl-step { height: 16px; }
+.ws-osc-rows .hw-ctl-step-btn { width: 14px; height: 14px; font-size: 9px; }
+.ws-osc-rows .hw-ctl-step-num { font-size: 8px; }
+.ws-osc-rows .hw-ctl-sep { height: 12px; margin: 0 1px; }
+
+/* --- Modulo 2: ENV / LFO + VU --- */
+.ws-env-body { flex: 1; display: flex; flex-direction: column; gap: 4px; padding: 4px 7px 2px; min-height: 0; }
+.ws-curve-frame { flex: 1 1 48%; display: flex; flex-direction: column; min-height: 0; }
+.ws-curve-frame > canvas { flex: 1; min-height: 0; }
+.ws-curve-legend {
+  display: flex;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 1px 5px;
+  border-top: 1px solid rgba(0,245,255,0.12);
+  font-size: 6px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  background: #050b0e;
+}
+.ws-vu-pair { flex: 0 0 25%; display: flex; gap: 6px; min-height: 0; }
+.ws-vu-frame { flex: 1 1 0%; min-width: 0; border-color: #2c271d; background: #e8d8b0; }
+.ws-env-knobs { display: flex; justify-content: space-around; gap: 1px; flex-shrink: 0; }
+.ws-env-knobs .hw-knob3d { min-width: 0; }
+.ws-env-knobs .hw-knob-label { font-size: 6px; letter-spacing: 0.02em; }
+.ws-env-knobs .hw-knob-readout { font-size: 6.5px; }
+
+/* --- Modulo 3: MULTI-TRACK MIXER --- */
+.ws-mixer-body { flex: 1; display: flex; min-height: 0; padding: 4px 5px 2px; }
+.ws-mixer-channels { flex: 1; display: flex; gap: 3px; min-height: 0; min-width: 0; }
+.ws-mix-ch {
+  flex: 1 1 0%;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 3px 2px 2px;
+  border-radius: 5px;
+  border: 1px solid rgba(255,255,255,0.08);
+  background: linear-gradient(180deg, rgba(255,255,255,0.05), rgba(0,0,0,0.35));
+  box-shadow: inset 0 1px 0 rgba(255,255,255,0.07), inset 0 -3px 8px rgba(0,0,0,0.5);
+}
+.ws-mix-ch.muted { opacity: 0.55; }
+.ws-mix-ch.ws-mix-master { flex: 1.15 1 0%; border-color: color-mix(in srgb, var(--ch-accent) 40%, transparent); }
+.ws-mix-gain { font-size: 7px; font-weight: 800; color: var(--ch-accent); white-space: nowrap; }
+.ws-mix-leds {
+  flex: 0 0 38%;
+  width: 11px;
+  min-height: 0;
+  border: 1px solid #000;
+  border-radius: 2px;
+  overflow: hidden;
+  box-shadow: inset 0 0 4px #000;
+}
+.ws-mix-leds-dual { display: flex; width: 15px; gap: 1px; }
+.ws-mix-leds-dual > canvas { flex: 1; }
+.ws-mix-fader-wrap { flex: 1 1 0%; display: flex; justify-content: center; width: 100%; min-height: 0; }
+.ws-mix-fader {
+  position: relative;
+  width: 16px;
+  height: 100%;
+  border-radius: 3px;
+  border: 1px solid #3a3d40;
+  background: linear-gradient(90deg, #0b0c0d, #1e2022 50%, #0a0b0c);
+  box-shadow: inset 0 2px 5px #000, 0 1px 0 rgba(255,255,255,0.07);
+  cursor: ns-resize;
+  touch-action: none;
+  outline: none;
+}
+.ws-mix-fader-rail {
+  position: absolute;
+  top: 8px; bottom: 8px; left: 50%;
+  width: 3px;
+  translate: -50% 0;
+  border-radius: 2px;
+  background: #030405;
+  box-shadow: inset 0 0 2px #000;
+}
+.ws-mix-fader-fill {
+  position: absolute;
+  bottom: 8px; left: 50%;
+  width: 3px;
+  translate: -50% 0;
+  border-radius: 2px;
+  pointer-events: none;
+}
+.ws-mix-fader-cap {
+  position: absolute;
+  left: 50%;
+  width: 24px;
+  height: 10px;
+  translate: -50% 0;
+  border-radius: 2px;
+  border: 1px solid #6a6e72;
+  background: linear-gradient(180deg, #d0d3d6 0 38%, #8e9296 40% 60%, #4c5053 62% 100%);
+  pointer-events: none;
+}
+.ws-mix-ms { display: flex; gap: 2px; flex-shrink: 0; }
+.ws-ms-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 14px;
+  border-radius: 2px;
+  border: 1px solid rgba(255,255,255,0.16);
+  background: linear-gradient(180deg, #34383b, #17191b);
+  color: rgba(255,255,255,0.65);
+  font-size: 7px;
+  font-weight: 900;
+  cursor: pointer;
+}
+.ws-ms-btn.on-mute { background: rgb(var(--neon-red)); border-color: rgb(var(--neon-red)); color: #fff; }
+.ws-ms-btn.on-solo { background: #ffb300; border-color: #ffb300; color: #111; }
+.ws-ms-btn.static { cursor: default; opacity: 0.55; }
+.ws-mix-label {
+  width: 100%;
+  text-align: center;
+  font-size: 6px;
+  font-weight: 900;
+  letter-spacing: 0.04em;
+  line-height: 1.1;
+  color: rgba(255,255,255,0.72);
+  white-space: normal;
+  word-break: break-word;
+}
+.ws-mix-master-bar { display: flex; flex-direction: column; align-items: center; gap: 2px; width: 100%; flex: 1 1 0%; justify-content: center; }
+.ws-mix-master-vu { font-size: 6px; font-weight: 900; letter-spacing: 0.1em; color: var(--ch-accent); }
+.ws-master-hbar { width: 100%; height: 5px; border-radius: 2px; background: #050708; border: 1px solid #2a2e30; overflow: hidden; }
+.ws-master-hbar span { display: block; height: 100%; width: 0; background: linear-gradient(90deg, #39ff14, #ffb300 78%, #ff2d4a); }
+
+/* --- Modulo 4: ACE ROLL / ARRANGER / PADS / DECK --- */
+.ws-seq-body { flex: 1; display: flex; flex-direction: column; gap: 3px; padding: 4px 6px 2px; min-height: 0; }
+.ws-roll-block { flex: 1 1 40%; display: flex; flex-direction: column; gap: 2px; min-height: 0; }
+.ws-roll-toolbar { display: flex; align-items: center; gap: 3px; flex-shrink: 0; }
+.ws-mini-btn {
+  flex-shrink: 0;
+  height: 16px;
+  padding: 0 4px;
+  border-radius: 3px;
+  border: 1px solid rgba(255,255,255,0.15);
+  background: linear-gradient(180deg, rgba(255,255,255,0.11), rgba(0,0,0,0.32));
+  box-shadow: inset 0 1px 0 rgba(255,255,255,0.12), 0 1px 2px rgba(0,0,0,0.65);
+  color: rgba(255,255,255,0.80);
+  font-size: 6.5px;
+  font-weight: 900;
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.ws-mini-btn:hover { filter: brightness(1.22); }
+.ws-roll-status { margin-left: auto; font-size: 6.5px; color: rgba(255,255,255,0.45); }
+.ws-roll {
+  flex: 1;
+  display: flex;
+  gap: 2px;
+  min-height: 0;
+  padding: 2px;
+  border-radius: 4px;
+  border: 1px solid rgba(0,245,255,0.18);
+  background: #05090c;
+  box-shadow: inset 0 2px 8px #000;
+}
+.ws-roll-keys { width: 22px; flex-shrink: 0; display: flex; flex-direction: column; gap: 0; }
+.ws-roll-head { height: 9px; font-size: 5px; font-weight: 800; color: rgba(255,255,255,0.35); text-align: center; }
+.ws-roll-key {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 5.5px;
+  font-weight: 800;
+  color: rgba(255,255,255,0.62);
+  border-bottom: 1px solid rgba(255,255,255,0.04);
+}
+.ws-roll-key.black { color: rgba(0,245,255,0.45); background: rgba(0,0,0,0.28); }
+.ws-roll-grid-wrap { flex: 1; display: flex; flex-direction: column; min-width: 0; }
+.ws-roll-steps { display: grid; grid-template-columns: repeat(16, minmax(0, 1fr)); height: 9px; }
+.ws-roll-step-num { font-size: 5px; text-align: center; color: rgba(255,255,255,0.28); }
+.ws-roll-step-num.beat { color: rgba(204,255,0,0.7); font-weight: 800; }
+.ws-roll-grid { position: relative; flex: 1; display: flex; flex-direction: column; min-height: 0; }
+.ws-roll-row { flex: 1; display: grid; grid-template-columns: repeat(16, minmax(0, 1fr)); gap: 1px; padding-bottom: 1px; }
+.ws-roll-cell {
+  padding: 0;
+  border-radius: 1px;
+  border: 1px solid rgba(255,255,255,0.045);
+  background: rgba(255,255,255,0.025);
+  cursor: pointer;
+}
+.ws-roll-cell.beat { border-left-color: rgba(204,255,0,0.22); }
+.ws-roll-cell:hover { background: rgba(0,245,255,0.22); }
+.ws-roll-cell.on { border-color: rgba(255,255,255,0.55); }
+.ws-roll-playhead {
+  position: absolute;
+  top: 0; bottom: 0; left: 0;
+  background: linear-gradient(90deg, rgba(255,79,163,0.05), rgba(255,79,163,0.28));
+  border-right: 1px solid rgba(255,79,163,0.95);
+  box-shadow: 0 0 10px rgba(255,79,163,0.55);
+  pointer-events: none;
+}
+.ws-arranger-compact { display: flex; flex-direction: column; gap: 3px; flex-shrink: 0; }
+.ws-arranger-line { display: flex; flex-wrap: wrap; align-items: center; gap: 3px; }
+.ws-arranger-line .ws-mini-btn { min-width: 0; }
+.ws-mini-label { flex-shrink: 0; font-size: 6px; font-weight: 900; letter-spacing: 0.08em; color: rgba(255,255,255,0.45); }
+.ws-style-grid { flex: 1; display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 2px; }
+.ws-style-btn {
+  height: 15px;
+  padding: 0 1px;
+  border-radius: 2px;
+  border: 1px solid rgba(255,255,255,0.14);
+  background: linear-gradient(180deg, rgba(255,255,255,0.09), rgba(0,0,0,0.32));
+  color: rgba(255,255,255,0.72);
+  font-size: 5.5px;
+  font-weight: 900;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  cursor: pointer;
+}
+.ws-arranger-line .hw-ctl-step { height: 16px; }
+.ws-arranger-line .hw-ctl-step-btn { width: 13px; height: 13px; font-size: 9px; }
+.ws-arranger-line .hw-ctl-step-num { font-size: 8px; }
+.ws-pads-block { flex: 0 0 33%; display: flex; gap: 5px; min-height: 0; }
+.ws-drum-grid {
+  flex: 1 1 0%;
+  display: grid;
+  grid-template-columns: repeat(8, minmax(0, 1fr));
+  grid-template-rows: repeat(2, minmax(0, 1fr));
+  gap: 2px;
+  min-height: 0;
+}
+.ws-drum-pad { min-width: 0; min-height: 0; padding: 0; overflow: hidden; font-size: 6px; border-radius: 3px; letter-spacing: 0.02em; }
+.ws-drum-pad .hw-pad-light { display: none; }
+.ws-send-col { flex: 0 0 86px; display: flex; flex-direction: column; gap: 3px; min-height: 0; }
+.ws-multi-strip { display: flex; gap: 2px; }
+.ws-multi-strip .ws-mini-btn { flex: 1 1 0%; padding: 0 2px; overflow: hidden; text-overflow: ellipsis; }
+.ws-send-col .ws-mini-btn { width: 100%; }
+.ws-deck-send { display: grid; grid-template-columns: 1fr 1fr; gap: 3px; margin-top: auto; flex-shrink: 0; }
+.ws-deck-btn {
+  height: 22px;
+  border-radius: 3px;
+  border: 1px solid;
+  font-size: 7px;
+  font-weight: 900;
+  letter-spacing: 0.04em;
+  cursor: pointer;
+}
+.ws-deck-btn:hover { filter: brightness(1.3); }
+
+/* ==========================================================================
+   FASCIA INFERIORE 36%: RIBBON PRO + TASTIERA 3D
+   ========================================================================== */
+.ws-root .hw-keyboard-dock {
+  flex: 36 1 0%;
+  height: auto;
+  display: flex;
+  flex-direction: column;
+  padding: 0;
+}
+.hw-ribbon-slot { flex-shrink: 0; padding: 2px 6px 3px; background: linear-gradient(180deg, #1a1c1e, #101113); }
+.hw-pro-ribbon {
+  position: relative;
+  width: 100%;
+  height: 56px;
+  border-radius: 6px;
+  border: 1px solid #54304b;
+  background:
+    repeating-linear-gradient(90deg, rgba(255,255,255,0.04) 0 1px, transparent 1px 8px),
+    radial-gradient(130% 200% at 50% 120%, color-mix(in srgb, var(--ribbon-accent, #ff4fa3) 40%, transparent) 0%, transparent 62%),
+    linear-gradient(180deg, #2a1530 0%, #150c1a 55%, #08060b 100%);
+  box-shadow:
+    inset 0 2px 8px rgba(0,0,0,0.9),
+    inset 0 -1px 0 rgba(255,255,255,0.10),
+    0 0 18px -8px var(--ribbon-accent, #ff4fa3);
+  cursor: ew-resize;
+  touch-action: none;
+  user-select: none;
+  overflow: hidden;
+  outline: none;
+}
+.hw-pro-ribbon.active {
+  border-color: var(--ribbon-accent, #ff4fa3);
+  box-shadow:
+    inset 0 2px 8px rgba(0,0,0,0.85),
+    0 0 26px -4px var(--ribbon-accent, #ff4fa3),
+    0 0 46px -14px #ff2d8a;
+  filter: saturate(1.25) brightness(1.08);
+}
+.hw-pro-ribbon-sheen {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(90deg, transparent 0%, rgba(255,64,160,0.22) 50%, transparent 100%);
+  opacity: 0.6;
+}
+.hw-pro-ribbon.active .hw-pro-ribbon-sheen { opacity: 1; }
+.hw-pro-ribbon-canvas { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.hw-pro-ribbon-top {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 4px 8px;
+  pointer-events: none;
+}
+.hw-pro-ribbon-title { display: flex; align-items: center; gap: 8px; font-size: 8px; font-weight: 900; letter-spacing: 0.13em; color: #ffc2e2; text-shadow: 0 0 8px rgba(255,64,160,0.5); white-space: nowrap; }
+.hw-pro-ribbon-mode { font-size: 7.5px; letter-spacing: 0.08em; }
+.hw-pro-ribbon-readout { font-size: 7px; color: rgba(255,255,255,0.62); }
+.hw-pro-ribbon-modes { display: flex; gap: 3px; pointer-events: auto; flex-shrink: 0; }
+.hw-ribbon-mode-btn {
+  height: 17px;
+  padding: 0 5px;
+  border-radius: 3px;
+  border: 1px solid rgba(255,255,255,0.18);
+  background: rgba(0,0,0,0.55);
+  color: rgba(255,255,255,0.65);
+  font-size: 6.5px;
+  font-weight: 900;
+  letter-spacing: 0.05em;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.hw-pro-ribbon-dot {
+  position: absolute;
+  z-index: 3;
+  width: 16px;
+  height: 16px;
+  margin: -8px 0 0 -8px;
+  border-radius: 50%;
+  border: 1px solid rgba(255,255,255,0.9);
+  background: radial-gradient(circle at 35% 30%, #fff 0%, var(--ribbon-accent, #ff4fa3) 55%, #6c0a40 100%);
+  box-shadow: 0 0 14px -1px var(--ribbon-accent, #ff4fa3), 0 2px 5px rgba(0,0,0,0.7);
+  pointer-events: none;
+}
+.ws-root .hw-dock-lower { display: flex; }
+.ws-root .hw-wheel-bay { width: 206px; gap: 2px; padding: 3px 6px; }
+.ws-root .hw-wheel-bay .hw-joystick { width: 76px; height: 76px; }
+.ws-root .hw-wheel-bay .hw-joystick-stick { width: 30px; height: 30px; }
+.ws-root .hw-wheel { height: 96px; }
+.ws-root .hw-keybed { padding: 3px 8px 6px; gap: 3px; }
+.ws-root .hw-dock-title { height: 12px; font-size: 7px; }
+
+/* ==========================================================================
+   SMARTPHONE: 4 schede moduli + ribbon + tastiera in 100dvh senza scroll
+   ========================================================================== */
+.shell-mobile .phone-piano .ws-header { height: 26px; padding: 0 4px; gap: 4px; }
+.shell-mobile .phone-piano .ws-upper { display: flex; flex-direction: column; gap: 2px; padding: 2px; }
+.shell-mobile .phone-piano .ws-cell { flex: 1 1 0%; width: 100%; }
+.shell-mobile .phone-piano .ws-module { border-radius: 5px; padding-bottom: 0; }
+.shell-mobile .phone-piano .ws-module .hw-module-header { display: none; }
+.shell-mobile .phone-piano .ws-module-foot,
+.shell-mobile .phone-piano .hw-torx { display: none; }
+.shell-mobile .phone-piano .ws-osc-body,
+.shell-mobile .phone-piano .ws-env-body,
+.shell-mobile .phone-piano .ws-mixer-body,
+.shell-mobile .phone-piano .ws-seq-body { padding: 2px 3px; gap: 2px; }
+.shell-mobile .phone-piano .ws-osc-rows .hw-ctl-row { flex-wrap: wrap; overflow: hidden; }
+.shell-mobile .phone-piano .ws-osc-knobs .hw-knob-label,
+.shell-mobile .phone-piano .ws-env-knobs .hw-knob-label,
+.shell-mobile .phone-piano .ws-osc-knobs .hw-knob-readout,
+.shell-mobile .phone-piano .ws-env-knobs .hw-knob-readout { font-size: 5px; }
+.shell-mobile .phone-piano .ws-osc-knobs .hw-knob-stepper,
+.shell-mobile .phone-piano .ws-env-knobs .hw-knob-stepper { display: none; }
+.shell-mobile .phone-piano .ws-roll-block { flex: 1 1 48%; }
+.shell-mobile .phone-piano .ws-pads-block { flex: 0 0 32%; }
+.shell-mobile .phone-piano .ws-send-col { flex: 0 0 62px; }
+.shell-mobile .phone-piano .ws-deck-btn { height: 16px; font-size: 6px; }
+.shell-mobile .phone-piano .ws-root .hw-keyboard-dock { flex: 36 1 0%; height: auto; }
+.shell-mobile .phone-piano .ws-root .hw-wheel-bay { display: none; }
+.shell-mobile .phone-piano .hw-ribbon-slot { padding: 1px 2px; }
+.shell-mobile .phone-piano .hw-pro-ribbon { height: 40px; border-radius: 4px; }
+.shell-mobile .phone-piano .hw-pro-ribbon-top { padding: 2px 4px; }
+.shell-mobile .phone-piano .hw-pro-ribbon-title { font-size: 6px; gap: 4px; }
+.shell-mobile .phone-piano .hw-pro-ribbon-readout { display: none; }
+.shell-mobile .phone-piano .hw-ribbon-mode-btn { height: 13px; font-size: 5px; padding: 0 2px; }
+.shell-mobile .phone-piano .hw-pro-ribbon-dot { width: 12px; height: 12px; margin: -6px 0 0 -6px; }
+.shell-mobile .phone-piano .ws-root .hw-keybed { padding: 1px 2px 2px; gap: 1px; }
+.shell-mobile .phone-piano .ws-root .hw-dock-title { display: none; }
+
+@media (orientation: landscape) and (max-height: 480px) {
+  .shell-mobile .phone-piano .ws-root .hw-keyboard-dock { flex: 36 1 0%; height: auto; }
+  .shell-mobile .phone-piano .hw-pro-ribbon { height: 34px; }
+}

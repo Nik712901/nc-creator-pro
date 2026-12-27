@@ -1,6 +1,7 @@
 import ReactDOM from 'react-dom/client';
 // Stili globali (Tailwind + token console). Deve essere importato per primo.
 import './index.css';
+import './components/workstation/workstation.css';
 import App from './App';
 import { applyTheme, getStoredTheme } from '@/utils/theme';
 
