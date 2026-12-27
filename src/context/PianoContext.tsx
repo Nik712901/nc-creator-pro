@@ -137,6 +137,9 @@ export interface PianoContextValue {
   setPitchBend: (value: number) => void;
   modulation: number;
   setModulation: (value: number) => void;
+  /** Overdrive/distorsione WaveShaper pilotata dal ribbon "Pink Floyd" (0..1). */
+  distortion: number;
+  setDistortion: (amount: number) => void;
 
   /* Transpose, Scale Lock & Harmony */
   transpose: number;
@@ -247,6 +250,7 @@ export function PianoProvider({ children }: { children: ReactNode }) {
   const [delay, setDelayState] = useState(0.12);
   const [pitchBend, setPitchBendState] = useState(0);
   const [modulation, setModulationState] = useState(0);
+  const [distortion, setDistortionState] = useState(0);
 
   const [transpose, setTransposeState] = useState(0);
   const [scaleLock, setScaleLockState] = useState(false);
@@ -466,6 +470,16 @@ export function PianoProvider({ children }: { children: ReactNode }) {
       setModulationState(clamped);
       synth.setModulation(clamped);
       layerSynth.setModulation(clamped);
+    },
+    [synth, layerSynth],
+  );
+
+  const setDistortion = useCallback(
+    (amount: number) => {
+      const clamped = Math.max(0, Math.min(1, amount));
+      setDistortionState(clamped);
+      synth.setDistortion(clamped);
+      layerSynth.setDistortion(clamped);
     },
     [synth, layerSynth],
   );
@@ -1122,12 +1136,14 @@ export function PianoProvider({ children }: { children: ReactNode }) {
     synth.setDelay(delay);
     synth.setVolume(volume);
     synth.setTimbre(timbre);
+    synth.setDistortion(distortion);
     layerSynth.setCutoff(cutoff);
     layerSynth.setResonance(resonance);
     layerSynth.setReverb(reverb);
     layerSynth.setDelay(delay);
     layerSynth.setVolume(volume * 0.7);
     layerSynth.setTimbre(layerTimbre);
+    layerSynth.setDistortion(distortion);
     // Solo al mount: i setter aggiornano già i parametri.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -1184,6 +1200,8 @@ export function PianoProvider({ children }: { children: ReactNode }) {
       setPitchBend,
       modulation,
       setModulation,
+      distortion,
+      setDistortion,
       transpose,
       setTranspose,
       scaleLock,
@@ -1265,6 +1283,8 @@ export function PianoProvider({ children }: { children: ReactNode }) {
       setPitchBend,
       modulation,
       setModulation,
+      distortion,
+      setDistortion,
       transpose,
       setTranspose,
       scaleLock,

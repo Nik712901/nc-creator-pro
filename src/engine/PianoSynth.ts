@@ -6,9 +6,12 @@
  *                                              ├→ riverbero → wet ─┤→ compressor → masterInput
  *                                              └→ delay → wet ─────┘
  *
+ * Il dry passa anche attraverso un WaveShaperNode (DISTORTION / overdrive,
+ * pilotato dal ribbon "Pink Floyd") prima del compressor.
+ *
  * Supporta sustain, pitch bend (±200 cents), modulation (vibrato LFO),
- * note immediate (noteOn/releaseNote) e note programmate nel tempo
- * (playAt/playChordAt) usate da arranger e loop recorder.
+ * distortore Waveshaper, note immediate (noteOn/releaseNote) e note
+ * programmate nel tempo (playAt/playChordAt) usate da arranger e loop recorder.
  */
 import type { DJEngine } from './DJEngine';
 
@@ -98,6 +101,7 @@ export class PianoSynth {
   private voices = new Map<number, ActiveVoice>();
   private volumeGain: GainNode | null = null;
   private filter: BiquadFilterNode | null = null;
+  private shaper: WaveShaperNode | null = null;
   private compressor: DynamicsCompressorNode | null = null;
   private reverbSend: GainNode | null = null;
   private reverbWet: GainNode | null = null;
@@ -112,6 +116,8 @@ export class PianoSynth {
   private delayAmount = 0.12;
   private pitchBendCents = 0;
   private modulation = 0;
+  private distortion = 0;
+  private appliedDistortionCurve = -1;
   private sustained = new Set<number>();
 
   constructor(private readonly engine: DJEngine) {}
@@ -133,13 +139,19 @@ export class PianoSynth {
     filter.frequency.value = this.cutoff;
     filter.Q.value = this.resonance;
 
+    const shaper = ctx.createWaveShaper();
+    shaper.oversample = '2x';
+
     const compressor = ctx.createDynamicsCompressor();
     compressor.threshold.value = -14;
     compressor.ratio.value = 3;
 
-    // Dry
+    // Dry: lowpass → waveshaper (overdrive/distorsione) → compressor.
     volumeGain.connect(filter);
-    filter.connect(compressor);
+    filter.connect(shaper);
+    shaper.connect(compressor);
+    this.shaper = shaper;
+    this.applyDistortionCurve();
 
     // Riverbero: due linee di delay con feedback e damping.
     const reverbSend = ctx.createGain();
@@ -194,6 +206,7 @@ export class PianoSynth {
 
     this.volumeGain = volumeGain;
     this.filter = filter;
+    this.shaper = shaper;
     this.compressor = compressor;
     this.reverbSend = reverbSend;
     this.reverbWet = reverbWet;
@@ -270,6 +283,32 @@ export class PianoSynth {
   /** Modulazione (vibrato) 0..1. */
   setModulation(amount: number): void {
     this.modulation = Math.max(0, Math.min(1, amount));
+  }
+
+  /** Overdrive / distorsione WaveShaper (0 = pulito, 1 = fuzz massimo). */
+  setDistortion(amount: number): void {
+    this.distortion = Math.max(0, Math.min(1, amount));
+    this.applyDistortionCurve();
+  }
+
+  private applyDistortionCurve(): void {
+    const shaper = this.shaper;
+    if (!shaper) return;
+    // Evita di riassegnare la curva a ogni micro-movimento del dito.
+    if (shaper.curve && Math.abs(this.distortion - this.appliedDistortionCurve) < 0.012) return;
+    const n = 1024;
+    const curve = new Float32Array(n);
+    const k = this.distortion * 110;
+    if (k < 0.001) {
+      for (let i = 0; i < n; i += 1) curve[i] = (i * 2) / (n - 1) - 1;
+    } else {
+      for (let i = 0; i < n; i += 1) {
+        const x = (i * 2) / (n - 1) - 1;
+        curve[i] = ((3 + k) * x * 20 * Math.PI) / 180 / (Math.PI + k * Math.abs(x));
+      }
+    }
+    shaper.curve = curve;
+    this.appliedDistortionCurve = this.distortion;
   }
 
   setSustain(enabled: boolean): void {

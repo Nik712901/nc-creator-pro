@@ -13,8 +13,9 @@
  * Tutti i contenitori Grid/Flex usano min-w-0 min-h-0 per non uscire mai dai
  * bordi del viewport (Vercel Web, tablet Android, smartphone).
  */
-import { useState } from 'react';
+import { useState, type CSSProperties } from 'react';
 import { useIsPhone } from '@/hooks/useMediaQuery';
+import { useLogarithmicPhoneScale } from '@/hooks/useLogarithmicPhoneScale';
 import { TopBar } from '@/components/layout/TopBar';
 import { DualWaveform } from '@/components/waveform/DualWaveform';
 import { DeckPanel } from '@/components/deck/DeckPanel';
@@ -143,6 +144,19 @@ function DesktopLayout({ onOpenSettings, appTarget }: { onOpenSettings: () => vo
 function MobileLayout({ onOpenSettings, appTarget }: { onOpenSettings: () => void; appTarget: AppTarget }) {
   const [tab, setTab] = useState<MobileTab>('deckA');
   const { deckLayout, view, setView } = useConsole();
+  // Adattamento nativo con CSS `zoom` (nessuna transform:scale): il palco
+  // logico (vw/scale x vh/scale) rientra esattamente al 100% nel viewport.
+  const phoneScale = useLogarithmicPhoneScale();
+  const zoom = phoneScale.enabled ? phoneScale.scale : 1;
+  const zoomStageStyle: CSSProperties | undefined = phoneScale.enabled
+    ? {
+        zoom,
+        width: `${phoneScale.vw / zoom}px`,
+        height: `${phoneScale.vh / zoom}px`,
+        maxWidth: 'none',
+        maxHeight: 'none',
+      }
+    : undefined;
 
   // La barra inferiore controlla sia le schede console sia le viste PIANO /
   // KARAOKE a schermo intero. Se una vista torna a 'decks' (tasto indietro
@@ -168,7 +182,10 @@ function MobileLayout({ onOpenSettings, appTarget }: { onOpenSettings: () => voi
   const isFullView = view === 'piano' || view === 'karaoke' || view === 'vj';
 
   return (
-    <div className="shell-mobile hw-phone-fit flex h-[100dvh] max-h-[100dvh] w-screen max-w-[100vw] min-h-0 min-w-0 flex-col overflow-hidden bg-ink-950 text-white hw-phone-only">
+    <div
+      className="shell-mobile hw-phone-fit flex h-full max-h-full w-full max-w-full min-h-0 min-w-0 flex-col overflow-hidden bg-ink-950 text-white hw-phone-only"
+      style={zoomStageStyle}
+    >
       <TopBar onOpenSettings={onOpenSettings} phone />
 
       {isFullView ? (

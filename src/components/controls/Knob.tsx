@@ -118,10 +118,22 @@ export function Knob({
     commit(reset);
   }, [commit, disabled, reset]);
 
+  const stepperStep = wheelStep ?? (max - min) / 20;
+  const canDecrease = !disabled && value > min + 1e-9;
+  const canIncrease = !disabled && value < max - 1e-9;
+  const stepDown = useCallback(() => {
+    if (!canDecrease) return;
+    commit(value - stepperStep);
+  }, [canDecrease, commit, stepperStep, value]);
+  const stepUp = useCallback(() => {
+    if (!canIncrease) return;
+    commit(value + stepperStep);
+  }, [canIncrease, commit, stepperStep, value]);
+
   const readout = format ? format(value) : String(Math.round(value));
 
   return (
-    <div className="hw-knob3d no-select">
+    <div className="hw-knob3d no-select" style={{ ['--knob-size' as string]: `${size}px` }}>
       <div
         role="slider"
         aria-label={label}
@@ -203,6 +215,36 @@ export function Knob({
             />
           </div>
         </div>
+      </div>
+      {/* Micro tasti tattili - / + (oltre a drag, rotellina e tastiera) */}
+      <div
+        className="hw-knob-stepper"
+        role="group"
+        aria-label={`${label}: regolazione fine`}
+        onPointerDown={(event) => event.stopPropagation()}
+        onDoubleClick={(event) => event.stopPropagation()}
+        onWheel={(event) => event.stopPropagation()}
+      >
+        <button
+          type="button"
+          className="hw-knob-step"
+          onClick={stepDown}
+          disabled={!canDecrease}
+          aria-label={`Diminuisci ${label}`}
+          title={`${label} −`}
+        >
+          −
+        </button>
+        <button
+          type="button"
+          className="hw-knob-step"
+          onClick={stepUp}
+          disabled={!canIncrease}
+          aria-label={`Aumenta ${label}`}
+          title={`${label} +`}
+        >
+          +
+        </button>
       </div>
       <span className="hw-knob-label">{label}</span>
       <span className="hw-knob-readout readout">{readout}</span>

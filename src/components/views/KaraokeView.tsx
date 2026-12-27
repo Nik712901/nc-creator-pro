@@ -10,7 +10,7 @@
  * NEON ACID / ORO / BIANCO, M | L | XL, LYRICS ON, 3-2-1 COUNT-IN,
  * SCRIVI / INCOLLA TESTO, VOCAL REMOVER, KEY -/+, MIC 1 / MIC 2, POPOUT TV.
  */
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState, type CSSProperties } from 'react';
 import { useKaraoke, type KaraokeItem } from '@/context/KaraokeContext';
 import { useConsole } from '@/context/ConsoleContext';
 import { KaraokePlayer, type KaraokePlayerRef } from '@/components/rack/KaraokePlayer';
@@ -50,8 +50,16 @@ function formatBadge(item: KaraokeItem): string {
   return item.mediaKind === 'audio' ? 'AUD' : 'VID';
 }
 
+function fmtTime(seconds: number): string {
+  if (!Number.isFinite(seconds) || seconds < 0) return '0:00';
+  const total = Math.floor(seconds);
+  const m = Math.floor(total / 60);
+  const s = total % 60;
+  return `${m}:${s < 10 ? '0' : ''}${s}`;
+}
+
 export function KaraokeView() {
-  const { current, tvOpen, openTV, closeTV, attachLyricsText } = useKaraoke();
+  const { current, items, currentIndex, select, tvOpen, openTV, closeTV, attachLyricsText } = useKaraoke();
   const { setView } = useConsole();
   const playerRef = useRef<KaraokePlayerRef | null>(null);
   const isPhone = useIsPhone();
@@ -61,6 +69,8 @@ export function KaraokeView() {
 
   // Stato specchiato localmente dal player (aggiornato al clic + polling).
   const [time, setTime] = useState(0);
+  const [duration, setDuration] = useState(0);
+  const [volume, setVolume] = useState(100);
   const [playing, setPlaying] = useState(false);
   const [showLyrics, setShowLyrics] = useState(true);
   const [lyricColorKey, setLyricColorKey] = useState<LyricColorKey>('acid');
@@ -79,6 +89,8 @@ export function KaraokeView() {
       const p = playerRef.current;
       if (!p) return;
       setTime(p.time);
+      setDuration(p.duration);
+      setVolume(p.volume);
       setPlaying(p.playing);
       setShowLyrics(p.showLyrics);
       setCountInOn(p.countInOn);
@@ -161,6 +173,54 @@ export function KaraokeView() {
     playerRef.current?.setMicReverb(value);
   }, []);
 
+  /* ------------------------ Trasporto karaoke ------------------------ */
+
+  const handlePlay = useCallback(() => {
+    const p = playerRef.current;
+    if (!p) return;
+    void p.play();
+  }, []);
+
+  const handlePause = useCallback(() => {
+    setPlaying(false);
+    playerRef.current?.pause();
+  }, []);
+
+  const handleStop = useCallback(() => {
+    setPlaying(false);
+    setTime(0);
+    playerRef.current?.stop();
+  }, []);
+
+  const handleSeek = useCallback((next: number) => {
+    const d = playerRef.current?.duration ?? 0;
+    const target = Math.max(0, Math.min(d > 0 ? d : next, Number.isFinite(next) ? next : 0));
+    setTime(target);
+    playerRef.current?.seekTo(target);
+  }, []);
+
+  const handleVolume = useCallback((next: number) => {
+    const value = Math.max(0, Math.min(100, Math.round(next)));
+    setVolume(value);
+    playerRef.current?.setVolume(value);
+  }, []);
+
+  const handlePrev = useCallback(() => {
+    const p = playerRef.current;
+    if (!p) return;
+    // Entro i primi 2 secondi: brano precedente in playlist; altrimenti torna all'inizio.
+    if (p.time <= 2 && items.length > 1) {
+      const prev = (currentIndex - 1 + items.length) % items.length;
+      select(prev);
+      setTime(0);
+      setDuration(0);
+      setPlaying(false);
+      return;
+    }
+    setTime(0);
+    p.seekTo(0);
+  }, [items.length, currentIndex, select]);
+
   /* -------------------------- Testi / anteprima -------------------------- */
 
   const lyricIdx = current ? findLyricIndex(current.lyrics, time) : -1;
@@ -202,6 +262,9 @@ export function KaraokeView() {
   }, [tvOpen, openTV, closeTV]);
 
   const micActive = mic1On || mic2On;
+  const timelineMax = duration > 0 ? duration : 1;
+  const seekPct = Math.max(0, Math.min(100, (time / timelineMax) * 100));
+  const canSeek = Boolean(current) && !(current?.mediaKind === 'youtube' && duration <= 0);
 
   return (
     <div
@@ -723,6 +786,100 @@ export function KaraokeView() {
                   </svg>
                   {tvOpen ? 'TV ON' : 'POPOUT TV'}
                 </button>
+              </div>
+
+              {/* === TRASPORTO KARAOKE: ⏮ ▶ PLAY ⏸ PAUSE ■ STOP + timeline + volume === */}
+              <div
+                className="hw-karaoke-transport flex min-h-0 min-w-0 flex-1 basis-full items-center gap-1.5 rounded-md border border-white/10 bg-black/35 px-2 py-1"
+                role="group"
+                aria-label="Trasporto karaoke"
+              >
+                <button
+                  type="button"
+                  onClick={handlePrev}
+                  disabled={!current}
+                  className="hw-kt-btn"
+                  title="Brano precedente / torna all'inizio"
+                  aria-label="Precedente"
+                >
+                  ⏮
+                </button>
+                <button
+                  type="button"
+                  onClick={handlePlay}
+                  disabled={!current}
+                  className="hw-kt-btn hw-kt-play"
+                  title="Play"
+                  aria-label="Play"
+                >
+                  ▶ PLAY
+                </button>
+                <button
+                  type="button"
+                  onClick={handlePause}
+                  disabled={!current}
+                  className="hw-kt-btn"
+                  title="Pausa"
+                  aria-label="Pausa"
+                >
+                  ⏸ PAUSE
+                </button>
+                <button
+                  type="button"
+                  onClick={handleStop}
+                  disabled={!current}
+                  className="hw-kt-btn"
+                  title="Stop e torna all'inizio"
+                  aria-label="Stop"
+                >
+                  ■ STOP
+                </button>
+
+                <div className="hw-kt-seek" title="Clicca o trascina per spostarti nel brano">
+                  <input
+                    type="range"
+                    min={0}
+                    max={timelineMax}
+                    step={0.1}
+                    value={Math.min(time, timelineMax)}
+                    disabled={!canSeek}
+                    onChange={(event) => handleSeek(Number(event.target.value))}
+                    style={{ '--seek-pct': `${seekPct}%` } as CSSProperties}
+                    aria-label="Barra di avanzamento karaoke"
+                  />
+                </div>
+                <span className="hw-kt-time readout shrink-0">{fmtTime(time)} / {fmtTime(duration)}</span>
+
+                <label className="hw-kt-vol flex shrink-0 items-center gap-1" title="Volume karaoke">
+                  <svg
+                    width="12"
+                    height="12"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="2"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    aria-hidden="true"
+                    className="text-white/55"
+                  >
+                    <path d="M11 5 6 9H2v6h4l5 4V5z" />
+                    {volume > 0 ? <path d="M15.5 8.5a5 5 0 0 1 0 7" /> : <path d="m16 9 5 6M21 9l-5 6" />}
+                    {volume > 50 && <path d="M18.5 5.5a9 9 0 0 1 0 13" />}
+                  </svg>
+                  <input
+                    type="range"
+                    min={0}
+                    max={100}
+                    step={1}
+                    value={Math.max(0, Math.min(100, volume))}
+                    onChange={(event) => handleVolume(Number(event.target.value))}
+                    disabled={!current}
+                    className="hw-kt-vol-slider cursor-pointer"
+                    aria-label="Volume karaoke"
+                  />
+                  <span className="hw-kt-vol-readout readout w-7 text-right">{Math.round(volume)}%</span>
+                </label>
               </div>
             </div>
           </div>

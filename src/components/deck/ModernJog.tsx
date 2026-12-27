@@ -5,14 +5,32 @@
  * - Anello LED colorato con alone dinamico.
  * - Display OLED circolare centrale (copertina/iniziali, BPM, tempo) con
  *   arco di avanzamento e lancetta rotante.
- * - Trascinabile per lo scratch quando il deck è in play.
+ * - Trascinabile con cursore grab/grabbing: lo scratch reale comanda piatto,
+ *   audio (engine.beginScratch/scratchTo/endScratch) e lancetta.
  */
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useConsole } from '@/context/ConsoleContext';
 import { useAnimationFrame } from '@/hooks/useAnimationFrame';
 import { usePolledValue } from '@/hooks/usePolledValue';
 import { useFitSquare } from '@/hooks/useFitSquare';
 import type { DeckId } from '@/types';
+
+/** Secondi di audio percorsi da un giro completo del jog (come il vinile). */
+const SECONDS_PER_TURN = 1.8;
+
+interface ScratchState {
+  pointerId: number;
+  lastAngle: number;
+  position: number;
+}
+
+/** Normalizza un angolo in (-180, 180]. */
+function normalizeAngle(deg: number): number {
+  let a = deg % 360;
+  if (a > 180) a -= 360;
+  if (a <= -180) a += 360;
+  return a;
+}
 
 interface ModernJogProps {
   deckId: DeckId;
@@ -23,10 +41,15 @@ interface ModernJogProps {
 export function ModernJog({ deckId, accent, compact = false }: ModernJogProps) {
   const { engine, decks } = useConsole();
   const [containerRef, containerSize] = useFitSquare<HTMLDivElement>();
+  const jogRef = useRef<HTMLDivElement>(null);
   const ringRef = useRef<HTMLDivElement>(null);
   const needleRef = useRef<HTMLDivElement>(null);
   const angleRef = useRef(0);
+  const scratchRef = useRef<ScratchState | null>(null);
+  const [scratching, setScratching] = useState(false);
   const track = decks[deckId].track;
+  const hasTrack = Boolean(track);
+  const trackSig = track ? `${track.libraryId ?? ''}|${track.title}|${track.artist}` : '';
   const playing = usePolledValue(() => engine.isDeckPlaying(deckId), 200);
   const position = usePolledValue(() => engine.getPosition(deckId), 100);
   const duration = usePolledValue(() => engine.getDuration(deckId), 500);
@@ -44,11 +67,15 @@ export function ModernJog({ deckId, accent, compact = false }: ModernJogProps) {
   // Reset rotazione al cambio brano.
   useEffect(() => {
     angleRef.current = 0;
+    scratchRef.current = null;
+    setScratching(false);
     if (ringRef.current) ringRef.current.style.transform = 'rotate(0deg)';
     if (needleRef.current) needleRef.current.style.transform = 'rotate(0deg)';
-  }, [track?.libraryId ?? track?.title]);
+  }, [trackSig]);
 
   useAnimationFrame((delta) => {
+    // Durante lo scratch il dito (o il mouse) comanda la rotazione.
+    if (scratchRef.current) return;
     if (engine.isDeckPlaying(deckId)) {
       const rate = engine.getRate(deckId) || 1;
       angleRef.current = (angleRef.current + 90 * rate * (delta / 1000)) % 360;
@@ -59,6 +86,59 @@ export function ModernJog({ deckId, accent, compact = false }: ModernJogProps) {
       }
     }
   });
+
+  const pointerAngle = (clientX: number, clientY: number): number => {
+    const rect = jogRef.current?.getBoundingClientRect();
+    if (!rect) return 0;
+    const cx = rect.left + rect.width / 2;
+    const cy = rect.top + rect.height / 2;
+    return (Math.atan2(clientY - cy, clientX - cx) * 180) / Math.PI;
+  };
+
+  const handlePointerDown = (event: React.PointerEvent<HTMLDivElement>) => {
+    if (!hasTrack) return;
+    if (event.pointerType === 'mouse' && event.button !== 0) return;
+    event.preventDefault();
+    try {
+      event.currentTarget.setPointerCapture(event.pointerId);
+    } catch {
+      // capture non disponibile
+    }
+    const angle = pointerAngle(event.clientX, event.clientY);
+    const position = engine.getPosition(deckId);
+    engine.beginScratch(deckId);
+    scratchRef.current = { pointerId: event.pointerId, lastAngle: angle, position };
+    setScratching(true);
+  };
+
+  const handlePointerMove = (event: React.PointerEvent<HTMLDivElement>) => {
+    const scratch = scratchRef.current;
+    if (!scratch || scratch.pointerId !== event.pointerId) return;
+    event.preventDefault();
+    const angle = pointerAngle(event.clientX, event.clientY);
+    const deltaAngle = normalizeAngle(angle - scratch.lastAngle);
+    scratch.lastAngle = angle;
+    const deltaSeconds = (deltaAngle / 360) * SECONDS_PER_TURN;
+    scratch.position += deltaSeconds;
+    engine.scratchTo(deckId, scratch.position, Math.sign(deltaAngle));
+    // Ghiera e lancetta seguono il dito.
+    angleRef.current = (angleRef.current + deltaAngle) % 360;
+    if (ringRef.current) ringRef.current.style.transform = `rotate(${angleRef.current}deg)`;
+    if (needleRef.current) needleRef.current.style.transform = `rotate(${angleRef.current}deg)`;
+  };
+
+  const endScratch = (event: React.PointerEvent<HTMLDivElement>) => {
+    const scratch = scratchRef.current;
+    if (!scratch || scratch.pointerId !== event.pointerId) return;
+    scratchRef.current = null;
+    setScratching(false);
+    try {
+      event.currentTarget.releasePointerCapture(event.pointerId);
+    } catch {
+      // capture già rilasciata
+    }
+    engine.endScratch(deckId, true);
+  };
 
   const size = containerSize;
   const ringInset = compact ? '9%' : '8%';
@@ -75,8 +155,25 @@ export function ModernJog({ deckId, accent, compact = false }: ModernJogProps) {
     >
       {size > 0 && (
         <div
+          ref={jogRef}
+          role="slider"
+          aria-label={`Jog wheel Deck ${deckId} — trascina per scratch`}
+          aria-valuemin={0}
+          aria-valuemax={360}
+          aria-valuenow={Math.round(angleRef.current)}
+          title={hasTrack ? `Jog Deck ${deckId}: trascina per scratch` : `Jog Deck ${deckId}`}
+          onPointerDown={handlePointerDown}
+          onPointerMove={handlePointerMove}
+          onPointerUp={endScratch}
+          onPointerCancel={endScratch}
+          onContextMenu={(event) => event.preventDefault()}
           className="hw-jog select-none"
-          style={{ width: size, height: size, touchAction: 'none' }}
+          style={{
+            width: size,
+            height: size,
+            touchAction: 'none',
+            cursor: hasTrack ? (scratching ? 'grabbing' : 'grab') : 'default',
+          }}
         >
       {/* Alone colorato del deck */}
       <div

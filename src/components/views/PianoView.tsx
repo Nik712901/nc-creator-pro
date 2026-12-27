@@ -427,6 +427,131 @@ function Joystick({
 }
 
 /* ------------------------------------------------------------------ */
+/* Ribbon "Pink Floyd": X = pitch bend, Y = overdrive + filtro          */
+/* ------------------------------------------------------------------ */
+
+function FuzzRibbon({
+  pitchBend,
+  distortion,
+  cutoff,
+  accent,
+  onPitch,
+  onDistortion,
+  onCutoff,
+}: {
+  pitchBend: number;
+  distortion: number;
+  cutoff: number;
+  accent: string;
+  onPitch: (value: number) => void;
+  onDistortion: (amount: number) => void;
+  onCutoff: (hz: number) => void;
+}) {
+  const trackRef = useRef<HTMLDivElement>(null);
+  const pointerIdRef = useRef<number | null>(null);
+  const cutoffBeforeRef = useRef(cutoff);
+  const [touch, setTouch] = useState<{ x: number; y: number } | null>(null);
+
+  const resetRibbon = () => {
+    pointerIdRef.current = null;
+    setTouch(null);
+    // Rilascio: pitch torna al centro, fuzz spento, cutoff ripristinato.
+    onPitch(0);
+    onDistortion(0);
+    onCutoff(cutoffBeforeRef.current);
+  };
+
+  const applyFromPointer = (clientX: number, clientY: number) => {
+    const track = trackRef.current;
+    if (!track) return;
+    const rect = track.getBoundingClientRect();
+    if (rect.width <= 0 || rect.height <= 0) return;
+    const nx = Math.max(0, Math.min(1, (clientX - rect.left) / rect.width));
+    const ny = Math.max(0, Math.min(1, (clientY - rect.top) / rect.height)); // 0 = alto
+    setTouch({ x: nx, y: ny });
+    // X → pitch bend (±200 cents).
+    onPitch(nx * 2 - 1);
+    // Y → overdrive WaveShaper (alto = massimo) + apertura del filtro lowpass.
+    const drive = 1 - ny;
+    onDistortion(drive);
+    onCutoff(800 + Math.pow(drive, 1.35) * 12200);
+  };
+
+  const handlePointerDown = (event: ReactPointerEvent<HTMLDivElement>) => {
+    if (event.pointerType === 'mouse' && event.button !== 0) return;
+    event.preventDefault();
+    cutoffBeforeRef.current = cutoff;
+    pointerIdRef.current = event.pointerId;
+    try {
+      event.currentTarget.setPointerCapture(event.pointerId);
+    } catch {
+      // capture non disponibile
+    }
+    applyFromPointer(event.clientX, event.clientY);
+  };
+
+  const handlePointerMove = (event: ReactPointerEvent<HTMLDivElement>) => {
+    if (pointerIdRef.current !== event.pointerId) return;
+    applyFromPointer(event.clientX, event.clientY);
+  };
+
+  const handlePointerEnd = (event: ReactPointerEvent<HTMLDivElement>) => {
+    if (pointerIdRef.current !== event.pointerId) return;
+    const id = event.pointerId;
+    resetRibbon();
+    try {
+      event.currentTarget.releasePointerCapture(id);
+    } catch {
+      // capture gia rilasciata
+    }
+  };
+
+  const dotX = touch ? touch.x : (pitchBend + 1) / 2;
+  const dotY = touch ? touch.y : 1 - distortion;
+
+  return (
+    <div
+      ref={trackRef}
+      className={`hw-fuzz-ribbon${touch ? ' active' : ''}`}
+      style={{ '--fuzz-accent': accent } as CSSProperties}
+      role="slider"
+      aria-label="Ribbon Pink Floyd: X pitch bend, Y overdrive e filtro"
+      aria-valuemin={-1}
+      aria-valuemax={1}
+      aria-valuenow={Math.round(pitchBend * 100) / 100}
+      tabIndex={0}
+      title="Ribbon Pink Floyd: trascina in orizzontale per il pitch bend, in verticale per overdrive (WaveShaper) e filtro. Rilascia per tornare pulito."
+      onPointerDown={handlePointerDown}
+      onPointerMove={handlePointerMove}
+      onPointerUp={handlePointerEnd}
+      onPointerCancel={handlePointerEnd}
+      onLostPointerCapture={(event) => {
+        if (pointerIdRef.current === event.pointerId) resetRibbon();
+      }}
+    >
+      <div className="hw-fuzz-ribbon-glow" />
+      <span className="hw-fuzz-ribbon-label">
+        PINK FLOYD FUZZ
+        <span className="hw-fuzz-ribbon-hint">X BEND · Y DRIVE/FILTER</span>
+      </span>
+      <span className="hw-fuzz-ribbon-readout readout">
+        DRIVE {Math.round(distortion * 100)}% · CUT{' '}
+        {cutoff >= 1000 ? `${(cutoff / 1000).toFixed(1)}k` : Math.round(cutoff)} · BEND{' '}
+        {pitchBend >= 0 ? '+' : ''}
+        {Math.round(pitchBend * 200)}c
+      </span>
+      <span
+        className="hw-fuzz-ribbon-dot"
+        style={{
+          left: `calc(${dotX * 100}% + ${(0.5 - dotX) * 16}px)`,
+          top: `calc(${dotY * 100}% + ${(0.5 - dotY) * 16}px)`,
+        }}
+      />
+    </div>
+  );
+}
+
+/* ------------------------------------------------------------------ */
 /* Wheel: pitch bend (a molla) e modulation                            */
 /* ------------------------------------------------------------------ */
 
@@ -573,6 +698,8 @@ export function PianoView() {
     setPitchBend,
     modulation,
     setModulation,
+    distortion,
+    setDistortion,
     activeNotes,
     transpose,
     setTranspose,
@@ -1417,7 +1544,7 @@ export function PianoView() {
         </div>
       </div>
 
-      {/* Dock tastiera fisica 3D da bordo a bordo (h 46%) */}
+      {/* Dock tastiera fisica 3D da bordo a bordo (h 32%: -30%) + ribbon Pink Floyd */}
       <div className="hw-keyboard-dock relative z-20 w-full min-h-0 min-w-0">
         <div className="hw-wheel-bay min-h-0 min-w-0">
           <div className="hw-dock-title w-full justify-center">
@@ -1455,6 +1582,15 @@ export function PianoView() {
             <span>TASTIERA FISICA 3D / AVORIO + EBANO</span>
             <span className="hidden text-white/30 md:inline">TRASCINA PER GLISSANDO / TASTIERA COMPUTER Z-M E Q-U</span>
           </div>
+          <FuzzRibbon
+            pitchBend={pitchBend}
+            distortion={distortion}
+            cutoff={cutoff}
+            accent={accent}
+            onPitch={setPitchBend}
+            onDistortion={setDistortion}
+            onCutoff={setCutoff}
+          />
           <div className="hw-keyboard-scroll relative min-h-0 min-w-0 flex-1">
             <PianoKeyboard
               key={isPhone ? 'phone' : 'full'}

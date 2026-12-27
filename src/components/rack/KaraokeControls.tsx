@@ -101,7 +101,7 @@ export function KaraokeControls({ compact = false, phone = false }: KaraokeContr
           <button
             type="button"
             onClick={() => lyricsInputRef.current?.click()}
-            disabled={!current || current.mediaKind === 'youtube'}
+            disabled={!current}
             className="flex shrink-0 items-center gap-1 rounded border border-white/10 bg-white/5 px-1.5 py-1 text-[8.5px] font-bold tracking-wider text-white/70 transition active:bg-white/10 disabled:opacity-35"
             title={current ? 'Allega testi sincronizzati .LRC / .SRT / .TXT al brano corrente' : 'Seleziona prima un brano'}
           >
@@ -173,7 +173,7 @@ export function KaraokeControls({ compact = false, phone = false }: KaraokeContr
           <button
             type="button"
             onClick={() => lyricsInputRef.current?.click()}
-            disabled={!current || current.mediaKind === 'youtube'}
+            disabled={!current}
             className="flex items-center gap-1.5 rounded-md bg-white/5 px-2.5 py-1.5 text-[10px] font-bold tracking-wider text-white/70 transition hover:bg-white/10 hover:text-white disabled:opacity-35"
             title={current ? 'Allega testi sincronizzati .LRC / .SRT / .TXT al brano corrente' : 'Seleziona prima un brano'}
           >

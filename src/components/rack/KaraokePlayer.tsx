@@ -17,6 +17,7 @@ import {
   useCallback,
   useEffect,
   useImperativeHandle,
+  useMemo,
   useRef,
   useState,
   type ForwardRefExoticComponent,
@@ -362,7 +363,16 @@ function formatLabel(item: KaraokeItem | null): string {
 
 export interface KaraokePlayerRef {
   togglePlay: () => Promise<void>;
+  /** Avvia esplicitamente la riproduzione (locale, MIDI o YouTube). */
+  play: () => Promise<void>;
+  /** Mette in pausa senza azzerare la posizione. */
+  pause: () => void;
+  /** Ferma e riporta all'inizio. */
+  stop: () => void;
+  /** Sposta la riproduzione al secondo indicato. */
   seekTo: (t: number) => void;
+  /** Volume master 0..100 (locale, MIDI e YouTube). */
+  setVolume: (v: number) => void;
   toggleVocal: () => void;
   changeKey: (delta: number) => void;
   toggleMicSlot: (slot: number) => Promise<void>;
@@ -386,6 +396,7 @@ export interface KaraokePlayerRef {
   readonly playing: boolean;
   readonly time: number;
   readonly duration: number;
+  readonly volume: number;
   readonly vocalRemover: boolean;
   readonly keyShift: number;
   readonly showLyrics: boolean;
@@ -437,6 +448,7 @@ const KaraokePlayerInner = (
   const [playing, setPlaying] = useState(false);
   const [time, setTime] = useState(0);
   const [duration, setDuration] = useState(0);
+  const [volume, setVolumeState] = useState(100);
   const [vocalRemover, setVocalRemover] = useState(false);
   const [keyShift, setKeyShift] = useState(0);
   const [showLyrics, setShowLyrics] = useState(true);
@@ -463,6 +475,9 @@ const KaraokePlayerInner = (
 
   const wrapRef = useRef<HTMLDivElement>(null);
   const mediaRef = useRef<HTMLVideoElement | HTMLAudioElement | null>(null);
+  const ytIframeRef = useRef<HTMLIFrameElement | null>(null);
+  /** Comandi YouTube in attesa di conferma (reinviata tramite handshake listening). */
+  const ytPendingRef = useRef<Array<{ func: string; args: unknown[]; at: number }>>([]);
   const ctxRef = useRef<AudioContext | null>(null);
   const graphRef = useRef<FxGraph | null>(null);
   /** Due slot microfono indipendenti (MIC 1 = master, MIC 2 = duetto). */
@@ -485,6 +500,10 @@ const KaraokePlayerInner = (
   const timeRef = useRef(0);
   const durationRef = useRef(0);
   const playingRef = useRef(false);
+  const volumeRef = useRef(100);
+  const tvOpenRef = useRef(tvOpen);
+  tvOpenRef.current = tvOpen;
+  const midiMasterRef = useRef<GainNode | null>(null);
   const keyShiftRef = useRef(0);
   const vocalRef = useRef(false);
   const showLyricsRef = useRef(true);
@@ -512,6 +531,60 @@ const KaraokePlayerInner = (
   const setMediaEl = useCallback((el: HTMLVideoElement | HTMLAudioElement | null) => {
     mediaRef.current = el;
   }, []);
+
+  /* ------------------------------------------------------------------ */
+  /* YouTube IFrame API via postMessage (nessuno script esterno)         */
+  /* ------------------------------------------------------------------ */
+  const YT_ORIGIN = 'https://www.youtube-nocookie.com';
+
+  const ytPost = useCallback((func: string, args: unknown[] = [], track = false) => {
+    if (track) {
+      const now = Date.now();
+      ytPendingRef.current = ytPendingRef.current
+        .filter((cmd) => now - cmd.at < 4000)
+        .concat({ func, args, at: now });
+    }
+    const win = ytIframeRef.current?.contentWindow;
+    if (!win) return;
+    try {
+      win.postMessage(JSON.stringify({ event: 'command', func, args }), YT_ORIGIN);
+    } catch {
+      // iframe non ancora pronto o origine non raggiungibile
+    }
+  }, []);
+
+  /** Handshake `listening`: YouTube risponde con infoDelivery (tempo, durata, stato). */
+  const ytListen = useCallback(() => {
+    const win = ytIframeRef.current?.contentWindow;
+    if (!win) return;
+    try {
+      win.postMessage(JSON.stringify({ event: 'listening', id: 1, channel: 'widget' }), YT_ORIGIN);
+      const now = Date.now();
+      ytPendingRef.current = ytPendingRef.current.filter((cmd) => now - cmd.at < 4000);
+      // Reinvia i comandi non ancora confermati (iframe appena caricato / in buffering).
+      for (const cmd of ytPendingRef.current) {
+        win.postMessage(JSON.stringify({ event: 'command', func: cmd.func, args: cmd.args }), YT_ORIGIN);
+      }
+    } catch {
+      // ignorato
+    }
+  }, []);
+
+  // URL embed con enablejsapi=1 + origin per il controllo remoto.
+  const youtubeSrc = useMemo(() => {
+    if (!current || current.mediaKind !== 'youtube') return '';
+    try {
+      const url = new URL(current.url);
+      url.searchParams.set('enablejsapi', '1');
+      url.searchParams.set('playsinline', '1');
+      if (typeof window !== 'undefined' && window.location.origin && window.location.origin !== 'null') {
+        url.searchParams.set('origin', window.location.origin);
+      }
+      return url.toString();
+    } catch {
+      return current.url;
+    }
+  }, [current]);
 
   /* ------------------------------------------------------------------ */
   /* AudioContext & grafo effetti                                        */
@@ -1109,6 +1182,7 @@ const KaraokePlayerInner = (
       }
     }
     midiNodesRef.current = [];
+    midiMasterRef.current = null;
   }, []);
 
   const scheduleMidiFrom = useCallback(
@@ -1124,9 +1198,10 @@ const KaraokePlayerInner = (
       const now = ctx.currentTime + 0.08;
       const transpose = keyShiftRef.current;
       const master = ctx.createGain();
-      master.gain.value = 0.26;
+      master.gain.value = 0.26 * (volumeRef.current / 100);
       connectOut(master, ctx);
       midiNodesRef.current.push(master);
+      midiMasterRef.current = master;
 
       for (const note of midi.notes) {
         if (note.channel === 9) continue; // batteria MIDI: skip
@@ -1198,6 +1273,7 @@ const KaraokePlayerInner = (
     // Reset stato per il nuovo brano.
     stopMidiNodes();
     midiTimingRef.current = null;
+    ytPendingRef.current = [];
     playingRef.current = false;
     setPlaying(false);
     timeRef.current = 0;
@@ -1224,6 +1300,8 @@ const KaraokePlayerInner = (
       const el = mediaRef.current;
       if (!el) return;
       try {
+        el.volume = volumeRef.current / 100;
+        el.muted = tvOpenRef.current || volumeRef.current === 0;
         buildGraph(el);
         applyVocalToGraph(false);
         applyKeyToGraph(0);
@@ -1292,13 +1370,96 @@ const KaraokePlayerInner = (
     return () => window.clearInterval(id);
   }, [current?.id, current?.mediaKind, currentMidiTime, finishMidi, reportDuration]);
 
-  // Muta il media locale quando la TV esterna lo sta riproducendo.
+  // Muta il media locale quando la TV esterna lo sta riproducendo (o volume 0).
   useEffect(() => {
     const item = itemRef.current;
     if (!item || (item.mediaKind !== 'video' && item.mediaKind !== 'audio')) return;
     const el = mediaRef.current;
-    if (el) el.muted = tvOpen;
+    if (el) el.muted = tvOpen || volumeRef.current === 0;
   }, [tvOpen, current?.id]);
+
+  // YouTube: riceve infoDelivery (tempo, durata, stato) via postMessage.
+  useEffect(() => {
+    const onMessage = (event: MessageEvent) => {
+      if (typeof event.origin !== 'string' || !/youtube(-nocookie)?\.com$/.test(event.origin)) return;
+      let msg: { event?: string; info?: unknown } | null = null;
+      if (typeof event.data === 'string') {
+        try {
+          msg = JSON.parse(event.data) as { event?: string; info?: unknown };
+        } catch {
+          return;
+        }
+      } else if (event.data && typeof event.data === 'object') {
+        msg = event.data as { event?: string; info?: unknown };
+      }
+      if (!msg) return;
+      const item = itemRef.current;
+      if (!item || item.mediaKind !== 'youtube') return;
+      const info =
+        msg.event === 'infoDelivery' && msg.info && typeof msg.info === 'object'
+          ? (msg.info as Record<string, unknown>)
+          : null;
+      if (msg.event === 'onStateChange' && typeof msg.info === 'number') {
+        // 1 = playing, 3 = buffering; 0/2/5 = fermo/pausa/cued.
+        const isPlaying = msg.info === 1 || msg.info === 3;
+        if (isPlaying !== playingRef.current) {
+          playingRef.current = isPlaying;
+          setPlaying(isPlaying);
+        }
+        return;
+      }
+      if (!info) return;
+      const currentTime = typeof info.currentTime === 'number' ? info.currentTime : NaN;
+      if (Number.isFinite(currentTime) && currentTime >= 0) {
+        if (Math.abs(currentTime - timeRef.current) > 0.04) {
+          timeRef.current = currentTime;
+          setTime(currentTime);
+        }
+      }
+      const ytDuration = typeof info.duration === 'number' ? info.duration : NaN;
+      if (Number.isFinite(ytDuration) && ytDuration > 0 && Math.abs(ytDuration - durationRef.current) > 0.1) {
+        durationRef.current = ytDuration;
+        setDuration(ytDuration);
+        reportDuration(item.id, ytDuration);
+      }
+      if (typeof info.playerState === 'number') {
+        // 1 = playing, 3 = buffering; 0/2/5 = fermo/pausa/cued.
+        const isPlaying = info.playerState === 1 || info.playerState === 3;
+        if (isPlaying !== playingRef.current) {
+          playingRef.current = isPlaying;
+          setPlaying(isPlaying);
+        }
+      }
+      // Conferma/rimuovi i comandi in attesa ormai applicati dal player.
+      if (ytPendingRef.current.length > 0) {
+        const now = Date.now();
+        ytPendingRef.current = ytPendingRef.current.filter((cmd) => {
+          if (now - cmd.at > 4000) return false;
+          if (cmd.func === 'seekTo') {
+            const target = typeof cmd.args[0] === 'number' ? cmd.args[0] : NaN;
+            return !(Number.isFinite(target) && Number.isFinite(currentTime) && Math.abs(currentTime - target) < 1.5);
+          }
+          if (cmd.func === 'playVideo' && typeof info.playerState === 'number') {
+            return !(info.playerState === 1 || info.playerState === 3);
+          }
+          if (cmd.func === 'pauseVideo' && typeof info.playerState === 'number') {
+            return !(info.playerState === 0 || info.playerState === 2 || info.playerState === 5);
+          }
+          return true;
+        });
+      }
+    };
+    window.addEventListener('message', onMessage);
+    return () => window.removeEventListener('message', onMessage);
+  }, [reportDuration]);
+
+  // YouTube: polling handshake `listening` per aggiornare timeline e testi.
+  useEffect(() => {
+    if (current?.mediaKind !== 'youtube') return;
+    ytListen();
+    const id = window.setInterval(() => ytListen(), 300);
+    return () => window.clearInterval(id);
+  }, [current?.id, current?.mediaKind, ytListen]);
 
   // Fullscreen listener.
   useEffect(() => {
@@ -1378,31 +1539,26 @@ const KaraokePlayerInner = (
   /* Azioni utente                                                       */
   /* ------------------------------------------------------------------ */
 
-  const togglePlay = useCallback(async () => {
+  const play = useCallback(async () => {
     const item = itemRef.current;
     if (!item) return;
+    if (countInRunningRef.current) return;
     if (item.mediaKind === 'youtube') {
-      setMessage('YouTube: usa play/pausa e seek direttamente nel player incorporato.');
-      return;
-    }
-    // Annulla un conteggio iniziale in corso.
-    if (countInRunningRef.current) {
-      cancelCountIn();
+      ytPost('playVideo', [], true);
+      playingRef.current = true;
+      setPlaying(true);
       return;
     }
     if (item.mediaKind === 'midi') {
-      if (playingRef.current) {
-        pauseMidi();
-      } else {
-        if (countInOnRef.current) {
-          const proceed = await runCountIn();
-          if (!proceed) return;
-        }
-        const dur = durationRef.current || item.midi?.duration || 0;
-        let offset = timeRef.current;
-        if (offset >= dur - 0.05) offset = 0;
-        scheduleMidiFrom(item, offset);
+      if (playingRef.current) return;
+      if (countInOnRef.current) {
+        const proceed = await runCountIn();
+        if (!proceed) return;
       }
+      const dur = durationRef.current || item.midi?.duration || 0;
+      let offset = timeRef.current;
+      if (offset >= dur - 0.05) offset = 0;
+      scheduleMidiFrom(item, offset);
       return;
     }
     const el = mediaRef.current;
@@ -1410,26 +1566,142 @@ const KaraokePlayerInner = (
     try {
       const ctx = getCtx();
       if (ctx.state === 'suspended') await ctx.resume();
-      if (el.paused) {
-        if (countInOnRef.current) {
-          const proceed = await runCountIn();
-          if (!proceed) return;
+      if (el.ended) {
+        try {
+          el.currentTime = 0;
+        } catch {
+          // ignorato
         }
-        await el.play();
-      } else {
-        el.pause();
       }
+      if (el.paused && countInOnRef.current) {
+        const proceed = await runCountIn();
+        if (!proceed) return;
+      }
+      await el.play();
     } catch {
       setMediaError('Riproduzione non riuscita: formato non supportato da questo ambiente.');
     }
-  }, [getCtx, pauseMidi, scheduleMidiFrom, cancelCountIn, runCountIn]);
+  }, [getCtx, runCountIn, scheduleMidiFrom, ytPost]);
+
+  const pause = useCallback(() => {
+    const item = itemRef.current;
+    if (!item) return;
+    if (item.mediaKind === 'youtube') {
+      ytPost('pauseVideo', [], true);
+      playingRef.current = false;
+      setPlaying(false);
+      return;
+    }
+    if (item.mediaKind === 'midi') {
+      if (playingRef.current) pauseMidi();
+      return;
+    }
+    const el = mediaRef.current;
+    if (el) {
+      try {
+        el.pause();
+      } catch {
+        // ignorato
+      }
+    }
+    playingRef.current = false;
+    setPlaying(false);
+  }, [pauseMidi, ytPost]);
+
+  const stop = useCallback(() => {
+    const item = itemRef.current;
+    if (!item) return;
+    if (countInRunningRef.current) cancelCountIn();
+    if (item.mediaKind === 'youtube') {
+      ytPost('pauseVideo', [], true);
+      ytPost('seekTo', [0, true], true);
+      playingRef.current = false;
+      setPlaying(false);
+      timeRef.current = 0;
+      setTime(0);
+      return;
+    }
+    if (item.mediaKind === 'midi') {
+      stopMidiNodes();
+      midiTimingRef.current = null;
+      playingRef.current = false;
+      setPlaying(false);
+      timeRef.current = 0;
+      setTime(0);
+      return;
+    }
+    const el = mediaRef.current;
+    if (el) {
+      try {
+        el.pause();
+        el.currentTime = 0;
+      } catch {
+        // ignorato
+      }
+    }
+    playingRef.current = false;
+    setPlaying(false);
+    timeRef.current = 0;
+    setTime(0);
+  }, [cancelCountIn, stopMidiNodes, ytPost]);
+
+  const togglePlay = useCallback(async () => {
+    const item = itemRef.current;
+    if (!item) return;
+    // Annulla un conteggio iniziale in corso.
+    if (countInRunningRef.current) {
+      cancelCountIn();
+      return;
+    }
+    if (playingRef.current) pause();
+    else await play();
+  }, [cancelCountIn, pause, play]);
+
+  const setVolume = useCallback(
+    (next: number) => {
+      const clamped = Math.max(0, Math.min(100, Math.round(Number.isFinite(next) ? next : 100)));
+      volumeRef.current = clamped;
+      setVolumeState(clamped);
+      const item = itemRef.current;
+      if (item?.mediaKind === 'youtube') {
+        ytPost('setVolume', [clamped]);
+        return;
+      }
+      const el = mediaRef.current;
+      if (el && (item?.mediaKind === 'video' || item?.mediaKind === 'audio')) {
+        try {
+          el.volume = clamped / 100;
+          el.muted = tvOpenRef.current || clamped === 0;
+        } catch {
+          // ignorato
+        }
+      }
+      const master = midiMasterRef.current;
+      const ctx = ctxRef.current;
+      if (master && ctx && item?.mediaKind === 'midi') {
+        try {
+          master.gain.setTargetAtTime(0.26 * (clamped / 100), ctx.currentTime, 0.02);
+        } catch {
+          master.gain.value = 0.26 * (clamped / 100);
+        }
+      }
+    },
+    [ytPost],
+  );
 
   const seekTo = useCallback(
     (nextTime: number) => {
       const item = itemRef.current;
       if (!item) return;
       const dur = durationRef.current || 0;
-      const clamped = Math.max(0, Math.min(dur > 0 ? dur : nextTime, nextTime));
+      const target = Number.isFinite(nextTime) ? nextTime : 0;
+      const clamped = Math.max(0, Math.min(dur > 0 ? dur : Math.max(0, target), target));
+      if (item.mediaKind === 'youtube') {
+        timeRef.current = clamped;
+        setTime(clamped);
+        ytPost('seekTo', [clamped, true], true);
+        return;
+      }
       if (item.mediaKind === 'midi') {
         if (playingRef.current) {
           scheduleMidiFrom(item, clamped);
@@ -1440,7 +1712,7 @@ const KaraokePlayerInner = (
         return;
       }
       const el = mediaRef.current;
-      if (el && item.mediaKind !== 'youtube') {
+      if (el) {
         try {
           el.currentTime = clamped;
           timeRef.current = clamped;
@@ -1450,7 +1722,7 @@ const KaraokePlayerInner = (
         }
       }
     },
-    [scheduleMidiFrom],
+    [scheduleMidiFrom, ytPost],
   );
 
   const toggleVocal = useCallback(() => {
@@ -1570,7 +1842,7 @@ const KaraokePlayerInner = (
             max={timelineMax}
             step={0.1}
             value={Math.min(time, timelineMax)}
-            disabled={!hasCurrent || currentKind === 'youtube'}
+            disabled={!hasCurrent || (currentKind === 'youtube' && duration <= 0)}
             onChange={(event) => seekTo(Number(event.target.value))}
             className="h-1 w-full cursor-pointer accent-deckb disabled:cursor-not-allowed disabled:opacity-30"
             aria-label="Posizione riproduzione"
@@ -1595,14 +1867,14 @@ const KaraokePlayerInner = (
         <button
           type="button"
           onClick={() => void togglePlay()}
-          disabled={!hasCurrent || currentKind === 'youtube'}
+          disabled={!hasCurrent}
           className="flex h-7 min-w-9 shrink-0 items-center justify-center gap-1 rounded-md px-2 text-[10px] font-extrabold tracking-wider transition hover:brightness-110 disabled:opacity-35"
           style={{
             background: 'var(--deck-b)',
             color: 'var(--on-accent)',
             boxShadow: '0 0 12px -4px var(--deck-b)',
           }}
-          title={currentKind === 'youtube' ? 'Usa i controlli YouTube' : playing ? 'Pausa' : 'Play'}
+          title={playing ? 'Pausa' : 'Play'}
         >
           {playing ? (
             <svg width="10" height="10" viewBox="0 0 24 24" fill="currentColor"><rect x="5" y="5" width="5" height="14" rx="1" /><rect x="14" y="5" width="5" height="14" rx="1" /></svg>
@@ -1610,6 +1882,17 @@ const KaraokePlayerInner = (
             <svg width="10" height="10" viewBox="0 0 24 24" fill="currentColor"><path d="M6 4l14 8-14 8z" /></svg>
           )}
           {playing ? 'PAUSA' : 'PLAY'}
+        </button>
+
+        {/* STOP */}
+        <button
+          type="button"
+          onClick={stop}
+          disabled={!hasCurrent}
+          className="flex h-7 min-w-9 shrink-0 items-center justify-center gap-1 rounded-md border border-white/10 bg-white/5 px-2 text-[10px] font-extrabold tracking-wider text-white/70 transition hover:bg-white/10 hover:text-white disabled:opacity-35"
+          title="Stop e torna all'inizio"
+        >
+          ■ STOP
         </button>
 
         {/* VOCAL REMOVER */}
@@ -1841,7 +2124,7 @@ const KaraokePlayerInner = (
         <button
           type="button"
           onClick={() => lyricsInputRef.current?.click()}
-          disabled={!hasCurrent || currentKind === 'youtube'}
+          disabled={!hasCurrent}
           className="flex h-7 shrink-0 items-center rounded-md border border-white/10 bg-white/5 px-2 text-[9px] font-bold tracking-wider text-white/60 transition hover:bg-white/10 hover:text-white disabled:opacity-30"
           title="Allega .LRC / .SRT / .TXT"
         >
@@ -2116,7 +2399,7 @@ const KaraokePlayerInner = (
           {currentKind === 'midi'
             ? 'MIDI/KAR · sintesi Web Audio · KEY traspone le note · testi dal file'
             : currentKind === 'youtube'
-              ? 'YouTube · il popup TV mostra testi e titolo'
+              ? 'YouTube · play/pausa/stop, timeline e volume controllano il player incorporato'
               : !hasCurrent
                 ? 'MP4 · MKV · WEBM · MOV · AVI · M4V · MP3 · WAV · FLAC · OGG · MID/KAR · YouTube · testi LRC/SRT/TXT'
                 : `Pitch shifter: ${pitchWorkletOk ? 'AudioWorklet attivo' : 'fallback playbackRate'} · Vocal Remover ${supportsVocal ? 'pronto' : 'n/d'}`}
@@ -2149,7 +2432,11 @@ const KaraokePlayerInner = (
     ref,
     () => ({
       togglePlay,
+      play,
+      pause,
+      stop,
       seekTo,
+      setVolume,
       toggleVocal,
       changeKey,
       toggleMicSlot,
@@ -2172,6 +2459,7 @@ const KaraokePlayerInner = (
       playing,
       time,
       duration,
+      volume,
       vocalRemover,
       keyShift,
       showLyrics,
@@ -2199,7 +2487,11 @@ const KaraokePlayerInner = (
     }),
     [
       togglePlay,
+      play,
+      pause,
+      stop,
       seekTo,
+      setVolume,
       toggleVocal,
       changeKey,
       toggleMicSlot,
@@ -2219,6 +2511,7 @@ const KaraokePlayerInner = (
       playing,
       time,
       duration,
+      volume,
       vocalRemover,
       keyShift,
       showLyrics,
@@ -2420,10 +2713,15 @@ const KaraokePlayerInner = (
         {current?.mediaKind === 'youtube' && (
           <iframe
             key={current.id}
-            src={current.url}
+            ref={ytIframeRef}
+            src={youtubeSrc}
             title={current.title}
             allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
             allowFullScreen
+            onLoad={() => {
+              ytListen();
+              ytPost('setVolume', [volumeRef.current]);
+            }}
             className="relative z-10 h-full w-full border-0"
           />
         )}

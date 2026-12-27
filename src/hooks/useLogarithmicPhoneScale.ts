@@ -11,8 +11,8 @@ import { isPhoneBuildTarget } from '@/hooks/useMediaQuery';
  * non vengono mai trasformati.
  *
  * Formula:
- *   baseW = vw > vh ? 844 : 390
- *   baseH = vw > vh ? 390 : 844
+ *   baseW = vw > vh ? 820 : 380
+ *   baseH = vw > vh ? 380 : 800
  *   rw = vw / baseW, rh = vh / baseH
  *   geo = exp((ln(rw) + ln(rh)) / 2)
  *   aspectBoost = 1 + 0.08 * ln(1 + max(vw, vh) / min(vw, vh))
@@ -20,13 +20,14 @@ import { isPhoneBuildTarget } from '@/hooks/useMediaQuery';
  *
  * Poiche' scale <= min(rw, rh), il palco baseW x baseH scalato rientra
  * sempre al 100% nel viewport reale, sia in verticale sia in orizzontale,
- * senza tagli ne' scrollbar.
+ * senza tagli ne' scrollbar. Lo zoom viene applicato nativamente via CSS
+ * `zoom` direttamente sul contenitore della scheda singola (.shell-mobile).
  */
 
-export const PHONE_BASE_PORTRAIT_W = 390;
-export const PHONE_BASE_PORTRAIT_H = 844;
-export const PHONE_BASE_LANDSCAPE_W = 844;
-export const PHONE_BASE_LANDSCAPE_H = 390;
+export const PHONE_BASE_PORTRAIT_W = 380;
+export const PHONE_BASE_PORTRAIT_H = 800;
+export const PHONE_BASE_LANDSCAPE_W = 820;
+export const PHONE_BASE_LANDSCAPE_H = 380;
 
 export interface LogarithmicPhoneScale {
   enabled: boolean;

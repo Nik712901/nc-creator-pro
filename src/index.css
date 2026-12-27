@@ -772,8 +772,6 @@ input[type='range'] {
   top: 50%;
   width: 4.5%;
   height: 4.5%;
-  min-width: 11px;
-  min-height: 11px;
   translate: -50% -50%;
   background: radial-gradient(circle at 35% 30%, #fafafa 0%, #c2c6c9 30%, #6c7074 68%, #2a2c2e 100%);
   border: 1.5px solid #8f9394;
@@ -966,12 +964,53 @@ input[type='range'] {
 
 /* --- Manopola rotativa 3D metallica: ghiera zigrinata, tacca LED, scala --- */
 .hw-knob3d {
+  position: relative;
   display: flex;
   flex-direction: column;
   align-items: center;
   gap: 2px;
   min-width: 0;
 }
+
+/* Micro tasti tattili - / + sotto ogni manopola 3D (nell'arco vuoto in basso) */
+.hw-knob-stepper {
+  position: absolute;
+  top: calc(var(--knob-size, 44px) - 11px);
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 6;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 1px;
+  padding: 1px 2px;
+  border-radius: 999px;
+  border: 1px solid rgba(255,255,255,0.2);
+  background: linear-gradient(180deg, rgba(26,28,31,0.97) 0%, rgba(5,6,7,0.97) 100%);
+  box-shadow: 0 1px 3px rgba(0,0,0,0.85), inset 0 1px 0 rgba(255,255,255,0.14);
+}
+.hw-knob-step {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 12px;
+  height: 10px;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background: linear-gradient(180deg, #41464b 0%, #1b1d20 100%);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,0.24), 0 1px 1px rgba(0,0,0,0.75);
+  color: #fff;
+  font-size: 10px;
+  font-weight: 800;
+  line-height: 1;
+  cursor: pointer;
+  touch-action: manipulation;
+  transition: filter 80ms ease, transform 60ms ease;
+}
+.hw-knob-step:hover:not(:disabled) { filter: brightness(1.38); }
+.hw-knob-step:active:not(:disabled) { transform: translateY(1px) scale(0.93); filter: brightness(1.5); }
+.hw-knob-step:disabled { opacity: 0.28; cursor: default; }
 .hw-knob-face {
   position: relative;
   flex-shrink: 0;
@@ -1053,7 +1092,6 @@ input[type='range'] {
   left: 50%;
   top: 6%;
   width: 11%;
-  min-width: 2px;
   height: 30%;
   translate: -50% 0;
   border-radius: 40%;
@@ -1214,7 +1252,7 @@ input[type='range'] {
   display: flex;
   flex-direction: column;
   gap: 3px;
-  min-width: 130px;
+  min-width: 0;
   user-select: none;
 }
 .hw-xfader-head {
@@ -1731,7 +1769,7 @@ input[type='range'] {
 }
 .hw-vfd-led {
   flex: 1;
-  min-width: 3px;
+  min-width: 0;
   height: 15px;
   border-radius: 1.5px;
   background: linear-gradient(180deg, #fff3b0 0%, #ffd700 35%, #ff9f1c 100%);
@@ -1791,6 +1829,128 @@ input[type='range'] {
 @keyframes hwMicPulse {
   0%, 100% { opacity: 0.5; }
   50% { opacity: 1; }
+}
+
+/* Trasporto karaoke: ⏮ ▶ PLAY ⏸ PAUSE ■ STOP + timeline + volume */
+.hw-karaoke-transport {
+  background:
+    linear-gradient(180deg, rgba(255,255,255,0.06) 0%, transparent 42%),
+    linear-gradient(180deg, #18191b 0%, #0e0f10 100%);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,0.06), inset 0 -1px 4px rgba(0,0,0,0.55);
+}
+.hw-kt-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  height: 28px;
+  padding: 0 9px;
+  border-radius: 6px;
+  border: 1px solid rgba(255,255,255,0.12);
+  background: linear-gradient(180deg, #2c2d30 0%, #18191b 100%);
+  color: rgba(255,255,255,0.8);
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  white-space: nowrap;
+  flex-shrink: 0;
+  box-shadow: inset 0 1px 0 rgba(255,255,255,0.12), 0 2px 0 #050505;
+  transition: filter 120ms ease, transform 80ms ease;
+}
+.hw-kt-btn:hover:not(:disabled) { filter: brightness(1.18); }
+.hw-kt-btn:active:not(:disabled) {
+  transform: translateY(1px);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,0.08), 0 1px 0 #050505;
+}
+.hw-kt-btn:disabled { opacity: 0.35; }
+.hw-kt-play {
+  background: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--deck-b) 82%, #fff) 0%,
+    var(--deck-b) 55%,
+    color-mix(in srgb, var(--deck-b) 70%, #000) 100%
+  );
+  border-color: var(--deck-b);
+  color: var(--on-accent);
+  box-shadow: 0 0 14px -4px var(--deck-b), inset 0 1px 0 rgba(255,255,255,0.35), 0 2px 0 rgba(0,0,0,0.6);
+}
+.hw-kt-seek {
+  display: flex;
+  align-items: center;
+  flex: 1 1 140px;
+  min-width: 0;
+  height: 22px;
+}
+.hw-kt-seek input[type='range'] {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 100%;
+  height: 18px;
+  margin: 0;
+  background: transparent;
+  cursor: pointer;
+}
+.hw-kt-seek input[type='range']:disabled { opacity: 0.3; cursor: not-allowed; }
+.hw-kt-seek input[type='range']::-webkit-slider-runnable-track {
+  height: 6px;
+  border-radius: 999px;
+  background: linear-gradient(
+    90deg,
+    var(--deck-b) 0 var(--seek-pct, 0%),
+    rgba(255,255,255,0.13) var(--seek-pct, 0%) 100%
+  );
+  box-shadow: inset 0 1px 2px rgba(0,0,0,0.75);
+}
+.hw-kt-seek input[type='range']::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 14px;
+  height: 14px;
+  margin-top: -4px;
+  border-radius: 50%;
+  border: 1px solid rgba(0,0,0,0.65);
+  background: radial-gradient(circle at 35% 30%, #fff 0%, var(--deck-b) 70%);
+  box-shadow: 0 0 10px -2px var(--deck-b);
+  cursor: grab;
+}
+.hw-kt-seek input[type='range']::-webkit-slider-thumb:active { cursor: grabbing; }
+.hw-kt-seek input[type='range']::-moz-range-track {
+  height: 6px;
+  border-radius: 999px;
+  background: rgba(255,255,255,0.13);
+}
+.hw-kt-seek input[type='range']::-moz-range-progress {
+  height: 6px;
+  border-radius: 999px;
+  background: var(--deck-b);
+}
+.hw-kt-seek input[type='range']::-moz-range-thumb {
+  width: 13px;
+  height: 13px;
+  border-radius: 50%;
+  border: 1px solid rgba(0,0,0,0.65);
+  background: radial-gradient(circle at 35% 30%, #fff 0%, var(--deck-b) 70%);
+  box-shadow: 0 0 10px -2px var(--deck-b);
+  cursor: grab;
+}
+.hw-kt-time {
+  font-size: 10px;
+  font-variant-numeric: tabular-nums;
+  color: rgba(255,255,255,0.62);
+  white-space: nowrap;
+}
+.hw-kt-vol { color: rgba(255,255,255,0.6); }
+.hw-kt-vol-slider {
+  width: 92px;
+  height: 16px;
+  margin: 0;
+  accent-color: var(--deck-b);
+}
+.hw-kt-vol-slider:disabled { opacity: 0.35; cursor: not-allowed; }
+.hw-kt-vol-readout {
+  font-size: 8.5px;
+  font-variant-numeric: tabular-nums;
+  color: rgba(255,255,255,0.5);
 }
 
 /* Cornice vetro per schermo stage */
@@ -1990,11 +2150,11 @@ input[type='range'] {
   gap: 5px;
 }
 
-/* Dock tastiera hardware: da bordo a bordo, h 46% */
+/* Dock tastiera hardware: da bordo a bordo, h 32% (ridotta del 30%) */
 .hw-keyboard-dock {
   position: relative;
   flex-shrink: 0;
-  height: 46%;
+  height: 32%;
   width: 100%;
   display: flex;
   align-items: stretch;
@@ -2047,6 +2207,101 @@ input[type='range'] {
   padding: 6px 10px 8px;
   gap: 5px;
   background: linear-gradient(180deg, #131416 0%, #0b0c0d 100%);
+}
+
+/* Ribbon "Pink Floyd" sopra i tasti: X = pitch bend, Y = overdrive + filtro */
+.hw-fuzz-ribbon {
+  position: relative;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  height: 30px;
+  padding: 0 10px;
+  border-radius: 7px;
+  border: 1px solid #3a2a33;
+  background:
+    repeating-linear-gradient(90deg, rgba(255,255,255,0.05) 0 1px, transparent 1px 7px),
+    radial-gradient(120% 180% at 50% 120%, rgba(255,60,140,0.35) 0%, transparent 60%),
+    linear-gradient(180deg, #2a1630 0%, #160d1c 45%, #0a070d 100%);
+  box-shadow:
+    inset 0 2px 6px rgba(0,0,0,0.85),
+    inset 0 -1px 0 rgba(255,255,255,0.08),
+    0 4px 10px -6px rgba(0,0,0,0.9);
+  cursor: ew-resize;
+  touch-action: none;
+  user-select: none;
+  overflow: hidden;
+  outline: none;
+  transition: box-shadow 140ms ease, border-color 140ms ease, filter 140ms ease;
+}
+.hw-fuzz-ribbon:hover,
+.hw-fuzz-ribbon:focus-visible {
+  border-color: color-mix(in srgb, var(--fuzz-accent, #ff4fa3) 55%, #3a2a33);
+  box-shadow:
+    inset 0 2px 6px rgba(0,0,0,0.85),
+    0 0 14px -5px var(--fuzz-accent, #ff4fa3),
+    0 4px 10px -6px rgba(0,0,0,0.9);
+}
+.hw-fuzz-ribbon.active {
+  border-color: var(--fuzz-accent, #ff4fa3);
+  box-shadow:
+    inset 0 2px 8px rgba(0,0,0,0.8),
+    0 0 22px -4px var(--fuzz-accent, #ff4fa3),
+    0 0 40px -12px #ff2d8a;
+  filter: saturate(1.35) brightness(1.12);
+}
+.hw-fuzz-ribbon-glow {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(90deg, transparent 0%, rgba(255,64,160,0.25) 50%, transparent 100%);
+  opacity: 0.55;
+}
+.hw-fuzz-ribbon.active .hw-fuzz-ribbon-glow { opacity: 1; }
+.hw-fuzz-ribbon-label {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  font-size: 9px;
+  font-weight: 900;
+  letter-spacing: 0.16em;
+  color: #ffb3d9;
+  text-shadow: 0 0 10px rgba(255,64,160,0.65);
+  white-space: nowrap;
+  pointer-events: none;
+}
+.hw-fuzz-ribbon-hint {
+  font-size: 7.5px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  color: rgba(255,255,255,0.4);
+}
+.hw-fuzz-ribbon-readout {
+  position: relative;
+  z-index: 1;
+  font-size: 8.5px;
+  font-variant-numeric: tabular-nums;
+  color: rgba(255,255,255,0.68);
+  white-space: nowrap;
+  pointer-events: none;
+}
+.hw-fuzz-ribbon-dot {
+  position: absolute;
+  z-index: 2;
+  width: 14px;
+  height: 14px;
+  margin: -7px 0 0 -7px;
+  border-radius: 50%;
+  border: 1px solid rgba(255,255,255,0.85);
+  background: radial-gradient(circle at 35% 30%, #fff 0%, var(--fuzz-accent, #ff4fa3) 55%, #7a0b45 100%);
+  box-shadow: 0 0 12px -1px var(--fuzz-accent, #ff4fa3), 0 2px 4px rgba(0,0,0,0.7);
+  pointer-events: none;
+  transition: left 60ms linear, top 60ms linear;
 }
 
 /* --- Workstation Piano: barra superiore, griglia 12 colonne, controlli --- */
@@ -2119,7 +2374,7 @@ input[type='range'] {
   width: 30px;
 }
 .hw-arranger-body .hw-knob3d {
-  min-width: 26px;
+  min-width: 0;
 }
 .hw-arranger-body .hw-knob-label {
   white-space: nowrap;
@@ -2218,7 +2473,7 @@ input[type='range'] {
   box-shadow: inset 0 1px 2px rgba(0,0,0,0.65);
 }
 .hw-ctl-step-num {
-  min-width: 18px;
+  min-width: 0;
   text-align: center;
   font-family: 'JetBrains Mono', monospace;
   font-size: 9.5px;
@@ -2258,23 +2513,53 @@ input[type='range'] {
     linear-gradient(180deg, #1c1e20 0%, #121416 100%);
 }
 
-/* Deck 4-DECK: riga FX compatta su una sola linea, mai oltre il bordo deck */
-.deck-fx-compact .hw-knob3d {
+/* Deck FX: stepper micro accanto alla manopola, mai oltre il bordo cella */
+.deck-fx-row .hw-knob3d {
+  flex-shrink: 0;
+}
+.deck-fx-row .hw-knob-stepper {
+  top: calc(var(--knob-size, 18px) - 6px);
   gap: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+.deck-fx-row .hw-knob-step {
+  width: 8px;
+  height: 7px;
+  border-radius: 2px;
+  font-size: 7px;
+}
+.deck-fx-compact .hw-knob3d {
+  flex-direction: row;
+  align-items: center;
+  gap: 1px;
 }
 .deck-fx-compact .hw-knob-label,
 .deck-fx-compact .hw-knob-readout {
   display: none;
 }
+.deck-fx-compact .hw-knob-stepper {
+  position: static;
+  transform: none;
+  flex-direction: column;
+  gap: 1px;
+}
+.deck-fx-compact .hw-knob-step {
+  width: 9px;
+  height: 7px;
+}
 
 /* Strip 4 canali: manopole compatte in colonna (GAIN/HIGH/MID/LOW/FILTER)
-   con etichetta e readout affiancati, così tutte e 5 restano visibili. */
+   con etichetta, readout e stepper -/+ affiancati, così tutte e 5 restano visibili. */
 .hw-channel-strip .hw-channel-knobs {
   gap: 1px;
 }
 .hw-channel-strip .hw-knob3d {
   display: grid;
-  grid-template-columns: 16px minmax(0, 1fr);
+  grid-template-columns: 16px minmax(0, 1fr) auto;
   grid-template-rows: auto auto;
   align-items: center;
   justify-items: start;
@@ -2283,6 +2568,26 @@ input[type='range'] {
   width: 100%;
   min-width: 0;
   gap: 0;
+}
+.hw-channel-strip .hw-knob-stepper {
+  position: static;
+  transform: none;
+  grid-column: 3;
+  grid-row: 1 / span 2;
+  align-self: center;
+  flex-direction: column;
+  gap: 1px;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+.hw-channel-strip .hw-knob-step {
+  width: 12px;
+  height: 8px;
+  border-radius: 2px;
+  font-size: 8px;
 }
 .hw-channel-strip .hw-knob-face {
   grid-column: 1;
@@ -2373,7 +2678,7 @@ input[type='range'] {
    ========================================================================== */
 [data-app-target='phone'] .hw-touch-xl {
   min-height: 52px;
-  min-width: 52px;
+  min-width: 0;
   font-size: 13px !important;
   padding: 12px !important;
 }
@@ -2423,7 +2728,11 @@ input[type='range'] {
   .hw-module-header { padding: 7px 10px 6px; }
   .hw-module-title { font-size: 10px; }
   .hw-arranger-body .hw-knob-label { font-size: 8px; }
-  .hw-keyboard-dock { height: 210px; }
+  .hw-keyboard-dock { height: 147px; }
+  .hw-fuzz-ribbon { height: 24px; padding: 0 7px; }
+  .hw-fuzz-ribbon-hint { display: none; }
+  .hw-fuzz-ribbon-label { font-size: 8px; }
+  .hw-fuzz-ribbon-readout { font-size: 7.5px; }
   .hw-wheel-bay { width: 112px; padding: 5px; gap: 4px; }
   .hw-wheel { height: 76px; width: 22px; }
   .hw-joystick { width: 58px; height: 58px; }
@@ -2439,7 +2748,7 @@ input[type='range'] {
 @media (max-width: 560px) {
   .hw-mainbar { height: 36px; }
   .hw-cell-pads .hw-module-body { padding: 4px 6px; }
-  .hw-keyboard-dock { height: 180px; }
+  .hw-keyboard-dock { height: 126px; }
   .hw-wheel-bay { width: 88px; gap: 3px; padding: 4px; }
   .hw-wheel { height: 60px; width: 18px; }
   .hw-joystick { width: 50px; height: 50px; }
@@ -2502,21 +2811,30 @@ input[type='range'] {
   width: clamp(176px, 20vw, 288px);
 }
 
-/* --- Smartphone: layout a scheda singola a pieno schermo --- */
+/* --- Smartphone: layout a scheda singola a pieno schermo ---
+   Lo scaling nativo avviene con CSS `zoom` applicato inline su .shell-mobile
+   (width/height = viewport/zoom). Tutte le misure interne usano %, così lo
+   zoom non moltiplica mai 100vw/100dvh e il contenuto rientra al 100%. */
 .shell-mobile {
-  width: 100vw;
-  max-width: 100vw;
-  height: 100dvh;
-  max-height: 100dvh;
+  width: 100%;
+  max-width: 100%;
+  height: 100%;
+  max-height: 100%;
   min-height: 0;
   min-width: 0;
   overflow: hidden;
 }
 
+/* Nessun min-width positivo può forzare overflow nella scheda smartphone. */
+.shell-mobile,
+.shell-mobile * {
+  min-width: 0 !important;
+}
+
 /* Le viste a schermo intero restano dentro la shell mobile (mai oltre 100dvh) */
 .shell-mobile .hw-workstation {
-  width: 100vw;
-  max-width: 100vw;
+  width: 100%;
+  max-width: 100%;
   height: 100%;
   max-height: 100%;
 }
@@ -2625,7 +2943,7 @@ input[type='range'] {
 
 /* Dock tastiera: tasti grandi e scorrimento orizzontale al tocco */
 .shell-mobile .hw-keyboard-dock {
-  height: 280px;
+  height: 196px;
   min-height: 0;
   min-width: 0;
 }
@@ -2659,8 +2977,8 @@ input[type='range'] {
   border-radius: 999px;
 }
 .shell-mobile .hw-keyboard-scroll > .hw-keyboard {
-  width: 900px;
-  min-width: 900px;
+  width: 100%;
+  min-width: 0;
   height: 100%;
 }
 .shell-mobile .hw-white-key {
@@ -2703,7 +3021,7 @@ input[type='range'] {
 .shell-mobile .panel,
 .shell-mobile .hw-chassis,
 .shell-mobile .hw-stage-rack {
-  max-width: 100vw;
+  max-width: 100%;
   min-width: 0;
   min-height: 0;
 }
@@ -2716,7 +3034,7 @@ input[type='range'] {
 /* Barra schede inferiore compatta (solo target phone / mobile) */
 .hw-touch-bar-phone {
   min-height: 42px;
-  min-width: 44px;
+  min-width: 0;
   padding: 5px 2px;
   font-size: 9px;
 }
@@ -2875,7 +3193,7 @@ input[type='range'] {
   padding: 2px;
 }
 .shell-mobile .phone-piano .hw-keyboard-dock {
-  height: 44%;
+  height: 31%;
   padding: 0;
 }
 .shell-mobile .phone-piano .hw-wheel-bay {
@@ -2883,7 +3201,28 @@ input[type='range'] {
 }
 .shell-mobile .phone-piano .hw-keybed {
   padding: 2px 3px 3px;
-  gap: 0;
+  gap: 2px;
+}
+.shell-mobile .phone-piano .hw-fuzz-ribbon {
+  height: 22px;
+  padding: 0 6px;
+  border-radius: 5px;
+}
+.shell-mobile .phone-piano .hw-fuzz-ribbon-label {
+  font-size: 7px;
+  letter-spacing: 0.08em;
+  gap: 4px;
+}
+.shell-mobile .phone-piano .hw-fuzz-ribbon-hint {
+  display: none;
+}
+.shell-mobile .phone-piano .hw-fuzz-ribbon-readout {
+  font-size: 6.5px;
+}
+.shell-mobile .phone-piano .hw-fuzz-ribbon-dot {
+  width: 11px;
+  height: 11px;
+  margin: -5.5px 0 0 -5.5px;
 }
 .shell-mobile .phone-piano .hw-dock-title {
   display: none;
@@ -2995,6 +3334,40 @@ input[type='range'] {
 .shell-mobile .phone-karaoke .hw-vocal-controls .label-micro {
   font-size: 6px;
 }
+.shell-mobile .phone-karaoke .hw-karaoke-transport {
+  flex-wrap: wrap;
+  padding: 3px 4px;
+  gap: 3px;
+}
+.shell-mobile .phone-karaoke .hw-karaoke-transport .hw-kt-btn {
+  height: 22px;
+  padding: 0 5px;
+  font-size: 7.5px;
+  gap: 2px;
+}
+.shell-mobile .phone-karaoke .hw-karaoke-transport .hw-kt-time {
+  font-size: 8px;
+  margin-left: auto;
+}
+.shell-mobile .phone-karaoke .hw-karaoke-transport .hw-kt-seek {
+  flex: 1 1 110px;
+  height: 16px;
+}
+.shell-mobile .phone-karaoke .hw-karaoke-transport .hw-kt-seek input[type='range'] {
+  height: 16px;
+}
+.shell-mobile .phone-karaoke .hw-karaoke-transport .hw-kt-seek input[type='range']::-webkit-slider-thumb {
+  width: 12px;
+  height: 12px;
+  margin-top: -3px;
+}
+.shell-mobile .phone-karaoke .hw-karaoke-transport .hw-kt-vol-slider {
+  width: 56px;
+}
+.shell-mobile .phone-karaoke .hw-karaoke-transport .hw-kt-vol-readout {
+  font-size: 7.5px;
+  width: 22px;
+}
 .shell-mobile .phone-karaoke .hw-paste-textarea {
   min-height: 44px;
 }
@@ -3022,7 +3395,7 @@ input[type='range'] {
 /* --- SCHERMI SMARTPHONE MOLTO BASSI (landscape 360px di altezza) --- */
 @media (orientation: landscape) and (max-height: 480px) {
   .shell-mobile .phone-piano .hw-keyboard-dock {
-    height: 42%;
+    height: 29%;
   }
   .shell-mobile .phone-piano .hw-controls-body {
     padding: 1px 2px;
