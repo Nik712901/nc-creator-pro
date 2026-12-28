@@ -1,9 +1,10 @@
 /**
- * Modulo 1 — OSC A / B WAVETABLE + AI STRINGS & VOCAL (stile ACE Studio):
- * doppio display onde 3D luminose, preset rapidi AI, manopole WAVE/UNISON/
- * DETUNE/SUB/NOISE + EXPRESSION/VIBRATO e controlli compatti del synth.
+ * Riga 1 / Modulo 1 — OSC 1 & 2 WAVETABLE + AI STRINGS/VOCAL:
+ * doppio display wavetable 3D luminoso affiancato, 8 manopole metalliche 3D
+ * (WAVE, UNISON, DETUNE, SUB, NOISE, EXPRESSION, VIBRATO, GLIDE) con tasti
+ * - / + e selettore timbri orchestrali / synth.
  */
-import { useState, type CSSProperties } from 'react';
+import { useEffect, useState, type CSSProperties } from 'react';
 import { Knob } from '@/components/controls/Knob';
 import { OscWaveDisplay, TorxScrews, type OscWaveParams } from './Visuals';
 import type { DJEngine } from '@/engine/DJEngine';
@@ -16,7 +17,7 @@ const TIMBRES: Array<{ id: PianoTimbre; label: string }> = [
   { id: 'electric', label: 'Electric EP' },
   { id: 'bright', label: 'Bright Synth' },
   { id: 'organ', label: 'Organ' },
-  { id: 'strings', label: 'Strings' },
+  { id: 'strings', label: 'AI Strings' },
   { id: 'bass', label: 'Synth Bass' },
 ];
 const MODES: Array<{ id: PianoMode; label: string }> = [
@@ -49,19 +50,20 @@ interface AiPreset {
 }
 
 const AI_PRESETS: AiPreset[] = [
-  { id: 'violins', label: 'AI Violins', timbre: 'strings', layerTimbre: 'strings', layerMode: 'dual', layerOctave: 0, expr: 0.35, wave: 62, unison: 78, detune: 42, sub: 18, noise: 12 },
-  { id: 'cello', label: 'Solo Cello', timbre: 'strings', layerTimbre: 'bass', layerMode: 'dual', layerOctave: -1, expr: 0.28, wave: 38, unison: 32, detune: 24, sub: 62, noise: 8 },
-  { id: 'choir', label: 'Choir Pad', timbre: 'strings', layerTimbre: 'organ', layerMode: 'dual', layerOctave: 0, expr: 0.22, wave: 52, unison: 90, detune: 65, sub: 30, noise: 26 },
-  { id: 'lead', label: 'Lead Synth', timbre: 'bright', layerTimbre: 'electric', layerMode: 'single', layerOctave: 0, expr: 0.45, wave: 84, unison: 24, detune: 14, sub: 12, noise: 6 },
+  { id: 'violins', label: 'AI Violins', timbre: 'strings', layerTimbre: 'strings', layerMode: 'dual', layerOctave: 0, expr: 35, wave: 62, unison: 78, detune: 42, sub: 18, noise: 12 },
+  { id: 'cello', label: 'Solo Cello', timbre: 'strings', layerTimbre: 'bass', layerMode: 'dual', layerOctave: -1, expr: 28, wave: 38, unison: 32, detune: 24, sub: 62, noise: 8 },
+  { id: 'choir', label: 'Choir Vocal', timbre: 'strings', layerTimbre: 'organ', layerMode: 'dual', layerOctave: 0, expr: 22, wave: 52, unison: 90, detune: 65, sub: 30, noise: 26 },
+  { id: 'lead', label: 'Synth Lead', timbre: 'bright', layerTimbre: 'electric', layerMode: 'single', layerOctave: 0, expr: 45, wave: 84, unison: 24, detune: 14, sub: 12, noise: 6 },
 ];
 
+interface OscParams extends OscWaveParams {
+  expr: number;
+  vib: number;
+  glide: number;
+}
+
 function MicroBtn({
-  active,
-  accent,
-  children,
-  onClick,
-  title,
-  className = '',
+  active, accent, children, onClick, title, className = '',
 }: {
   active?: boolean;
   accent?: string;
@@ -126,13 +128,19 @@ export interface OscModuleProps {
 }
 
 export function OscModule(props: OscModuleProps) {
-  const { engine, accent, modulation, setModulation } = props;
+  const { engine, accent } = props;
   const [preset, setPreset] = useState<string>('violins');
-  const [waveParams, setWaveParams] = useState<OscWaveParams>({
-    wave: 62, unison: 78, detune: 42, sub: 18, noise: 12,
+  const [waveParams, setWaveParams] = useState<OscParams>({
+    wave: 62, unison: 78, detune: 42, sub: 18, noise: 12, expr: 35, vib: 18, glide: 24,
   });
-  const setParam = (key: keyof OscWaveParams, value: number) =>
+  const setParam = (key: keyof OscParams, value: number) =>
     setWaveParams((prev) => ({ ...prev, [key]: value }));
+
+  // EXPRESSION + VIBRATO pilotano la modulazione reale del synth.
+  useEffect(() => {
+    props.setModulation(Math.min(1, (waveParams.expr + waveParams.vib) / 200));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [waveParams.expr, waveParams.vib]);
 
   const applyPreset = (p: AiPreset) => {
     setPreset(p.id);
@@ -140,11 +148,13 @@ export function OscModule(props: OscModuleProps) {
     props.setLayerTimbre(p.layerTimbre);
     props.setLayerMode(p.layerMode);
     props.setLayerOctave(p.layerOctave);
-    setModulation(p.expr);
-    setWaveParams({ wave: p.wave, unison: p.unison, detune: p.detune, sub: p.sub, noise: p.noise });
+    setWaveParams((prev) => ({
+      ...prev, wave: p.wave, unison: p.unison, detune: p.detune,
+      sub: p.sub, noise: p.noise, expr: p.expr,
+    }));
   };
 
-  const oscA = waveParams;
+  const oscA: OscWaveParams = waveParams;
   const oscB: OscWaveParams = {
     wave: Math.min(100, waveParams.wave * 0.78 + 14),
     unison: Math.min(100, waveParams.unison * 0.85),
@@ -154,49 +164,47 @@ export function OscModule(props: OscModuleProps) {
   };
 
   return (
-    <section className="hw-module ws-module min-h-0 min-w-0" aria-label="OSC A B Wavetable AI Strings Vocal">
+    <section className="hw-module ws-module ws-osc-module min-h-0 min-w-0" aria-label="OSC 1 e 2 Wavetable AI Strings Vocal">
       <TorxScrews />
       <div className="hw-module-header min-h-0 min-w-0">
-        <span className="hw-module-title">OSC A / B WAVETABLE</span>
+        <span className="hw-module-title">OSC 1 &amp; 2 WAVETABLE</span>
         <span className="ws-badge" style={{ color: accent, borderColor: `color-mix(in srgb, ${accent} 45%, transparent)` }}>
-          AI STRINGS &amp; VOCAL
+          AI STRINGS / VOCAL
         </span>
       </div>
       <div className="ws-osc-body min-h-0 min-w-0">
-        {/* Doppio display onde 3D luminose */}
+        {/* Doppio display wavetable 3D luminoso affiancato (compatto) */}
         <div className="ws-osc-screens min-h-0 min-w-0">
-          <div className="ws-osc-screen">
-            <OscWaveDisplay engine={engine} label="A" accent="#00f5ff" params={oscA} channel="A" />
-          </div>
-          <div className="ws-osc-screen">
-            <OscWaveDisplay engine={engine} label="B" accent="#ccff00" params={oscB} channel="B" />
-          </div>
+          <div className="ws-osc-screen"><OscWaveDisplay engine={engine} label="1" accent="#00f5ff" params={oscA} channel="A" /></div>
+          <div className="ws-osc-screen"><OscWaveDisplay engine={engine} label="2" accent="#ccff00" params={oscB} channel="B" /></div>
         </div>
 
-        {/* Selettore rapido AI */}
-        <div className="ws-osc-presets">
-          {AI_PRESETS.map((p) => (
-            <MicroBtn
-              key={p.id}
-              active={preset === p.id}
-              accent={accent}
-              onClick={() => applyPreset(p)}
-              className="flex-1"
-              title={`Carica preset ${p.label}`}
-            >
-              {p.label}
-            </MicroBtn>
-          ))}
+        {/* Selettore timbri orchestrali / synth + preset AI */}
+        <div className="ws-osc-timbre-row">
+          <div className="ws-osc-presets">
+            {AI_PRESETS.map((p) => (
+              <MicroBtn key={p.id} active={preset === p.id} accent={accent} onClick={() => applyPreset(p)}
+                className="flex-1" title={`Carica preset ${p.label}`}>{p.label}</MicroBtn>
+            ))}
+          </div>
+          <select value={props.timbre} onChange={(e) => props.setTimbre(e.target.value as PianoTimbre)} aria-label="Timbro OSC 1" className="hw-ctl-select ws-osc-select">
+            {TIMBRES.map((t) => <option key={t.id} value={t.id} className="bg-ink-800">{t.label}</option>)}
+          </select>
+          <select value={props.layerTimbre} onChange={(e) => props.setLayerTimbre(e.target.value as PianoTimbre)} aria-label="Timbro OSC 2" className="hw-ctl-select ws-osc-select">
+            {TIMBRES.map((t) => <option key={t.id} value={t.id} className="bg-ink-800">{t.label}</option>)}
+          </select>
         </div>
 
-        {/* Manopole wavetable + EXPRESSION / VIBRATO */}
+        {/* 8 manopole metalliche 3D con tasti - / + */}
         <div className="ws-osc-knobs">
-          <Knob label="WAVE" value={waveParams.wave} min={0} max={100} defaultValue={50} accent="#00f5ff" size={26} format={(v) => `${Math.round(v)}`} onChange={(v) => setParam('wave', v)} />
-          <Knob label="UNISON" value={waveParams.unison} min={0} max={100} defaultValue={50} accent="#00f5ff" size={26} format={(v) => `${Math.round(v)}`} onChange={(v) => setParam('unison', v)} />
-          <Knob label="DETUNE" value={waveParams.detune} min={0} max={100} defaultValue={35} accent="#ccff00" size={26} format={(v) => `${Math.round(v)}`} onChange={(v) => setParam('detune', v)} />
-          <Knob label="SUB" value={waveParams.sub} min={0} max={100} defaultValue={20} accent="#ccff00" size={26} format={(v) => `${Math.round(v)}%`} onChange={(v) => setParam('sub', v)} />
-          <Knob label="NOISE" value={waveParams.noise} min={0} max={100} defaultValue={10} accent="#ff4fa3" size={26} format={(v) => `${Math.round(v)}%`} onChange={(v) => setParam('noise', v)} />
-          <Knob label="EXPRESSION / VIB" value={modulation * 100} min={0} max={100} defaultValue={30} accent={accent} size={28} format={(v) => `${Math.round(v)}%`} onChange={(v) => setModulation(v / 100)} />
+          <Knob label="WAVE" value={waveParams.wave} min={0} max={100} defaultValue={50} accent="#00f5ff" size={24} format={(v) => `${Math.round(v)}`} onChange={(v) => setParam('wave', v)} />
+          <Knob label="UNISON" value={waveParams.unison} min={0} max={100} defaultValue={50} accent="#00f5ff" size={24} format={(v) => `${Math.round(v)}`} onChange={(v) => setParam('unison', v)} />
+          <Knob label="DETUNE" value={waveParams.detune} min={0} max={100} defaultValue={35} accent="#ccff00" size={24} format={(v) => `${Math.round(v)}`} onChange={(v) => setParam('detune', v)} />
+          <Knob label="SUB" value={waveParams.sub} min={0} max={100} defaultValue={20} accent="#ccff00" size={24} format={(v) => `${Math.round(v)}%`} onChange={(v) => setParam('sub', v)} />
+          <Knob label="NOISE" value={waveParams.noise} min={0} max={100} defaultValue={10} accent="#ff4fa3" size={24} format={(v) => `${Math.round(v)}%`} onChange={(v) => setParam('noise', v)} />
+          <Knob label="EXPRESSION" value={waveParams.expr} min={0} max={100} defaultValue={35} accent={accent} size={24} format={(v) => `${Math.round(v)}%`} onChange={(v) => setParam('expr', v)} />
+          <Knob label="VIBRATO" value={waveParams.vib} min={0} max={100} defaultValue={18} accent="#c084fc" size={24} format={(v) => `${Math.round(v)}%`} onChange={(v) => setParam('vib', v)} />
+          <Knob label="GLIDE" value={waveParams.glide} min={0} max={100} defaultValue={24} accent="#ffb300" size={24} format={(v) => `${Math.round(v)}`} onChange={(v) => setParam('glide', v)} />
         </div>
 
         {/* Micro-plancia controlli synth (tutto il motore esistente resta accessibile) */}
@@ -208,14 +216,6 @@ export function OscModule(props: OscModuleProps) {
               <span className="hw-ctl-step-num">C{props.octave}</span>
               <button type="button" onClick={() => props.setOctave(Math.min(8, props.octave + 1))} className="hw-ctl-step-btn" aria-label="Ottava piu">+</button>
             </div>
-            <span className="hw-ctl-label">OSC A</span>
-            <select value={props.timbre} onChange={(e) => props.setTimbre(e.target.value as PianoTimbre)} aria-label="Timbro OSC A" className="hw-ctl-select w-[70px]">
-              {TIMBRES.map((t) => <option key={t.id} value={t.id} className="bg-ink-800">{t.label}</option>)}
-            </select>
-            <span className="hw-ctl-label">OSC B</span>
-            <select value={props.layerTimbre} onChange={(e) => props.setLayerTimbre(e.target.value as PianoTimbre)} aria-label="Timbro OSC B" className="hw-ctl-select w-[70px]">
-              {TIMBRES.map((t) => <option key={t.id} value={t.id} className="bg-ink-800">{t.label}</option>)}
-            </select>
             {LAYER_MODES.map((lm) => (
               <MicroBtn key={lm.id} active={props.layerMode === lm.id} accent="#00f5ff" onClick={() => props.setLayerMode(lm.id)}>{lm.label}</MicroBtn>
             ))}

@@ -1,12 +1,13 @@
 ﻿/**
- * Workstation PIANO / ARRANGER — 100vw × 100dvh, zero scroll.
+ * Workstation PIANO / ARRANGER — console hardware da studio "WOW", 100vw × 100dvh, zero scroll.
  *
- * Fascia superiore 64%: 4 moduli硬件 affiancati senza spazi vuoti
- *  1) OSC A/B Wavetable + AI STRINGS & VOCAL (ACE Studio)
- *  2) ENV/LFO Curves + Analog VU Meters (BENON)
- *  3) Multi-Track Mixer 6 canali LED (ARPLAB)
- *  4) ACE Piano Roll + Arranger Band + 16 Drum Pads + REC → DECK A/B
- * Fascia inferiore 36%: Ribbon Pro Pink Floyd + tastiera fisica 3D.
+ * Plancia superiore densa su 2 righe modulari (zero spazi neri vuoti):
+ *  Riga 1 (38%): OSC 1&2 Wavetable + AI Strings/Vocal · FILTER & ENV/LFO + VU ·
+ *                6-CH Studio Mixer · ACE Piano Roll (barre melodiche + zoom)
+ *  Riga 2 (22%): STUDIO FX RACK (6 slot + FFT LED) · ARRANGER BAND & 16 DRUM PADS
+ * Ribbon Touch Pink Floyd Laser h-11 w-full (onda laser animata)
+ * Tastiera Pro 3.5 ottave C2–F5 h-[32%] con barra LED RGB sopra ogni tasto,
+ * ruote PITCH/MOD/JOYSTICK compatte w-36 a sinistra.
  */
 import { useState, type CSSProperties } from 'react';
 import { useConsole } from '@/context/ConsoleContext';
@@ -17,15 +18,17 @@ import { OscModule } from '@/components/workstation/OscModule';
 import { EnvLfoModule } from '@/components/workstation/EnvLfoModule';
 import { MixerModule } from '@/components/workstation/MixerModule';
 import { SequencerModule } from '@/components/workstation/SequencerModule';
+import { StudioFxRack } from '@/components/workstation/StudioFxRack';
+import { ArrangerPadsModule } from '@/components/workstation/ArrangerPadsModule';
 import { PerformanceDock } from '@/components/workstation/PerformanceDock';
 
 type PhoneModule = 'osc' | 'env' | 'mixer' | 'roll';
 
 const PHONE_TABS: Array<{ id: PhoneModule; label: string; accent: string }> = [
-  { id: 'osc', label: 'OSC A/B', accent: 'var(--deck-a)' },
-  { id: 'env', label: 'ENV / VU', accent: '#ccff00' },
+  { id: 'osc', label: 'OSC 1/2', accent: 'var(--deck-a)' },
+  { id: 'env', label: 'FILTER FX', accent: '#ccff00' },
   { id: 'mixer', label: 'MIXER', accent: '#39ff14' },
-  { id: 'roll', label: 'ROLL / PADS', accent: 'var(--deck-b)' },
+  { id: 'roll', label: 'ROLL / BAND', accent: 'var(--deck-b)' },
 ];
 
 export function PianoView() {
@@ -36,6 +39,8 @@ export function PianoView() {
   const accent = (ARRANGER_STYLES.find((s) => s.id === p.arrangerStyle) ?? ARRANGER_STYLES[0]).accent;
   const phoneStyle = (id: PhoneModule): CSSProperties | undefined =>
     isPhone && phonePanel !== id ? { display: 'none' } : undefined;
+  const phoneRow2Style: CSSProperties | undefined =
+    isPhone && phonePanel !== 'roll' ? { display: 'none' } : undefined;
 
   return (
     <div className={`hw-workstation ws-root flex h-full max-h-[100dvh] min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-ink-950 text-white ${isPhone ? 'phone-piano' : ''}`}>
@@ -51,7 +56,7 @@ export function PianoView() {
         <span className="hw-cheek-screw" style={{ bottom: 16 }} />
       </aside>
 
-      <div className="hw-workstation-inner flex min-h-0 min-w-0 flex-1 flex-col">
+      <div className="hw-workstation-inner ws-console-grid flex min-h-0 min-w-0 flex-1 flex-col">
         {/* Header hardware compatto */}
         <header className={`hw-mainbar ws-header relative z-10 flex min-h-0 min-w-0 shrink-0 items-center border-b border-black/70 bg-gradient-to-b from-[#1e2022] to-[#111214] ${isPhone ? 'gap-1.5 px-1.5' : 'gap-3 px-3'}`}>
           <button
@@ -67,7 +72,7 @@ export function PianoView() {
           </span>
           {!isPhone && (
             <span className="rounded border px-1.5 py-[1px] text-[7px] font-extrabold tracking-widest" style={{ color: accent, borderColor: `color-mix(in srgb, ${accent} 35%, transparent)` }}>
-              SHRUB · BENON · ARPLAB · ACE
+              KRONOS · KOMPLETE · PIGMENTS · ACE
             </span>
           )}
           <div className="min-h-0 min-w-0 flex-1" />
@@ -109,8 +114,8 @@ export function PianoView() {
           </div>
         )}
 
-        {/* Fascia superiore 64%: 4 moduli affiancati */}
-        <div className={`ws-upper min-h-0 min-w-0 ${isPhone ? 'phone-piano-grid' : ''}`}>
+        {/* RIGA 1 (38%) — 4 moduli compatti, zero spazi vuoti */}
+        <div className={`ws-row ws-row-1 min-h-0 min-w-0 ${isPhone ? 'phone-piano-grid' : ''}`}>
           <div className="ws-cell ws-cell-osc min-h-0 min-w-0" style={phoneStyle('osc')}>
             <OscModule
               engine={engine}
@@ -144,8 +149,6 @@ export function PianoView() {
               cutoff={p.cutoff} setCutoff={p.setCutoff}
               resonance={p.resonance} setResonance={p.setResonance}
               distortion={p.distortion} setDistortion={p.setDistortion}
-              reverb={p.reverb} setReverb={p.setReverb}
-              delay={p.delay} setDelay={p.setDelay}
             />
           </div>
 
@@ -160,16 +163,13 @@ export function PianoView() {
               timbre={p.timbre}
               accent={accent}
               activeNotes={p.activeNotes}
-              arrangerStyle={p.arrangerStyle} setArrangerStyle={p.setArrangerStyle}
-              arrangerSection={p.arrangerSection} setArrangerSection={p.setArrangerSection}
-              arrangerBpm={p.arrangerBpm} setArrangerBpm={p.setArrangerBpm}
-              arrangerPlaying={p.arrangerPlaying} toggleArranger={p.toggleArranger}
-              arrangerSyncStart={p.arrangerSyncStart} setArrangerSyncStart={p.setArrangerSyncStart}
-              loopRecording={p.loopRecording} loopEventsCount={p.loopEventsCount}
-              loopPreviewing={p.loopPreviewing} loopStatus={p.loopStatus}
-              includeArranger={p.includeArranger} setIncludeArranger={p.setIncludeArranger}
+              arrangerBpm={p.arrangerBpm}
+              loopRecording={p.loopRecording}
+              loopEventsCount={p.loopEventsCount}
+              loopStatus={p.loopStatus}
+              includeArranger={p.includeArranger}
+              setIncludeArranger={p.setIncludeArranger}
               toggleLoopRecording={p.toggleLoopRecording}
-              toggleLoopPreview={p.toggleLoopPreview}
               clearLoop={p.clearLoop}
               sendLoopToDeck={p.sendLoopToDeck}
               playDrum={p.playDrum}
@@ -178,7 +178,41 @@ export function PianoView() {
           </div>
         </div>
 
-        {/* Fascia inferiore 36%: Ribbon Pro + tastiera fisica 3D */}
+        {/* RIGA 2 (22%) — STUDIO FX RACK centrale + ARRANGER BAND & 16 DRUM PADS */}
+        <div className={`ws-row ws-row-2 min-h-0 min-w-0 ${isPhone ? 'phone-piano-grid' : ''}`} style={phoneRow2Style}>
+          <div className="ws-cell ws-cell-fx min-h-0 min-w-0">
+            <StudioFxRack
+              engine={engine}
+              accent={accent}
+              setReverb={p.setReverb}
+              setDelay={p.setDelay}
+              setDistortion={p.setDistortion}
+              setResonance={p.setResonance}
+              setCutoff={p.setCutoff}
+            />
+          </div>
+          <div className="ws-cell ws-cell-arranger min-h-0 min-w-0">
+            <ArrangerPadsModule
+              accent={accent}
+              arrangerStyle={p.arrangerStyle} setArrangerStyle={p.setArrangerStyle}
+              arrangerSection={p.arrangerSection} setArrangerSection={p.setArrangerSection}
+              arrangerBpm={p.arrangerBpm} setArrangerBpm={p.setArrangerBpm}
+              arrangerPlaying={p.arrangerPlaying} toggleArranger={p.toggleArranger}
+              arrangerStep={p.arrangerStep} arrangerSteps={p.arrangerSteps}
+              arrangerSyncStart={p.arrangerSyncStart} setArrangerSyncStart={p.setArrangerSyncStart}
+              loopRecording={p.loopRecording} loopEventsCount={p.loopEventsCount}
+              loopPreviewing={p.loopPreviewing} loopStatus={p.loopStatus}
+              includeArranger={p.includeArranger} setIncludeArranger={p.setIncludeArranger}
+              toggleLoopRecording={p.toggleLoopRecording}
+              toggleLoopPreview={p.toggleLoopPreview}
+              sendLoopToDeck={p.sendLoopToDeck}
+              playDrum={p.playDrum}
+              triggerMultiPad={p.triggerMultiPad}
+            />
+          </div>
+        </div>
+
+        {/* Ribbon Touch Pink Floyd Laser + Tastiera Pro 3.5 ottave con LED RGB */}
         <PerformanceDock
           engine={engine}
           synth={p.synth}

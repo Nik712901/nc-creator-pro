@@ -1546,6 +1546,45 @@ input[type='range'] {
     0 4px 5px -1px rgba(0,0,0,0.78);
 }
 
+/* --- Tastiera pro 3.5 ottave C2–F5 con barra LED RGB stile Komplete Kontrol --- */
+.ws-kb-shell {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  min-width: 0;
+}
+.ws-kb-led-rail {
+  position: relative;
+  flex: 0 0 12px;
+  height: 12px;
+  width: 100%;
+  border-radius: 4px 4px 2px 2px;
+  border: 1px solid #090a0b;
+  background: #07090b;
+  box-shadow: inset 0 2px 5px rgba(0,0,0,0.92), 0 1px 0 rgba(255,255,255,0.09);
+  overflow: hidden;
+}
+.ws-kb-led-canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+.ws-kb-keys {
+  position: relative;
+  flex: 1 1 0%;
+  min-height: 0;
+  width: 100%;
+  border-radius: 0 0 6px 6px;
+  border: 1px solid #2b2d2f;
+  border-top: none;
+  background: #08090a;
+  overflow: hidden;
+  touch-action: none;
+  box-shadow: inset 0 3px 8px rgba(0,0,0,0.9), 0 10px 22px -12px rgba(0,0,0,0.9);
+}
+.ws-kb-keys .hw-white-key { border-top: 1px solid #26221a; }
+.ws-kb-keys .hw-black-key { height: 62%; }
+
 /* Joystick X/Y fisico metallico */
 .hw-joystick {
   position: relative;

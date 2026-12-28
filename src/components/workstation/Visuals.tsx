@@ -212,16 +212,18 @@ export function CurveDisplay({
   cutoff,
   resonance,
   drive,
+  envAmt = 100,
 }: {
   accent: string;
   cutoff: number;
   resonance: number;
   drive: number;
+  envAmt?: number;
 }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const dims = useCanvasDims(canvasRef);
-  const stateRef = useRef({ cutoff, resonance, drive });
-  stateRef.current = { cutoff, resonance, drive };
+  const stateRef = useRef({ cutoff, resonance, drive, envAmt });
+  stateRef.current = { cutoff, resonance, drive, envAmt };
 
   useAnimationFrame((_delta, elapsed) => {
     const canvas = canvasRef.current;
@@ -263,7 +265,8 @@ export function CurveDisplay({
       { a: 0.05, d: 0.12 + s.resonance / 200, s: 0.78, r: 0.16, color: '#ff4fa3', label: 'ENV3' },
     ];
     envs.forEach((env, idx) => {
-      const top = 8 + idx * 4;
+      const amt = Math.max(0.05, s.envAmt / 100);
+      const top = (half - 6) - (half - 14 - idx * 4) * amt;
       const bottom = half - 6;
       const yA = top + (bottom - top) * env.a;
       const yD = top + (bottom - top) * (env.a + env.d);

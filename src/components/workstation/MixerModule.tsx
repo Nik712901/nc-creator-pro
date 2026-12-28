@@ -4,6 +4,7 @@
  * barre LED verdi/rosse, tasti M/S e colonna MASTER meter stereo.
  */
 import { useEffect, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent } from 'react';
+import { Knob } from '@/components/controls/Knob';
 import { LedStrip, TorxScrews } from './Visuals';
 import { useAnimationFrame } from '@/hooks/useAnimationFrame';
 import type { DJEngine } from '@/engine/DJEngine';
@@ -29,11 +30,15 @@ const CHANNELS: ChannelDef[] = [
 
 interface ChannelState {
   gain: number;
+  pan: number;
+  send: number;
   mute: boolean;
   solo: boolean;
 }
 
-const INITIAL: ChannelState[] = CHANNELS.map(() => ({ gain: 82, mute: false, solo: false }));
+const INITIAL: ChannelState[] = CHANNELS.map((_, i) => ({
+  gain: 82, pan: 50 + (i % 2 === 0 ? -12 : 12), send: 18 + i * 6, mute: false, solo: false,
+}));
 
 function MixFader({
   value,
@@ -149,8 +154,8 @@ export function MixerModule({
     if (masterBarRef.current) masterBarRef.current.style.width = `${Math.min(100, peak * 100).toFixed(1)}%`;
   });
 
-  const setGain = (index: number, gain: number) =>
-    setChannels((prev) => prev.map((c, i) => (i === index ? { ...c, gain } : c)));
+  const setField = (index: number, patch: Partial<ChannelState>) =>
+    setChannels((prev) => prev.map((c, i) => (i === index ? { ...c, ...patch } : c)));
   const toggleMute = (index: number) =>
     setChannels((prev) => prev.map((c, i) => (i === index ? { ...c, mute: !c.mute } : c)));
   const toggleSolo = (index: number) =>
@@ -161,12 +166,20 @@ export function MixerModule({
     const eff = effective[index];
     return (
       <div key={def.id} className={`ws-mix-ch${state.mute ? ' muted' : ''}`} style={{ ['--ch-accent' as string]: def.accent }}>
+        <div className="ws-mix-knobs">
+          <Knob label="PAN" value={state.pan} min={0} max={100} defaultValue={50} accent="#00f5ff" size={18}
+            format={(v) => (Math.abs(v - 50) < 3 ? 'C' : v < 50 ? `L${Math.round(50 - v)}` : `R${Math.round(v - 50)}`)}
+            onChange={(v) => setField(index, { pan: v })} />
+          <Knob label="SEND" value={state.send} min={0} max={100} defaultValue={20} accent={def.accent} size={18}
+            format={(v) => `${Math.round(v)}%`}
+            onChange={(v) => setField(index, { send: v })} />
+        </div>
         <span className="ws-mix-gain readout">{eff}</span>
         <div className="ws-mix-leds">
           <LedStrip getLevel={() => levelsRef.current[index]} accent={def.accent} />
         </div>
         <div className="ws-mix-fader-wrap">
-          <MixFader value={state.gain} accent={def.accent} onChange={(v) => setGain(index, v)} />
+          <MixFader value={state.gain} accent={def.accent} onChange={(v) => setField(index, { gain: v })} />
         </div>
         <div className="ws-mix-ms">
           <button type="button" onClick={() => toggleMute(index)} aria-pressed={state.mute} className={`ws-ms-btn${state.mute ? ' on-mute' : ''}`}>M</button>
@@ -181,15 +194,16 @@ export function MixerModule({
     <section className="hw-module ws-module min-h-0 min-w-0" aria-label="Multi-Track Mixer">
       <TorxScrews />
       <div className="hw-module-header min-h-0 min-w-0">
-        <span className="hw-module-title">MULTI-TRACK MIXER</span>
+        <span className="hw-module-title">6-CH STUDIO MIXER</span>
         <span className="ws-badge" style={{ color: '#39ff14', borderColor: 'rgba(57,255,20,0.35)' }}>
-          6 CH + MASTER
+          6 CH · PAN / SEND
         </span>
       </div>
       <div className="ws-mixer-body min-h-0 min-w-0">
         <div className="ws-mixer-channels">
           {CHANNELS.map(renderChannel)}
           <div className="ws-mix-ch ws-mix-master" style={{ ['--ch-accent' as string]: accent }}>
+            <div className="ws-mix-knobs ws-mix-knobs-master"><span className="ws-mix-master-vu">STEREO</span></div>
             <span className="ws-mix-gain readout" ref={dbTextRef}>-∞ dB</span>
             <div className="ws-mix-leds ws-mix-leds-dual">
               <LedStrip getLevel={() => masterRef.current.left} accent={accent} />

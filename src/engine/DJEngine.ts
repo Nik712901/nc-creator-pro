@@ -565,6 +565,18 @@ export class DJEngine {
   }
 
   /**
+   * Copia lo spettro FFT in dB (0..255, 128 bin) del master in `target`.
+   * Usata dall'analizzatore a barre LED dello STUDIO FX RACK.
+   * Restituisce false se il motore audio non e ancora sbloccato.
+   */
+  getMasterSpectrum(target: Uint8Array): boolean {
+    if (!this.analyser) return false;
+    if (target.length !== this.analyser.frequencyBinCount) return false;
+    this.analyser.getByteFrequencyData(target);
+    return true;
+  }
+
+  /**
    * Copia la forma d'onda time-domain del master (post limiter) in `target`,
    * ricampionandola sulla lunghezza richiesta. Restituisce il picco 0..1.
    * Usata dall'oscilloscopio neon del display live in PianoView.

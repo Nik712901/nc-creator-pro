@@ -4,7 +4,7 @@
  * ruote PITCH BEND + MODULATION, Joystick X/Y e tastiera fisica 3D.
  */
 import { useCallback, useEffect, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent } from 'react';
-import { PianoKeyboard } from '@/components/rack/PianoKeyboard';
+import { StudioKeyboard } from './StudioKeyboard';
 import { useAnimationFrame } from '@/hooks/useAnimationFrame';
 import type { DJEngine } from '@/engine/DJEngine';
 import type { PianoSynth, PianoTimbre } from '@/engine/PianoSynth';
@@ -58,6 +58,7 @@ function ProRibbon({
   const dimsRef = useRef({ w: 0, h: 0, dpr: 1 });
   const pointerIdRef = useRef<number | null>(null);
   const touchRef = useRef<{ x: number; y: number } | null>(null);
+  const hoverRef = useRef<{ x: number; y: number; t: number } | null>(null);
   const trailRef = useRef<Array<{ x: number; y: number; t: number }>>([]);
   const beforeRef = useRef({ cutoff, resonance, distortion, modulation });
   const glideRef = useRef({ current: 0, target: 0, active: false });
@@ -126,19 +127,46 @@ function ProRibbon({
       }
     }
 
+    const now = performance.now();
+    // Onda laser animata al passaggio di mouse / dito (Pink Floyd laser).
+    const pointer = touchRef.current ?? (hoverRef.current && now - hoverRef.current.t < 1400 ? hoverRef.current : null);
+    const activeColor = modeRef.current === 'fuzz' ? '#ff4fa3' : modeRef.current === 'theremin' ? '#00f5ff' : '#ccff00';
+    const focusX = pointer ? pointer.x * w : w * (0.5 + 0.28 * Math.sin(elapsed / 1700));
+    const focusY = pointer ? pointer.y * h : h * 0.56;
+    const activeGlow = touchRef.current ? 1 : pointer ? 0.65 : 0.26;
+
+    ctx.save();
+    ctx.strokeStyle = activeColor;
+    ctx.globalAlpha = activeGlow * 0.9;
+    ctx.lineWidth = touchRef.current ? 2.4 : 1.6;
+    ctx.shadowColor = activeColor;
+    ctx.shadowBlur = 12 * activeGlow;
+    ctx.beginPath();
+    for (let i = 0; i <= 120; i += 1) {
+      const x = (i / 120) * w;
+      const dist = Math.abs(x - focusX) / (w * 0.24);
+      const envelope = Math.exp(-dist * dist * 1.6);
+      const wave = Math.sin(x * 0.032 - elapsed / 95) * 3.2 + Math.sin(x * 0.075 + elapsed / 140) * 1.4;
+      const y = h * 0.52 + (focusY - h * 0.52) * envelope + wave * (0.35 + envelope * (touchRef.current ? 1.5 : 0.9));
+      if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+    }
+    ctx.stroke();
+    ctx.restore();
+
     // Scia laser con dissolvenza.
     const trail = trailRef.current;
-    trailRef.current = trail.filter((p) => elapsed - p.t < 900);
+    trailRef.current = trail.filter((p) => now - p.t < 900);
     if (trail.length > 1) {
       for (let i = 1; i < trail.length; i += 1) {
         const a = trail[i - 1];
         const b = trail[i];
-        const age = (elapsed - b.t) / 900;
+        const age = (now - b.t) / 900;
         const alpha = Math.max(0, 1 - age);
         ctx.save();
-        ctx.strokeStyle = `rgba(255,80,175,${(alpha * 0.85).toFixed(2)})`;
+        ctx.strokeStyle = activeColor;
+        ctx.globalAlpha = alpha * 0.85;
         ctx.lineWidth = 1 + alpha * 4;
-        ctx.shadowColor = '#ff3c9e';
+        ctx.shadowColor = activeColor;
         ctx.shadowBlur = 10 * alpha;
         ctx.beginPath();
         ctx.moveTo(a.x * w, a.y * h);
@@ -146,14 +174,6 @@ function ProRibbon({
         ctx.stroke();
         ctx.restore();
       }
-    } else if (!touchRef.current) {
-      // Linea laser di riposo.
-      ctx.strokeStyle = 'rgba(255,80,175,0.16)';
-      ctx.lineWidth = 1;
-      ctx.beginPath();
-      ctx.moveTo(0, h * 0.5);
-      ctx.lineTo(w, h * 0.5);
-      ctx.stroke();
     }
   });
 
@@ -226,6 +246,14 @@ function ProRibbon({
   };
 
   const onPointerMove = (event: ReactPointerEvent<HTMLDivElement>) => {
+    const rect = trackRef.current?.getBoundingClientRect();
+    if (rect && rect.width > 0 && rect.height > 0) {
+      hoverRef.current = {
+        x: Math.max(0, Math.min(1, (event.clientX - rect.left) / rect.width)),
+        y: Math.max(0, Math.min(1, (event.clientY - rect.top) / rect.height)),
+        t: performance.now(),
+      };
+    }
     if (pointerIdRef.current !== event.pointerId) return;
     applyPointer(event.clientX, event.clientY);
   };
@@ -451,8 +479,8 @@ function Joystick({
         <div
           className="hw-joystick-stick absolute"
           style={{
-            left: `calc(${x * 100}% - 17px)`,
-            top: `calc(${(1 - y) * 100}% - 17px)`,
+            left: `calc(${x * 100}% - 11px)`,
+            top: `calc(${(1 - y) * 100}% - 11px)`,
             boxShadow: `0 0 12px -2px ${accent}, inset 0 1px 0 rgba(255,255,255,0.45), inset 0 -3px 6px rgba(0,0,0,0.8), 0 4px 10px -2px rgba(0,0,0,0.85)`,
           }}
         />
@@ -501,8 +529,9 @@ export function PerformanceDock({
   setResonance: (q: number) => void;
 }) {
   return (
-    <div className="hw-keyboard-dock relative z-20 w-full min-h-0 min-w-0">
-      <div className="hw-ribbon-slot min-h-0 min-w-0">
+    <div className="hw-keyboard-dock ws-keyboard-dock relative z-20 flex h-full min-h-0 w-full min-w-0 flex-col">
+      {/* Ribbon Touch Pink Floyd Laser: h-11 w-full continua */}
+      <div className="hw-ribbon-slot min-h-0 min-w-0 shrink-0">
         <ProRibbon
           engine={engine}
           synth={synth}
@@ -522,11 +551,12 @@ export function PerformanceDock({
         />
       </div>
       <div className="hw-dock-lower flex min-h-0 min-w-0 flex-1">
+        {/* Blocco ruote compatto w-36 */}
         <div className="hw-wheel-bay min-h-0 min-w-0">
           <div className="hw-dock-title w-full justify-center"><span>PERFORMANCE</span></div>
-          <div className="flex min-h-0 min-w-0 items-end justify-center gap-2">
+          <div className="ws-wheel-row flex min-h-0 min-w-0 items-center justify-center gap-1">
             <Wheel
-              label="PITCH BEND"
+              label="PITCH"
               value={pitchBend}
               min={-1}
               max={1}
@@ -537,7 +567,7 @@ export function PerformanceDock({
               format={(v) => `${v >= 0 ? '+' : ''}${Math.round(v * 200)}c`}
             />
             <Wheel
-              label="MODULATION"
+              label="MOD"
               value={modulation}
               min={0}
               max={1}
@@ -549,21 +579,14 @@ export function PerformanceDock({
             <Joystick pitchBend={pitchBend} cutoff={cutoff} accent={accent} onPitch={setPitchBend} onCutoff={setCutoff} />
           </div>
         </div>
+        {/* Tastiera professionale 3.5 ottave C2–F5 + barra LED RGB */}
         <div className="hw-keybed min-h-0 min-w-0 flex-1">
           <div className="hw-dock-title min-h-0 min-w-0">
-            <span>TASTIERA FISICA 3D / AVORIO + EBANO</span>
+            <span>TASTIERA PRO 3.5 OCT · C2–F5 · LED RGB</span>
             <span className="hidden text-white/30 md:inline">GLISSANDO MULTI-TOUCH · TASTIERA PC Z-M / Q-U</span>
           </div>
           <div className="hw-keyboard-scroll relative min-h-0 min-w-0 flex-1">
-            <PianoKeyboard
-              key={isPhone ? 'phone' : 'full'}
-              startOctave={octave}
-              octaves={isPhone ? 2 : 3}
-              accent="var(--deck-a)"
-              heightClass="h-full"
-              enableComputerKeyboard
-              showLabels
-            />
+            <StudioKeyboard enableComputerKeyboard={!isPhone} />
           </div>
         </div>
       </div>
