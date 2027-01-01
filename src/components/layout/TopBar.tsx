@@ -8,6 +8,8 @@ import { useConsole } from '@/context/ConsoleContext';
 import { useAnimationFrame } from '@/hooks/useAnimationFrame';
 import { usePlatterMode } from '@/context/PlatterModeContext';
 import { THEMES, useTheme } from '@/utils/theme';
+import { useDjStore } from '@/store/DjStore';
+import { BoltIcon, FxPiattoPanel } from '@/components/layout/FxPiattoPanel';
 import type { ConsoleView } from '@/types';
 
 export interface TopBarProps {
@@ -51,6 +53,8 @@ export function TopBar({ onOpenSettings, phone = false }: TopBarProps) {
   const folderInputRef = useRef<HTMLInputElement>(null);
   const [loadMenuOpen, setLoadMenuOpen] = useState(false);
   const [themeMenuOpen, setThemeMenuOpen] = useState(false);
+  const [fxMenuOpen, setFxMenuOpen] = useState(false);
+  const { bordoFluoEnabled, bordoFluoColor, bordoFluoMode } = useDjStore();
   const meterRef = useRef<HTMLDivElement>(null);
 
   const currentTheme = THEMES.find((item) => item.id === theme) ?? THEMES[0];
@@ -65,14 +69,15 @@ export function TopBar({ onOpenSettings, phone = false }: TopBarProps) {
 
   // Chiude i menu a tendina cliccando fuori.
   useEffect(() => {
-    if (!loadMenuOpen && !themeMenuOpen) return;
+    if (!loadMenuOpen && !themeMenuOpen && !fxMenuOpen) return;
     const close = () => {
       setLoadMenuOpen(false);
       setThemeMenuOpen(false);
+      setFxMenuOpen(false);
     };
     window.addEventListener('pointerdown', close);
     return () => window.removeEventListener('pointerdown', close);
-  }, [loadMenuOpen, themeMenuOpen]);
+  }, [loadMenuOpen, themeMenuOpen, fxMenuOpen]);
 
   const handleFiles = (files: FileList | null) => {
     if (files && files.length > 0) void addFiles(files, 'local');
@@ -320,7 +325,11 @@ export function TopBar({ onOpenSettings, phone = false }: TopBarProps) {
         <button
           type="button"
           onPointerDown={(event) => event.stopPropagation()}
-          onClick={() => setThemeMenuOpen((open) => !open)}
+          onClick={() => {
+            setLoadMenuOpen(false);
+            setFxMenuOpen(false);
+            setThemeMenuOpen((open) => !open);
+          }}
           title={`Tema: ${currentTheme.label}`}
           aria-label="Seleziona tema"
           aria-expanded={themeMenuOpen}
@@ -399,6 +408,58 @@ export function TopBar({ onOpenSettings, phone = false }: TopBarProps) {
         <span className={automix ? '' : 'text-white/40'}>{automix ? 'ON' : 'OFF'}</span>
       </button>
 
+      {/* FX PIATTO: pannello bordo fluo + palette 8 colori */}
+      <div className="relative shrink-0">
+        <button
+          type="button"
+          onPointerDown={(event) => event.stopPropagation()}
+          onClick={() => {
+            setLoadMenuOpen(false);
+            setThemeMenuOpen(false);
+            setFxMenuOpen((open) => !open);
+          }}
+          title="FX PIATTO: bordo fluo e palette colori"
+          aria-haspopup="dialog"
+          aria-expanded={fxMenuOpen}
+          className="flex shrink-0 items-center gap-1 rounded-md border px-1.5 py-1.5 text-[10px] font-bold tracking-wider transition"
+          style={
+            fxMenuOpen || bordoFluoEnabled
+              ? {
+                  color: bordoFluoColor,
+                  background: `color-mix(in srgb, ${bordoFluoColor} 12%, rgba(255,255,255,0.04))`,
+                  borderColor: `color-mix(in srgb, ${bordoFluoColor} 55%, transparent)`,
+                  boxShadow: `0 0 12px -5px ${bordoFluoColor}`,
+                }
+              : { borderColor: 'rgba(255,255,255,0.1)', background: 'rgba(255,255,255,0.05)' }
+          }
+        >
+          <BoltIcon size={11} />
+          <span className="whitespace-nowrap">FX PIATTO</span>
+          <svg
+            width="8"
+            height="8"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="3"
+            aria-hidden="true"
+            className={`shrink-0 transition-transform ${fxMenuOpen ? 'rotate-180' : ''}`}
+          >
+            <polyline points="6 9 12 15 18 9" />
+          </svg>
+        </button>
+
+        {fxMenuOpen && (
+          <>
+            {/* Etichetta stato per screen reader / test */}
+            <span className="sr-only" data-fx-piatto-state={bordoFluoMode}>
+              {bordoFluoEnabled ? 'BORDO FLUO ON' : 'BORDO FLUO OFF'}
+            </span>
+            <FxPiattoPanel />
+          </>
+        )}
+      </div>
+
       {/* REC live sul master */}
       <button
         type="button"
@@ -446,7 +507,11 @@ export function TopBar({ onOpenSettings, phone = false }: TopBarProps) {
         <button
           type="button"
           onPointerDown={(event) => event.stopPropagation()}
-          onClick={() => setLoadMenuOpen((open) => !open)}
+          onClick={() => {
+            setThemeMenuOpen(false);
+            setFxMenuOpen(false);
+            setLoadMenuOpen((open) => !open);
+          }}
           className="flex items-center gap-1.5 rounded-md bg-decka px-2 py-1.5 text-[10px] font-bold tracking-wider on-accent transition hover:brightness-110"
         >
           <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">

@@ -20,6 +20,7 @@ import { PianoProvider } from '@/context/PianoContext';
 import { KaraokeProvider } from '@/context/KaraokeContext';
 import { StudioShell } from '@/components/layout/StudioShell';
 import { PlatterModeProvider } from '@/context/PlatterModeContext';
+import { DjStoreProvider } from '@/store/DjStore';
 import { useIsPhone } from '@/hooks/useMediaQuery';
 import KaraokeTVPage from '@/components/views/KaraokeTVPage';
 import VideoTVPage from '@/components/views/VideoTVPage';
@@ -67,9 +68,11 @@ export default function App() {
       <PianoProvider>
         <KaraokeProvider>
           <PlatterModeProvider>
-            <div data-app-target={appTarget} className="contents">
-              <StudioShell appTarget={appTarget} />
-            </div>
+            <DjStoreProvider>
+              <div data-app-target={appTarget} className="contents">
+                <StudioShell appTarget={appTarget} />
+              </div>
+            </DjStoreProvider>
           </PlatterModeProvider>
         </KaraokeProvider>
       </PianoProvider>

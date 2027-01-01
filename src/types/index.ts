@@ -38,7 +38,7 @@ export type PadMode = 'cue' | 'loop' | 'roll' | 'slicer';
 export type ConsoleView = 'decks' | 'piano' | 'karaoke' | 'vj';
 
 /** Scheda del rack laterale. */
-export type RackTab = 'sampler' | 'piano' | 'karaoke' | 'shoutout';
+export type RackTab = 'sampler' | 'piano' | 'shoutout';
 
 /** Sezione della libreria (albero cartelle). */
 export type LibrarySection = 'local' | 'folders' | 'playlist' | 'demo';
