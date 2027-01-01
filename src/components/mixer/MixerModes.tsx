@@ -627,7 +627,7 @@ export function MasterMixer({ className }: { className?: string }) {
   const clip = usePolledValue(() => engine.getMasterLevel() > 0.97, 90);
 
   return (
-    <div className={`flex min-h-0 flex-col gap-2 ${className ?? ''}`}>
+    <div className={`flex min-h-0 flex-1 flex-col gap-2 ${className ?? ''}`}>
       <div className="label-micro shrink-0">MASTER — LIMITER & SANDBOX</div>
 
       {/* Limiter anti-clipping */}
@@ -664,13 +664,13 @@ export function MasterMixer({ className }: { className?: string }) {
         </div>
       </div>
 
-      {/* VU master + volume */}
-      <div className="flex min-h-0 flex-1 items-stretch gap-2 rounded-lg border border-white/10 bg-black/25 p-2">
-        <div className="flex flex-1 items-stretch justify-center gap-1.5">
-          <VuMeter getLevel={() => engine.getMasterStereoLevel().left} segments={22} label="L" />
-          <VuMeter getLevel={() => engine.getMasterStereoLevel().right} segments={22} label="R" />
+      {/* VU master + volume: 8 segmenti L/R ben visibili + fader >= 100px */}
+      <div className="flex min-h-[120px] flex-1 items-stretch gap-2 rounded-lg border border-white/10 bg-black/25 p-2">
+        <div className="flex min-h-[104px] flex-1 items-stretch justify-center gap-2">
+          <VuMeter getLevel={() => engine.getMasterStereoLevel().left} segments={8} label="L" className="min-h-[104px]" />
+          <VuMeter getLevel={() => engine.getMasterStereoLevel().right} segments={8} label="R" className="min-h-[104px]" />
         </div>
-        <div className="h-full w-14">
+        <div className="h-full min-h-[104px] w-14">
           <Fader
             label="MASTER"
             value={masterVolume}

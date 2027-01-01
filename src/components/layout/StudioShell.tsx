@@ -90,6 +90,9 @@ export function StudioShell({ appTarget = 'desktop' }: { appTarget?: AppTarget }
 function DesktopLayout({ onOpenSettings, appTarget }: { onOpenSettings: () => void; appTarget: AppTarget }) {
   const { deckLayout } = useConsole();
   const fourDeck = deckLayout === '4';
+  // Pannello inferiore (LIBRERIA + DETTAGLI + SAMPLER) collassabile: chiuso
+  // libera spazio alla console, che con flex:1 fa crescere i piatti.
+  const [bottomPanelOpen, setBottomPanelOpen] = useState(true);
 
   // Su tablet (appTarget === 'tablet') plancia completa multi-deck con
   // adattamento proporzionale; su desktop identico ma con più spazio.
@@ -124,15 +127,33 @@ function DesktopLayout({ onOpenSettings, appTarget }: { onOpenSettings: () => vo
         </main>
       )}
 
-      {/* Fascia 3: libreria + rack laterale (separazione netta dalla console) */}
-      <section
-        className={`shell-library-band relative z-10 flex min-h-0 min-w-0 shrink-0 gap-2 overflow-hidden border-t border-white/10 px-2 pb-2 pt-1.5 ${
-          fourDeck ? 'h-[clamp(132px,18vh,240px)]' : 'h-[clamp(188px,25vh,280px)]'
-        }`}
-      >
-        <LibraryPanel className="min-h-0 min-w-0 flex-1" />
-        <RackPanel className="shell-rack min-h-0 min-w-0 w-72 shrink-0 xl:w-80" />
-      </section>
+      {/* Fascia 3: maniglia sempre visibile + pannello inferiore collassabile
+          (LIBRERIA + DETTAGLI + SAMPLER) con animazione height 300ms ease. */}
+      <div className="shell-bottom-dock relative z-10 flex min-h-0 min-w-0 shrink-0 flex-col">
+        <button
+          type="button"
+          onClick={() => setBottomPanelOpen((open) => !open)}
+          aria-expanded={bottomPanelOpen}
+          aria-controls="shell-bottom-panel"
+          title={bottomPanelOpen ? 'Chiudi il pannello inferiore' : 'Riapri il pannello inferiore'}
+          data-testid="bottom-panel-toggle"
+          className={`shell-bottom-toggle ${bottomPanelOpen ? 'is-open' : 'is-collapsed'}`}
+        >
+          <span className="shell-bottom-toggle-line" aria-hidden="true" />
+          <span className="shell-bottom-toggle-label">▲ LIBRERIA ▲</span>
+          <span className="shell-bottom-toggle-line" aria-hidden="true" />
+        </button>
+        <section
+          id="shell-bottom-panel"
+          aria-hidden={!bottomPanelOpen}
+          className={`shell-library-band relative z-10 flex min-h-0 min-w-0 shrink-0 gap-2 overflow-hidden border-t border-white/10 ${
+            fourDeck ? 'shell-band-4' : 'shell-band-2'
+          } ${bottomPanelOpen ? 'is-open' : 'is-collapsed'}`}
+        >
+          <LibraryPanel className="min-h-0 min-w-0 flex-1" />
+          <RackPanel className="shell-rack min-h-0 min-w-0 w-72 shrink-0 xl:w-80" />
+        </section>
+      </div>
     </div>
   );
 }
