@@ -677,6 +677,7 @@ input[type='range'] {
 }
 .hw-platter {
   position: relative;
+  overflow: visible;
   background:
     radial-gradient(circle at 50% 50%, #2a2d30 0%, #1a1c1e 56%, #0e0f10 80%, #1d2022 94%, #090909 100%);
   border: 2px solid #3b3f42;
@@ -3336,6 +3337,54 @@ input[type='range'] {
 }
 .shell-mobile .phone-karaoke .hw-mic-dot {
   display: none;
+}
+
+/* Bordo fluo del vinile: anello conic-gradient pulsante a ritmo (--beat). */
+.fx-fluo-ring {
+  position: absolute;
+  inset: -6px;
+  border-radius: 50%;
+  pointer-events: none;
+  overflow: hidden;
+  z-index: 5;
+}
+.fx-fluo-ring::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: conic-gradient(from 0deg, #39ff14, #00f5ff, #ff00ff, #ffb300, #8a2be2, #ff3131, #ffffff, #ff6ec7, #39ff14);
+  -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 8px), #000 calc(100% - 7px));
+  mask: radial-gradient(farthest-side, transparent calc(100% - 8px), #000 calc(100% - 7px));
+  filter: blur(0.5px) drop-shadow(0 0 10px currentColor) brightness(calc(1 + var(--beat, 0) * 1.2));
+  opacity: calc(0.55 + var(--beat, 0) * 0.45);
+  transition: filter 60ms linear, opacity 60ms linear;
+}
+.fx-fluo-ring::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: conic-gradient(from 0deg, #39ff14, #00f5ff, #ff00ff, #ffb300, #8a2be2, #ff3131, #ffffff, #ff6ec7, #39ff14);
+  -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 8px), #000 calc(100% - 7px));
+  mask: radial-gradient(farthest-side, transparent calc(100% - 8px), #000 calc(100% - 7px));
+  animation: fluoSpin 6s linear infinite;
+}
+@keyframes fluoSpin { to { transform: rotate(360deg); } }
+@keyframes huePulse {
+  0%, 100% { filter: hue-rotate(0deg); }
+  50% { filter: hue-rotate(45deg); }
+}
+.fx-fluo-ring.mode-fluo::after {
+  animation: fluoSpin 6s linear infinite, huePulse 2s ease-in-out infinite;
+}
+.fx-fluo-ring.mode-deck::before,
+.fx-fluo-ring.mode-deck::after {
+  background: conic-gradient(from 0deg, currentColor, transparent 40%, currentColor 80%);
+}
+.fx-fluo-ring.mode-solid::before,
+.fx-fluo-ring.mode-solid::after {
+  background: var(--fluo-color, #39ff14);
 }
 .shell-mobile .phone-karaoke .hw-mic-knobs {
   padding: 2px 5px;

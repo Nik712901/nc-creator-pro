@@ -13,6 +13,7 @@ import { useConsole } from '@/context/ConsoleContext';
 import { useAnimationFrame } from '@/hooks/useAnimationFrame';
 import { usePolledValue } from '@/hooks/usePolledValue';
 import { useFitSquare } from '@/hooks/useFitSquare';
+import { useDjStore } from '@/store/DjStore';
 import type { DeckId } from '@/types';
 
 /** Secondi di audio percorsi da un giro completo di vinile (33⅓ RPM ≈ 1.8s). */
@@ -119,6 +120,7 @@ function Tonearm({
 
 export function Platter({ deckId, accent, compact = false }: PlatterProps) {
   const { engine, decks } = useConsole();
+  const { bordoFluoEnabled, bordoFluoMode, bordoFluoColor } = useDjStore();
   const [containerRef, size] = useFitSquare<HTMLDivElement>();
   const platterRef = useRef<HTMLDivElement>(null);
   const vinylRef = useRef<HTMLDivElement>(null);
@@ -141,6 +143,23 @@ export function Platter({ deckId, accent, compact = false }: PlatterProps) {
     const vinyl = vinylRef.current;
     if (vinyl) vinyl.style.transform = 'rotate(0deg)';
   }, [trackSig]);
+
+  // Ritmo globale --beat (0..1) su :root: attivo solo in PLAY, a 0 in STOP.
+  useEffect(() => {
+    let raf: number;
+    if (!playing) {
+      document.documentElement.style.setProperty('--beat', '0');
+      return;
+    }
+    const loop = () => {
+      const t = performance.now() / 1000;
+      const beat = 0.5 + 0.5 * Math.sin(t * Math.PI * 2);
+      document.documentElement.style.setProperty('--beat', beat.toFixed(3));
+      raf = requestAnimationFrame(loop);
+    };
+    loop();
+    return () => cancelAnimationFrame(raf);
+  }, [playing]);
 
   useAnimationFrame((delta) => {
     const vinyl = vinylRef.current;
@@ -322,6 +341,14 @@ export function Platter({ deckId, accent, compact = false }: PlatterProps) {
 
           {/* perno centrale cromato */}
           <div className="hw-spindle" />
+
+          {/* bordo fluo pulsante a ritmo */}
+          {bordoFluoEnabled && playing && (
+            <div
+              className={`fx-fluo-ring mode-${bordoFluoMode.toLowerCase()}`}
+              style={{ '--fluo-color': bordoFluoColor } as React.CSSProperties}
+            />
+          )}
 
           {/* braccetto cromato ad S con puntina LED rossa animata */}
           <Tonearm playing={playing} accent={accent} compact={compact} progress={progress} />
