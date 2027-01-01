@@ -2,18 +2,18 @@
  * Piatto / vinile rotante fotorealistico (stile Technics SL-1200):
  * sempre perfettamente circolare (lato = minimo del contenitore, misurato con
  * ResizeObserver), con corona stroboscopica puntinata illuminata, solchi
- * vinile con riflesso luce rotante, perno cromato, braccetto cromato ad S con
- * puntina LED rossa che scende sul bordo del disco (18°) quando si preme PLAY
- * e segue l'avanzamento del brano fino al centro (36°), tornando in posizione
- * di riposo verticale accanto al piatto quando si preme PAUSE o non c'è musica.
- * La rotazione è aggiornata via ref a ogni frame, senza re-render React.
+ * vinile con riflesso luce rotante, perno cromato e braccio realistico
+ * (Tonearm) con perno fuori dal vinile, contrappeso, tubo a S cromato e
+ * testina Ortofon Concorde. La rotazione è aggiornata via ref a ogni frame,
+ * senza re-render React.
  */
-import { useEffect, useId, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useConsole } from '@/context/ConsoleContext';
 import { useAnimationFrame } from '@/hooks/useAnimationFrame';
 import { usePolledValue } from '@/hooks/usePolledValue';
 import { useFitSquare } from '@/hooks/useFitSquare';
 import { useDjStore } from '@/store/DjStore';
+import { Tonearm } from '@/components/deck/Tonearm';
 import type { DeckId } from '@/types';
 
 /** Secondi di audio percorsi da un giro completo di vinile (33⅓ RPM ≈ 1.8s). */
@@ -39,85 +39,6 @@ function normalizeAngle(deg: number): number {
   return a;
 }
 
-/** SVG braccetto cromato ad S (stile Technics SL-1200) con contrappeso,
- *  snodo cardanico e testina con micro-LED rossa. A riposo il braccio è
- *  verticale lungo il bordo destro del piatto (0°); a PLAY ruota sui solchi
- *  (da 14° sul bordo esterno fino a 45° verso il centro con `progress`). */
-function Tonearm({
-  playing,
-  accent,
-  compact,
-  progress,
-}: {
-  playing: boolean;
-  accent: string;
-  compact: boolean;
-  progress: number;
-}) {
-  const uid = useId().replace(/:/g, '');
-  const chromeId = `hw-arm-chrome-${uid}`;
-  const darkId = `hw-arm-dark-${uid}`;
-  const pivotId = `hw-arm-pivot-${uid}`;
-  const p = Math.max(0, Math.min(1, progress));
-  const armRotation = playing ? 14 + p * 31 : 0;
-
-  return (
-    <div
-      className="hw-tonearm"
-      style={{ transform: `rotate(${armRotation.toFixed(2)}deg)` }}
-      aria-hidden="true"
-    >
-      <svg viewBox="0 0 100 100" preserveAspectRatio="none">
-        <defs>
-          <linearGradient id={chromeId} x1="0" y1="0" x2="1" y2="0">
-            <stop offset="0%" stopColor="#585d63" />
-            <stop offset="34%" stopColor="#f4f6f8" />
-            <stop offset="64%" stopColor="#9aa0a6" />
-            <stop offset="100%" stopColor="#474b50" />
-          </linearGradient>
-          <linearGradient id={darkId} x1="0" y1="0" x2="1" y2="0">
-            <stop offset="0%" stopColor="#131518" />
-            <stop offset="50%" stopColor="#3b4047" />
-            <stop offset="100%" stopColor="#0d0f12" />
-          </linearGradient>
-          <radialGradient id={pivotId} cx="35%" cy="30%" r="70%">
-            <stop offset="0%" stopColor="#f4f6f8" />
-            <stop offset="45%" stopColor="#9aa0a6" />
-            <stop offset="100%" stopColor="#282c31" />
-          </radialGradient>
-        </defs>
-
-        {/* Contrappeso posteriore */}
-        <rect x="88.2" y="0.2" width="7.6" height="9.4" rx="2.2" fill={`url(#${darkId})`} stroke="rgba(255,255,255,0.22)" strokeWidth="0.5" />
-        <rect x="89.5" y="1.4" width="5" height="1.1" rx="0.55" fill="rgba(255,255,255,0.30)" />
-        <rect x="89.5" y="7.6" width="5" height="0.9" rx="0.45" fill="rgba(0,0,0,0.55)" />
-
-        {/* Braccetto cromato ad S */}
-        <path d="M 91 11 C 89.5 24, 94.8 34, 91.8 46 C 89.2 56, 88.4 66, 90.4 79" fill="none" stroke="#121416" strokeWidth={compact ? 4 : 3.6} strokeLinecap="round" opacity="0.85" />
-        <path d="M 91 11 C 89.5 24, 94.8 34, 91.8 46 C 89.2 56, 88.4 66, 90.4 79" fill="none" stroke={`url(#${chromeId})`} strokeWidth="2.3" strokeLinecap="round" />
-        <path d="M 90.4 13 C 89.2 24, 93.6 34, 90.9 46 C 88.6 56, 88 66, 89.8 78" fill="none" stroke="rgba(255,255,255,0.6)" strokeWidth="0.55" strokeLinecap="round" />
-
-        {/* Snodo cardanico + perno + levetta di sollevamento */}
-        <circle cx="92" cy="8" r="5.6" fill={`url(#${pivotId})`} stroke="#101214" strokeWidth="0.8" />
-        <circle cx="92" cy="8" r="3.2" fill="#1b1e22" stroke="rgba(255,255,255,0.35)" strokeWidth="0.5" />
-        <circle cx="92" cy="8" r="1.3" fill="#dcdfe2" />
-        <path d="M 96.4 10.4 L 99 14.2" stroke={`url(#${chromeId})`} strokeWidth="1.6" strokeLinecap="round" />
-
-        {/* Testina / guscio con puntina e micro-LED rossa */}
-        <g transform="rotate(4 90 82)">
-          <rect x="86.1" y="77.6" width="8.2" height="10.8" rx="1.6" fill="#1a1d21" stroke="rgba(255,255,255,0.28)" strokeWidth="0.5" />
-          <rect x="87.2" y="78.8" width="6" height="2.8" rx="0.8" fill={accent} opacity="0.85" />
-          <rect x="88" y="83" width="4.4" height="4.1" rx="0.8" fill="#2b2f35" />
-          <path d="M 90.2 88.2 L 90.2 93.8" stroke={`url(#${chromeId})`} strokeWidth="1.15" strokeLinecap="round" />
-          <circle cx="90.2" cy="94.2" r="4.2" fill="#ff2222" opacity="0.26" />
-          <circle cx="90.2" cy="94.2" r="1.5" fill="#ff2222" />
-          <circle cx="90.2" cy="94.2" r="0.6" fill="#ffd0d0" />
-        </g>
-      </svg>
-    </div>
-  );
-}
-
 export function Platter({ deckId, accent, compact = false }: PlatterProps) {
   const { engine, decks } = useConsole();
   const { bordoFluoEnabled, bordoFluoMode, bordoFluoColor } = useDjStore();
@@ -133,8 +54,9 @@ export function Platter({ deckId, accent, compact = false }: PlatterProps) {
   const playing = usePolledValue(() => engine.isDeckPlaying(deckId), 200);
   const position = usePolledValue(() => engine.getPosition(deckId), 100);
   const duration = usePolledValue(() => engine.getDuration(deckId), 500);
+  const bassLevel = usePolledValue(() => engine.getDeckReactivity(deckId).bass, 100);
 
-  // Progress puntina: 0 = bordo esterno, 1 = centro del disco.
+  // Progress puntina: 0 = bordo esterno, 1 = centro del disco (currentTime / duration).
   const progress = duration > 0 ? Math.min(1, Math.max(0, position / duration)) : 0;
 
   // Reset visivo al cambio brano.
@@ -283,45 +205,50 @@ export function Platter({ deckId, accent, compact = false }: PlatterProps) {
           {/* CORONA STROBOSCOPICA PUNTINATA ILLUMINATA */}
           <div className="hw-strobe-ring" />
 
-          {/* vinile rotante (leggermente rientrato dall'anello LED) */}
+          {/* disco vinile (contenitore circolare fisso, non ruota) */}
           <div
-            ref={vinylRef}
-            className="vinile-grain absolute rounded-full border border-white/10 hw-vinyl-grooves"
-            style={{
-              inset: compact ? '5%' : '4%',
-              willChange: 'transform',
-              boxShadow: `inset 0 0 ${compact ? 10 : 18}px rgba(0,0,0,0.85), 0 0 ${compact ? 8 : 16}px -6px ${accent}`,
-            }}
+            className="vinyl-disc absolute rounded-full"
+            style={{ inset: compact ? '5%' : '4%' }}
           >
-            <div className="hw-vinyl-shine" />
-            <div className="absolute inset-[7%] rounded-full border border-white/5" />
-            <div className="absolute inset-[15%] rounded-full border border-white/5" />
-            <div className="absolute inset-[23%] rounded-full border border-white/5" />
+            {/* vinile rotante (leggermente rientrato dall'anello LED) */}
             <div
-              className="absolute inset-0 rounded-full opacity-30"
+              ref={vinylRef}
+              className="vinile-grain absolute inset-0 rounded-full border border-white/10 hw-vinyl-grooves"
               style={{
-                background:
-                  'linear-gradient(135deg, rgba(255,255,255,0.14) 0%, transparent 42%, transparent 58%, rgba(255,255,255,0.07) 100%)',
+                willChange: 'transform',
+                boxShadow: `inset 0 0 ${compact ? 10 : 18}px rgba(0,0,0,0.85), 0 0 ${compact ? 8 : 16}px -6px ${accent}`,
               }}
-            />
+            >
+              <div className="hw-vinyl-shine" />
+              <div className="absolute inset-[7%] rounded-full border border-white/5" />
+              <div className="absolute inset-[15%] rounded-full border border-white/5" />
+              <div className="absolute inset-[23%] rounded-full border border-white/5" />
+              <div
+                className="absolute inset-0 rounded-full opacity-30"
+                style={{
+                  background:
+                    'linear-gradient(135deg, rgba(255,255,255,0.14) 0%, transparent 42%, transparent 58%, rgba(255,255,255,0.07) 100%)',
+                }}
+              />
 
-            {/* indicatore posizione stroboscopico */}
-            <div
-              className="absolute rounded-full opacity-70"
-              style={{
-                inset: '30%',
-                background:
-                  'repeating-conic-gradient(from 0deg, rgba(255,255,255,0.72) 0deg 4deg, transparent 4deg 15deg)',
-                WebkitMask:
-                  'radial-gradient(farthest-side, transparent calc(100% - 3px), #000 calc(100% - 2px))',
-                mask: 'radial-gradient(farthest-side, transparent calc(100% - 3px), #000 calc(100% - 2px))',
-              }}
-            />
-            {/* tacca di posizione del piatto */}
-            <div
-              className="absolute left-1/2 top-[3%] h-[12%] w-[2px] -translate-x-1/2 rounded-full"
-              style={{ background: accent, boxShadow: `0 0 6px ${accent}` }}
-            />
+              {/* indicatore posizione stroboscopico */}
+              <div
+                className="absolute rounded-full opacity-70"
+                style={{
+                  inset: '30%',
+                  background:
+                    'repeating-conic-gradient(from 0deg, rgba(255,255,255,0.72) 0deg 4deg, transparent 4deg 15deg)',
+                  WebkitMask:
+                    'radial-gradient(farthest-side, transparent calc(100% - 3px), #000 calc(100% - 2px))',
+                  mask: 'radial-gradient(farthest-side, transparent calc(100% - 3px), #000 calc(100% - 2px))',
+                }}
+              />
+              {/* tacca di posizione del piatto */}
+              <div
+                className="absolute left-1/2 top-[3%] h-[12%] w-[2px] -translate-x-1/2 rounded-full"
+                style={{ background: accent, boxShadow: `0 0 6px ${accent}` }}
+              />
+            </div>
           </div>
 
           {/* etichetta centrale (copertina) vetro incassato */}
@@ -350,8 +277,14 @@ export function Platter({ deckId, accent, compact = false }: PlatterProps) {
             />
           )}
 
-          {/* braccetto cromato ad S con puntina LED rossa animata */}
-          <Tonearm playing={playing} accent={accent} compact={compact} progress={progress} />
+          {/* braccio realistico con perno fuori dal vinile, contrappeso e testina */}
+          <Tonearm
+            size={compact ? 'compact' : 'large'}
+            color={accent}
+            isPlaying={playing}
+            progress={progress}
+            bassLevel={bassLevel}
+          />
         </div>
       )}
     </div>

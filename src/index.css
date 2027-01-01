@@ -781,19 +781,35 @@ input[type='range'] {
   z-index: 10;
 }
 
-/* Braccetto cromato ad S + contrappeso + snodo cardanico + testina LED */
-.hw-tonearm {
+/* Braccio realistico (Tonearm): perno fuori vinile, contrappeso, tubo a S,
+ * testina Ortofon Concorde e puntina LED. Sopra il bordo fluo (.fx-fluo-ring z 5). */
+.tonearm-root {
   position: absolute;
   inset: 0;
-  width: 100%;
-  height: 100%;
-  transform-origin: 92% 8%;
+  z-index: 20;
   pointer-events: none;
-  z-index: 8;
-  transition: transform 520ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  overflow: visible;
+  transform-origin: 93% 6%;
+  transition: transform 700ms cubic-bezier(0.34, 1.56, 0.64, 1);
   will-change: transform;
 }
-.hw-tonearm svg { width: 100%; height: 100%; display: block; overflow: visible; }
+.tonearm-root svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+  overflow: visible;
+}
+.stylus-led {
+  opacity: 0.35;
+  transition: opacity 200ms ease;
+}
+@keyframes stylusBlink {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.4; }
+}
+.stylus-led.playing {
+  animation: stylusBlink 0.8s ease-in-out infinite;
+}
 
 /* Etichetta centrale copertina (vetro incassato) */
 .hw-label {
