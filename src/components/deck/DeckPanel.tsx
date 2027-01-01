@@ -1,13 +1,15 @@
 /**
  * Pannello deck completo fotorealistico hardware (stile Pioneer CDJ-3000 /
  * Technics SL-1200): telaio in alluminio anodizzato spazzolato con viti torx,
- * display OLED incassato con riflesso vetro, piatto rotante con braccetto ad S
- * e puntina animati, performance pad in gomma retroilluminati e trasporto
- * fisico su binari graduati.
+ * display OLED incassato con riflesso vetro, piatto rotante con braccio
+ * realistico, performance pad in gomma retroilluminati e trasporto fisico.
  *
- * Le sezioni fisse sono shrink-0 così il piatto (flex-1) assorbe tutto lo
- * spazio restante e resta sempre il più grande possibile, mai tagliato, sia in
- * 2-DECK sia in 4-DECK.
+ * Layout proporzionale stabile (STEP 5):
+ * - 2-DECK: griglia 70px | minmax(0,1fr) | 110px (TEMPO+FX, piatto, Hot Cue 2x4).
+ * - 4-DECK: TEMPO orizzontale sopra, griglia minmax(0,1fr) | 52px (piatto, FX),
+ *   Hot Cue 4x2 sotto.
+ * Il contenitore principale usa flex:1 + min-height:0 così il piatto resta
+ * centrato e proporzionato con il pannello inferiore aperto o chiuso.
  *
  * In 4-DECK PRO gli accent sono fissi: Deck 1 verde, Deck 2 rosso,
  * Deck 3 ambra, Deck 4 ciano.
@@ -17,6 +19,11 @@ import { Platter } from '@/components/deck/Platter';
 import { ModernJog } from '@/components/deck/ModernJog';
 import { PadGrid } from '@/components/deck/PadGrid';
 import { DeckTransport } from '@/components/deck/DeckTransport';
+import {
+  DeckFxColumn,
+  DeckTempoHorizontal,
+  DeckTempoVertical,
+} from '@/components/deck/DeckTempoFx';
 import { useConsole } from '@/context/ConsoleContext';
 import { usePlatterMode } from '@/context/PlatterModeContext';
 import type { DeckId } from '@/types';
@@ -40,7 +47,7 @@ export const DECK4_ACCENTS: Record<DeckId, string> = {
 export interface DeckPanelProps {
   deckId: DeckId;
   className?: string;
-  /** Layout compatto 4-DECK: riduce display, pad e trasporto mantenendo il piatto. */
+  /** Layout compatto 4-DECK: piatto + colonna FX, TEMPO sopra, Hot Cue sotto. */
   compact?: boolean;
 }
 
@@ -51,9 +58,18 @@ export function DeckPanel({ deckId, className, compact = false }: DeckPanelProps
   const accent = fourDeck ? DECK4_ACCENTS[deckId] : DECK_ACCENTS[deckId];
   const loading = loadingDeck === deckId;
 
+  const platter =
+    platterMode === 'moderno' ? (
+      <ModernJog deckId={deckId} accent={accent} compact={compact} />
+    ) : (
+      <Platter deckId={deckId} accent={accent} compact={compact} />
+    );
+
   return (
     <section
-      className={`hw-chassis hw-inset relative flex min-h-0 min-w-0 flex-col overflow-hidden ${compact ? 'gap-1 p-1' : 'gap-1 p-1.5'} ${compact ? '' : `deck-${deckId.toLowerCase()}-border`} ${className ?? ''}`}
+      className={`deck-panel hw-chassis hw-inset relative flex min-h-0 min-w-0 flex-col overflow-hidden ${
+        compact ? 'gap-1 p-1' : 'gap-1 p-1.5'
+      } ${compact ? '' : `deck-${deckId.toLowerCase()}-border`} ${className ?? ''}`}
       style={
         compact
           ? {
@@ -70,23 +86,48 @@ export function DeckPanel({ deckId, className, compact = false }: DeckPanelProps
       <div className="hw-corner bl" />
       <div className="hw-corner br" />
 
-      <DeckDisplay deckId={deckId} accent={accent} loading={loading} compact={compact} />
+      <DeckDisplay
+        deckId={deckId}
+        accent={accent}
+        loading={loading}
+        compact={compact}
+        showTempoControls={false}
+      />
 
-      {/* Piatto: assorbe tutto lo spazio centrale disponibile e resta centrato (2-DECK e 4-DECK) */}
-      <div className={`flex min-h-0 min-w-0 flex-1 items-center justify-center ${compact ? 'min-h-[38px]' : 'min-h-[56px]'}`}>
-        {platterMode === 'moderno' ? (
-          <ModernJog deckId={deckId} accent={accent} compact={compact} />
-        ) : (
-          <Platter deckId={deckId} accent={accent} compact={compact} />
-        )}
-      </div>
+      {compact ? (
+        <>
+          {/* 4-DECK: TEMPO orizzontale sopra la griglia principale */}
+          <DeckTempoHorizontal deckId={deckId} accent={accent} />
 
-      <div className="min-h-0 min-w-0 shrink-0">
-        <PadGrid deckId={deckId} accent={accent} compact={compact} />
-      </div>
-      <div className="min-h-0 min-w-0 shrink-0">
-        <DeckTransport deckId={deckId} accent={accent} compact={compact} />
-      </div>
+          <div className="deck-main deck-main-compact">
+            <div className="deck-jog-col">{platter}</div>
+            <DeckFxColumn deckId={deckId} accent={accent} compact />
+          </div>
+
+          {/* 4-DECK: Hot Cue 4x2 orizzontale sotto la griglia */}
+          <div className="deck-hotcues deck-hotcues-compact">
+            <PadGrid deckId={deckId} accent={accent} compact />
+          </div>
+        </>
+      ) : (
+        <div className="deck-main deck-main-large">
+          {/* 2-DECK: colonna TEMPO verticale + 3 manopole FX (70px) */}
+          <div className="deck-side deck-side-large">
+            <DeckTempoVertical deckId={deckId} accent={accent} />
+            <DeckFxColumn deckId={deckId} accent={accent} />
+          </div>
+
+          {/* 2-DECK: colonna piatto centrato (1fr) */}
+          <div className="deck-jog-col">{platter}</div>
+
+          {/* 2-DECK: colonna Hot Cue 2x4 (110px) */}
+          <div className="deck-hotcues deck-hotcues-large">
+            <PadGrid deckId={deckId} accent={accent} />
+          </div>
+        </div>
+      )}
+
+      <DeckTransport deckId={deckId} accent={accent} compact={compact} />
     </section>
   );
 }

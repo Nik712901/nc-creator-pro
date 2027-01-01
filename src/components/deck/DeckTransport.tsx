@@ -2,32 +2,19 @@
  * Controlli trasporto del deck (striscia inferiore compatta, 2-DECK e 4-DECK):
  *  - CUE / PLAY / SYNC (Play/Pause o Stutter, Cue Standard / Hold-To-Play / CUP)
  *  - Loop bar con < > e IN / OUT
- *  - 3 slot FX con manopola STR
- * Sono sempre visibili e restano dentro il pannello senza coprire il piatto
- * o sconfinare verso il mixer/la libreria.
+ *
+ * I 3 slot FX con manopola STR vivono nella colonna FX del deck (DeckTempoFx).
  */
 import { useRef } from 'react';
 import { useConsole, loopBeatsLabel } from '@/context/ConsoleContext';
-import { Knob } from '@/components/controls/Knob';
 import { usePolledValue } from '@/hooks/usePolledValue';
-import type { DeckId, FxSlotId } from '@/types';
+import type { DeckId } from '@/types';
 
 export interface DeckTransportProps {
   deckId: DeckId;
   accent: string;
   compact?: boolean;
 }
-
-const FX_SLOT_OPTIONS: Array<{ id: FxSlotId; label: string }> = [
-  { id: 'echo', label: 'ECHO' },
-  { id: 'reverb', label: 'REVERB' },
-  { id: 'flanger', label: 'FLANGER' },
-  { id: 'filter', label: 'FILTER' },
-  { id: 'spiral', label: 'SPIRAL' },
-  { id: 'brake', label: 'BRAKE' },
-  { id: 'trans', label: 'TRANS' },
-  { id: 'drive', label: 'DRIVE' },
-];
 
 export function DeckTransport({ deckId, accent, compact = false }: DeckTransportProps) {
   const {
@@ -43,8 +30,6 @@ export function DeckTransport({ deckId, accent, compact = false }: DeckTransport
     stepLoopBar,
     setLoopIn,
     setLoopOut,
-    setFxSlot,
-    setFxStrength,
   } = useConsole();
   const deck = decks[deckId];
   const playing = usePolledValue(() => engine.isDeckPlaying(deckId), 150);
@@ -93,10 +78,9 @@ export function DeckTransport({ deckId, accent, compact = false }: DeckTransport
   const loopLabel = loopActive ? loopBeatsLabel(deck.loop.beats) : '1';
   const btn = compact ? 'h-7 w-7' : 'h-8 w-8';
   const icon = compact ? 10 : 13;
-  const knobSize = compact ? 14 : 18;
 
   return (
-    <div className={`relative flex min-w-0 flex-col overflow-hidden ${compact ? 'gap-0.5' : 'gap-1'}`}>
+    <div className={`relative flex min-w-0 shrink-0 flex-col overflow-hidden ${compact ? 'gap-0.5' : 'gap-1'}`}>
       {/* Riga 1: CUE / PLAY / SYNC + LOOP */}
       <div className="flex min-w-0 items-stretch gap-1">
         <div className="flex shrink-0 items-center gap-1">
@@ -204,44 +188,6 @@ export function DeckTransport({ deckId, accent, compact = false }: DeckTransport
             </>
           )}
         </div>
-      </div>
-
-      {/* Riga 2: 3 slot FX con manopola STR — una sola riga compatta (FX1 | FX2 | FX3) */}
-      <div
-        className={`panel-inset deck-fx-row grid w-full max-w-full min-w-0 grid-cols-3 overflow-hidden ${
-          compact ? 'deck-fx-compact gap-0.5 px-0.5 py-0.5' : 'gap-1 px-1 py-0.5'
-        }`}
-      >
-        {deck.fxSlots.map((slot, index) => (
-          <div key={index} className="flex min-w-0 max-w-full items-center gap-0.5 overflow-hidden">
-            <select
-              value={slot.id}
-              onChange={(event) => setFxSlot(deckId, index, event.target.value as FxSlotId)}
-              title={`FX${index + 1}: ${slot.id.toUpperCase()}`}
-              aria-label={`FX${index + 1}`}
-              className={`min-w-0 flex-1 rounded border border-white/15 bg-black/40 px-0.5 font-bold text-white/70 outline-none ${
-                compact ? 'h-4 text-[6.5px]' : 'h-5 text-[7px]'
-              }`}
-            >
-              {FX_SLOT_OPTIONS.map((option) => (
-                <option key={option.id} value={option.id}>
-                  {compact ? option.label : `${index + 1} ${option.label}`}
-                </option>
-              ))}
-            </select>
-            <Knob
-              label="STR"
-              value={slot.str}
-              min={0}
-              max={100}
-              defaultValue={0}
-              accent={accent}
-              size={compact ? 12 : knobSize}
-              format={(v) => (v < 1 ? '0' : `${Math.round(v)}`)}
-              onChange={(v) => setFxStrength(deckId, index, v)}
-            />
-          </div>
-        ))}
       </div>
     </div>
   );

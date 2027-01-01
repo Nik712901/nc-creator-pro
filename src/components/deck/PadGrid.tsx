@@ -103,14 +103,14 @@ export function PadGrid({ deckId, accent, compact = false }: PadGridProps) {
       const cue = deck.hotCues[index];
       return (
         <>
-          <span className="text-[11px] font-bold">{index + 1}</span>
-          {cue && <span className="readout text-[8px] opacity-80">{formatDuration(cue.at)}</span>}
+          <span className="deck-pad-num font-bold">{index + 1}</span>
+          {cue && <span className="deck-pad-time readout opacity-80">{formatDuration(cue.at)}</span>}
         </>
       );
     }
-    if (padMode === 'loop') return <span className="text-[11px] font-bold">{beatLabel(LOOP_BEATS[index])}</span>;
-    if (padMode === 'roll') return <span className="text-[11px] font-bold">{beatLabel(ROLL_BEATS[index])}</span>;
-    return <span className="text-[11px] font-bold">S{index + 1}</span>;
+    if (padMode === 'loop') return <span className="deck-pad-num font-bold">{beatLabel(LOOP_BEATS[index])}</span>;
+    if (padMode === 'roll') return <span className="deck-pad-num font-bold">{beatLabel(ROLL_BEATS[index])}</span>;
+    return <span className="deck-pad-num font-bold">S{index + 1}</span>;
   };
 
   const isPadActive = (index: number): boolean => {
@@ -139,9 +139,9 @@ export function PadGrid({ deckId, accent, compact = false }: PadGridProps) {
   };
 
   return (
-    <div className={`flex flex-col ${compact ? 'gap-1' : 'gap-1.5'}`}>
+    <div className={`deck-padgrid flex min-h-0 min-w-0 flex-col ${compact ? 'gap-1' : 'gap-1.5'}`}>
       {/* Selettore modalita */}
-      <div className={`grid grid-cols-4 gap-1`}>
+      <div className="deck-pad-modes">
         {PAD_MODES.map((mode) => {
           const active = padMode === mode.id;
           return (
@@ -149,7 +149,7 @@ export function PadGrid({ deckId, accent, compact = false }: PadGridProps) {
               key={mode.id}
               type="button"
               onClick={() => setPadMode(deckId, mode.id)}
-              className={`overflow-hidden truncate rounded-md border px-1 leading-tight ${
+              className={`deck-pad-mode overflow-hidden truncate rounded-md border px-1 leading-tight ${
                 compact ? 'py-0 text-[7px]' : 'py-[1px] text-[8px]'
               } font-bold tracking-wider transition-colors ${
                 active ? 'on-accent' : 'border-white/10 bg-white/5 text-white/55 hover:bg-white/10'
@@ -162,8 +162,11 @@ export function PadGrid({ deckId, accent, compact = false }: PadGridProps) {
         })}
       </div>
 
-      {/* 8 pad: 4x2 in 4-DECK compatto, fila unica 8 colonne in 2-DECK */}
-      <div className={`grid ${compact ? 'grid-cols-4 gap-1' : 'grid-cols-8 gap-1.5'}`}>
+      {/* 8 pad Hot Cue: 2x4 in 2-DECK, 4x2 in 4-DECK */}
+      <div
+        className={`deck-hotcue-grid ${compact ? 'deck-hotcue-grid-compact' : 'deck-hotcue-grid-large'}`}
+        data-deck-hotcues={compact ? '4x2' : '2x4'}
+      >
         {Array.from({ length: 8 }, (_, index) => {
           const active = isPadActive(index);
           return (
@@ -182,7 +185,7 @@ export function PadGrid({ deckId, accent, compact = false }: PadGridProps) {
                   clearHotCue(deckId, index);
                 }
               }}
-              className={`hw-pad3d flex ${compact ? 'h-5 min-w-0' : 'h-8 min-w-0'} flex-col items-center justify-center gap-0.5 overflow-hidden ${active ? 'lit' : ''}`}
+              className={`hw-pad3d deck-hotcue-pad flex min-w-0 flex-col items-center justify-center overflow-hidden ${active ? 'lit' : ''}`}
               style={
                 active
                   ? {

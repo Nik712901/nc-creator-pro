@@ -675,6 +675,262 @@ input[type='range'] {
 .hw-platter-wrap {
   position: relative;
 }
+
+/* ==========================================================================
+   STEP 5 — LAYOUT DECK PROPORZIONALE 2-DECK / 4-DECK
+   Griglie matematiche stabili: il contenitore principale assorbe lo spazio
+   disponibile (flex:1; min-height:0) e il piatto resta sempre centrato.
+   ========================================================================== */
+.deck-panel {
+  flex: 1 1 0%;
+  min-height: 0;
+  min-width: 0;
+}
+.deck-main {
+  flex: 1 1 0%;
+  min-height: 0;
+  min-width: 0;
+}
+.deck-main-large {
+  display: grid;
+  grid-template-columns: 70px minmax(0, 1fr) 110px;
+  gap: 6px;
+  height: 100%;
+}
+.deck-main-compact {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 52px;
+  gap: 4px;
+  height: 100%;
+}
+
+/* Colonna sinistra 2-DECK: TEMPO verticale + 3 manopole FX (70px) */
+.deck-side-large {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  width: 70px;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+}
+.deck-tempo-v {
+  flex: 1 1 0%;
+  min-height: 0;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.deck-tempo-v .hw-fader {
+  height: 100%;
+  gap: 2px;
+}
+.deck-tempo-v .hw-fader-shell {
+  padding: 4px 0;
+}
+.deck-tempo-v .hw-fader-scale,
+.deck-tempo-v .hw-fader-ticks {
+  top: 4px;
+  bottom: 4px;
+}
+.deck-tempo-v .hw-knob-label,
+.deck-tempo-v .hw-knob-readout {
+  font-size: 7px;
+  line-height: 1;
+}
+
+/* TEMPO orizzontale 4-DECK: altezza 22px, larghezza 100% */
+.deck-tempo-h {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  width: 100%;
+  height: 22px;
+  min-width: 0;
+  flex: 0 0 22px;
+  overflow: hidden;
+}
+.deck-tempo-h .deck-control-label {
+  flex: 0 0 auto;
+  font-size: 7px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  color: rgba(255, 255, 255, 0.65);
+}
+.deck-tempo-range {
+  flex: 1 1 0%;
+  min-width: 0;
+  height: 14px;
+  margin: 0;
+  cursor: pointer;
+}
+.deck-tempo-h .deck-tempo-value {
+  flex: 0 0 auto;
+  width: 36px;
+  text-align: right;
+  font-size: 8px;
+  line-height: 1;
+}
+
+/* Colonna FX: 3 manopole in colonna (32px in 2-DECK, 28px in 4-DECK) */
+.deck-fx-col {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  min-width: 0;
+  min-height: 0;
+}
+.deck-fx-col-large {
+  width: 70px;
+}
+.deck-fx-col-compact {
+  width: 52px;
+  gap: 3px;
+}
+.deck-fx-item {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1px;
+  width: 100%;
+  min-width: 0;
+}
+.deck-fx-col .hw-knob3d {
+  gap: 0;
+}
+.deck-fx-col .hw-knob-stepper {
+  display: none;
+}
+.deck-fx-col .hw-knob-label {
+  font-size: 7px;
+  line-height: 1;
+  letter-spacing: 0.02em;
+}
+.deck-fx-col .hw-knob-readout {
+  font-size: 7px;
+  line-height: 1;
+}
+.deck-fx-col-compact .hw-knob-label,
+.deck-fx-col-compact .hw-knob-readout {
+  font-size: 6.5px;
+}
+.deck-fx-select {
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  height: 16px;
+  padding: 0 1px;
+  border-radius: 4px;
+  border: 1px solid rgba(255, 255, 255, 0.15);
+  background: rgba(0, 0, 0, 0.4);
+  color: rgba(255, 255, 255, 0.72);
+  font-size: 6.5px;
+  font-weight: 700;
+  line-height: 1;
+  outline: none;
+}
+.deck-fx-col-compact .deck-fx-select {
+  height: 14px;
+  font-size: 6px;
+}
+
+/* Colonna piatto centrato: jog wheel quadrato, max 320px, mai fuori colonna */
+.deck-jog-col {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+  container-type: size;
+  overflow: visible;
+}
+.deck-jog-col > .hw-platter-wrap,
+.deck-jog-col > .hw-jog-wrap {
+  flex: 0 0 auto;
+  height: min(100%, 320px);
+  max-height: 100cqw;
+  aspect-ratio: 1 / 1;
+  width: auto;
+  max-width: 100%;
+  min-width: 0;
+  min-height: 0;
+  padding: 0;
+}
+
+/* Hot Cue: 2x4 in 2-DECK (colonna 110px), 4x2 in 4-DECK (sotto il piatto) */
+.deck-hotcues {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+.deck-hotcues-large {
+  height: 100%;
+  overflow: hidden;
+}
+.deck-hotcues-compact {
+  flex: 0 0 auto;
+  overflow: hidden;
+}
+.deck-padgrid {
+  height: 100%;
+}
+.deck-pad-modes {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 3px;
+}
+.deck-hotcues-compact .deck-pad-modes {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 3px;
+}
+.deck-hotcue-grid {
+  display: grid;
+  min-width: 0;
+  align-content: start;
+}
+.deck-hotcue-grid-large {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 4px;
+}
+.deck-hotcue-grid-compact {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 3px;
+}
+.deck-hotcue-pad {
+  min-width: 0;
+  height: auto;
+}
+.deck-hotcue-grid-large .deck-hotcue-pad {
+  min-height: 32px;
+  padding: 2px 1px;
+  gap: 1px;
+}
+.deck-hotcue-grid-compact .deck-hotcue-pad {
+  min-height: 22px;
+  padding: 1px;
+  gap: 0;
+}
+.deck-pad-num {
+  font-size: 12px;
+  line-height: 1;
+}
+.deck-pad-time {
+  font-size: 8px;
+  line-height: 1;
+}
+.deck-hotcue-grid-compact .deck-pad-num {
+  font-size: 10px;
+}
+.deck-hotcue-grid-compact .deck-pad-time {
+  font-size: 7px;
+}
+
 .hw-platter {
   position: relative;
   overflow: visible;

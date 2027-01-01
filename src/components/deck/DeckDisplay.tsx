@@ -15,9 +15,17 @@ export interface DeckDisplayProps {
   accent: string;
   loading?: boolean;
   compact?: boolean;
+  /** Mostra il pitch nel display (smartphone). Nei deck desktop il TEMPO vive nella griglia principale. */
+  showTempoControls?: boolean;
 }
 
-export function DeckDisplay({ deckId, accent, loading = false, compact = false }: DeckDisplayProps) {
+export function DeckDisplay({
+  deckId,
+  accent,
+  loading = false,
+  compact = false,
+  showTempoControls = true,
+}: DeckDisplayProps) {
   const { engine, decks, setPitch, setPitchRange, toggleKeyLock, setFluidGrid } = useConsole();
   const deck = decks[deckId];
   const track = deck.track;
@@ -138,7 +146,7 @@ export function DeckDisplay({ deckId, accent, loading = false, compact = false }
             FLUID{fluidEnabled ? ` ${fluidBpm}` : ''}
           </button>
 
-          {!compact && (
+          {showTempoControls && !compact && (
             <select
               value={deck.pitchRange}
               onChange={(event) => setPitchRange(deckId, Number(event.target.value))}
@@ -154,20 +162,24 @@ export function DeckDisplay({ deckId, accent, loading = false, compact = false }
             </select>
           )}
 
-          <span
-            className="readout ml-auto shrink-0 text-[8.5px] leading-none"
-            title="PITCH"
-            style={{ color: deck.pitch === 0 ? 'color-mix(in srgb, var(--text) 50%, transparent)' : accent }}
-          >
-            {pitchLabel}
-          </span>
-          <PitchFader
-            value={deck.pitch}
-            max={deck.pitchRange}
-            onChange={(v) => setPitch(deckId, v)}
-            accent={accent}
-            compact
-          />
+          {showTempoControls && (
+            <>
+              <span
+                className="readout ml-auto shrink-0 text-[8.5px] leading-none"
+                title="PITCH"
+                style={{ color: deck.pitch === 0 ? 'color-mix(in srgb, var(--text) 50%, transparent)' : accent }}
+              >
+                {pitchLabel}
+              </span>
+              <PitchFader
+                value={deck.pitch}
+                max={deck.pitchRange}
+                onChange={(v) => setPitch(deckId, v)}
+                accent={accent}
+                compact
+              />
+            </>
+          )}
         </div>
 
         {/* Barra posizione */}
